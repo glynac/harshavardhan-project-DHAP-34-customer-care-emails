@@ -4,15 +4,15 @@ SELECT
 
     -- Account and holding references (Int32 in raw)
     trimBoth(COALESCE(holding_id, '')) as holding_id,
-    toInt32OrZero(toString(account_id)) as account_id,
-    toInt32OrZero(toString(account_number)) as account_number,
+    toString(account_id) as account_id,
+    toString(account_number) as account_number,
 
     -- Asset identification
     trimBoth(COALESCE(asset_id, '')) as asset_id,
     trimBoth(COALESCE(ticker, '')) as ticker,
     trimBoth(COALESCE(cusip, '')) as cusip,
-    toInt32OrZero(toString(display_cusip)) as display_cusip,
-    toInt32OrZero(toString(alternate_id)) as alternate_id,
+    toString(display_cusip) as display_cusip,
+    toString(alternate_id) as alternate_id,
 
     -- Financial values (Float64 in raw -> Decimal for precision)
     toDecimal64OrZero(toString(market_value), 4) as market_value,
@@ -22,7 +22,7 @@ SELECT
     toInt64OrZero(toString(account_fee)) as account_fee,
 
     -- Transaction codes (Int32 in raw)
-    toInt32OrZero(toString(sub_code)) as sub_code,
+    toString(sub_code) as sub_code,
     trimBoth(COALESCE(trans_code, '')) as trans_code,
     trimBoth(COALESCE(transaction_type, '')) as transaction_type,
     trimBoth(COALESCE(transaction_sub_type, '')) as transaction_sub_type,
@@ -39,9 +39,9 @@ SELECT
 
     -- External references
     trimBoth(COALESCE(external_contra_account_id, '')) as external_contra_account_id,
-    toInt32OrZero(toString(action)) as action,
-    toInt32OrZero(toString(external_flow_affect)) as external_flow_affect,
-    toInt32OrZero(toString(issue_type)) as issue_type,
+    toString(action) as action,
+    toString(external_flow_affect) as external_flow_affect,
+    toString(issue_type) as issue_type,
 
     -- Organization and partition keys
     glynac_organization_id,
