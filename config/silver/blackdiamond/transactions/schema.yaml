@@ -46,7 +46,7 @@ clickhouse:
   indexes:
     - name: account_id_idx
       expression: account_id
-      type: minmax
+      type: bloom_filter
       granularity: 1
     - name: holding_id_idx
       expression: holding_id
@@ -88,16 +88,16 @@ columns:
     example: "H789012"
 
   - name: account_id
-    type: Int32
+    type: String
     nullable: false
-    description: "Account ID (foreign key to accounts)"
-    example: 6000001
+    description: "Account ID"
+    example: "6000001"
 
   - name: account_number
-    type: Int32
+    type: String
     nullable: false
-    description: "Account number (numeric)"
-    example: 12345678
+    description: "Account number"
+    example: "12345678"
 
   - name: asset_id
     type: String
@@ -184,22 +184,22 @@ columns:
     example: "Equity Purchase"
 
   - name: description
-    type: String
+    type: Int32
     nullable: false
-    description: "Transaction description"
-    example: "Bought 100 shares of AAPL"
+    description: "Transaction description code (numeric)"
+    example: 0
 
   - name: file_code_description
-    type: String
+    type: Int32
     nullable: false
-    description: "File code description"
-    example: "Purchase"
+    description: "File code description (numeric)"
+    example: 0
 
   - name: notes
-    type: String
+    type: Int32
     nullable: false
-    description: "Transaction notes/comments"
-    example: ""
+    description: "Transaction notes code (numeric)"
+    example: 0
 
   - name: return_date
     type: Nullable(Date)
@@ -232,10 +232,10 @@ columns:
     example: 0
 
   - name: external_flow_affect
-    type: Int32
+    type: String
     nullable: false
     description: "External cash flow impact indicator"
-    example: 0
+    example: ""
 
   - name: issue_type
     type: Int32
