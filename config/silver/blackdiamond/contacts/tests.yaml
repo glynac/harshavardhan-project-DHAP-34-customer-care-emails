@@ -6,7 +6,7 @@ tests:
     description: "Required columns must not be NULL"
     severity: error
     query: |
-      SELECT 
+      SELECT
         countIf(id IS NULL) as null_id,
         countIf(id = '') as empty_id,
         countIf(glynac_organization_id IS NULL) as null_org_id,
@@ -20,19 +20,19 @@ tests:
       null_org_id: 0
       empty_org_id: 0
       null_processing_date: 0
-  
+
   - name: contact_id_unique_per_partition
     type: uniqueness
-    description: "Contact ID should be unique per processing_date (after dedup)"
+    description: "Contact ID should be unique per org and processing_date"
     severity: error
     query: |
-      SELECT id, processing_date, count() as cnt
+      SELECT id, glynac_organization_id, processing_date, count() as cnt
       FROM blackdiamond_silver.contacts
       WHERE processing_date = toDate('{{ ds }}')
-      GROUP BY id, processing_date
+      GROUP BY id, glynac_organization_id, processing_date
       HAVING cnt > 1
     expect_empty: true
-  
+
   - name: all_contacts_exist_in_bronze
     type: referential_integrity
     description: "All Silver contacts should exist in Bronze source"
@@ -47,7 +47,7 @@ tests:
         AND b.id IS NULL
     expect:
       orphaned_contacts: 0
-  
+
   - name: contacts_have_name
     type: assertion
     description: "Contacts should have at least first or last name"
@@ -60,16 +60,19 @@ tests:
         AND last_name = ''
     expect:
       invalid_count: 0
-  
-  - name: valid_member_type
+
+  - name: contact_role_distribution
     type: assertion
-    description: "Member type should be non-negative when present"
-    severity: warning
+    description: "Monitor contact role distribution"
+    severity: info
     query: |
-      SELECT count() as invalid_count
+      SELECT
+        role,
+        count() as contact_count,
+        countIf(is_primary) as primary_count
       FROM blackdiamond_silver.contacts
       WHERE processing_date = toDate('{{ ds }}')
-        AND member_type IS NOT NULL
-        AND member_type < 0
-    expect:
-      invalid_count: 0
+      GROUP BY role
+      ORDER BY contact_count DESC
+    expect_greater_than_or_equal:
+      contact_count: 0
