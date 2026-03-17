@@ -9,7 +9,7 @@ metadata:
     Cleaned and transformed Black Diamond account details from Bronze layer.
     Includes account market values, gains/losses, and supervision status.
   
-  owner: ai-team
+  owner: data-team
   domain: blackdiamond
   tags:
     - blackdiamond
@@ -128,10 +128,3 @@ columns:
     description: "Source table name"
     system_column: true
     example: "blackdiamond.account_details_raw"
-    
-  - name: _source_timestamp
-    type: Nullable(Date)
-    nullable: true
-    description: "Source processing date"
-    system_column: true
-    example: "2025-11-18"

@@ -21,8 +21,7 @@ SELECT
     
     -- System columns
     now() as _loaded_at,
-    'blackdiamond.account_details_raw' as _source_table,
-    processing_date as _source_timestamp
+    'blackdiamond.account_details_raw' as _source_table
 
 FROM blackdiamond.account_details_raw
 WHERE account_id IS NOT NULL
@@ -30,6 +29,16 @@ WHERE account_id IS NOT NULL
   AND glynac_organization_id IS NOT NULL
   AND glynac_organization_id != ''
 QUALIFY ROW_NUMBER() OVER (
-    PARTITION BY glynac_organization_id, account_id, processing_date 
+    PARTITION BY
+        account_id,
+        as_of_date,
+        max_account_as_of_date,
+        total_emv,
+        supervised_emv,
+        unsupervised_emv,
+        realized_short_term_gain_loss,
+        realized_long_term_gain_loss,
+        glynac_organization_id,
+        processing_date
     ORDER BY as_of_date DESC
 ) = 1
