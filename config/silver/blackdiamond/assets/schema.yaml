@@ -54,7 +54,7 @@ clickhouse:
 
 columns:
   - name: asset_id
-    type: Nullable(Int64)
+    type: String
     nullable: true
     description: "Black Diamond asset ID (primary key)"
     primary_key: true
@@ -97,7 +97,7 @@ columns:
     example: "US0378331005"
     
   - name: super_class_id
-    type: Nullable(Int64)
+    type: String
     nullable: true
     description: "Super class identifier"
     example: 2271
@@ -115,7 +115,7 @@ columns:
     example: 0
     
   - name: class_id
-    type: Nullable(Int64)
+    type: String
     nullable: true
     description: "Asset class identifier"
     example: 35921
@@ -133,7 +133,7 @@ columns:
     example: 19
     
   - name: sector_segment_id
-    type: Nullable(Int64)
+    type: String
     nullable: true
     description: "Sector segment identifier"
     example: 229701
@@ -151,7 +151,7 @@ columns:
     example: 40
     
   - name: segment_id
-    type: Nullable(Int64)
+    type: String
     nullable: true
     description: "Segment identifier"
     example: 189391
@@ -163,7 +163,7 @@ columns:
     example: "US Large Cap Growth"
     
   - name: cap_segment_id
-    type: Nullable(Int64)
+    type: String
     nullable: true
     description: "Capitalization segment identifier"
     example: 189391
@@ -187,49 +187,49 @@ columns:
     example: "Exchange-Traded Equity Securities"
     
   - name: cash
-    type: UInt8
+    type: Bool
     nullable: false
     description: "Is cash asset (1=yes, 0=no)"
     allowed_values: [0, 1]
     example: 0
     
   - name: is_cash_equivalent
-    type: UInt8
+    type: Bool
     nullable: false
     description: "Is cash equivalent (1=yes, 0=no)"
     allowed_values: [0, 1]
     example: 0
     
   - name: money_market
-    type: UInt8
+    type: Bool
     nullable: false
     description: "Is money market (1=yes, 0=no)"
     allowed_values: [0, 1]
     example: 0
     
   - name: archived
-    type: UInt8
+    type: Bool
     nullable: false
     description: "Is archived (1=yes, 0=no)"
     allowed_values: [0, 1]
     example: 0
     
   - name: billable
-    type: UInt8
+    type: Bool
     nullable: false
     description: "Is billable (1=yes, 0=no)"
     allowed_values: [0, 1]
     example: 1
     
   - name: supervised
-    type: UInt8
+    type: Bool
     nullable: false
     description: "Is supervised (1=yes, 0=no)"
     allowed_values: [0, 1]
     example: 1
     
   - name: discretionary
-    type: UInt8
+    type: Bool
     nullable: false
     description: "Is discretionary (1=yes, 0=no)"
     allowed_values: [0, 1]
@@ -248,25 +248,25 @@ columns:
     example: null
     
   - name: maturity_date
-    type: Nullable(Int32)
+    type: Nullable(Date)
     nullable: true
     description: "Maturity date"
     example: null
     
   - name: first_payment_date
-    type: Nullable(Int32)
+    type: Nullable(Date)
     nullable: true
     description: "First payment date"
     example: null
     
   - name: issue_date
-    type: Nullable(Int32)
+    type: Nullable(Date)
     nullable: true
     description: "Issue date"
     example: null
     
   - name: call_date
-    type: Nullable(Int32)
+    type: Nullable(Date)
     nullable: true
     description: "Call date"
     example: null
@@ -278,7 +278,7 @@ columns:
     example: "Taxable"
     
   - name: paydown_factor
-    type: String
+    type: Nullable(Int32)
     nullable: false
     description: "Paydown factor"
     example: ""
@@ -302,7 +302,7 @@ columns:
     example: 0.005
     
   - name: exchange
-    type: Nullable(Int32)
+    type: String
     nullable: true
     description: "Exchange code"
     example: null
@@ -333,10 +333,3 @@ columns:
     description: "Source table name"
     system_column: true
     example: "blackdiamond.assets_raw"
-    
-  - name: _source_timestamp
-    type: Nullable(Date)
-    nullable: true
-    description: "Source processing date"
-    system_column: true
-    example: "2025-11-18"
