@@ -120,13 +120,13 @@ columns:
     example: "Checking"
     
   - name: tax_methodology
-    type: Nullable(Int64)
+    type: String
     nullable: true
     description: "Tax methodology code"
     example: 1
     
   - name: tax_status
-    type: Nullable(Int64)
+    type: String
     nullable: true
     description: "Tax status code"
     example: 1
@@ -144,7 +144,7 @@ columns:
     example: "2022-05-05 00:00:00.000"
     
   - name: closed_date
-    type: Nullable(Int32)
+    type: Nullable(DateTime64(3))
     nullable: true
     description: "Account closed date"
     example: null
@@ -168,7 +168,7 @@ columns:
     example: null
     
   - name: history_start_date
-    type: Nullable(Int32)
+    type: Nullable(DateTime64(3))
     nullable: true
     description: "History start date"
     example: null
@@ -204,47 +204,47 @@ columns:
     example: "Bank of America"
     
   - name: data_provider_id
-    type: Nullable(Int64)
+    type: String
     nullable: true
     description: "Data provider ID"
     example: 1001
     
   - name: manager_strategy_name
-    type: Nullable(Int32)
+    type: Nullable(String)
     nullable: true
     description: "Manager strategy name"
     example: null
     
   - name: discretionary
-    type: UInt8
+    type: Bool
     nullable: false
     description: "Whether account is discretionary (1=yes, 0=no)"
     allowed_values: [0, 1]
     example: 0
     
   - name: billable
-    type: UInt8
+    type: Bool
     nullable: false
     description: "Whether account is billable (1=yes, 0=no)"
     allowed_values: [0, 1]
     example: 0
     
   - name: supervised
-    type: UInt8
+    type: Bool
     nullable: false
     description: "Whether account is supervised (1=yes, 0=no)"
     allowed_values: [0, 1]
     example: 1
     
   - name: position_only
-    type: UInt8
+    type: Bool
     nullable: false
     description: "Position-only account flag (1=yes, 0=no)"
     allowed_values: [0, 1]
     example: 0
     
   - name: is_sleeve_account
-    type: UInt8
+    type: Bool
     nullable: false
     description: "Sleeve account flag (1=yes, 0=no)"
     allowed_values: [0, 1]
@@ -276,10 +276,3 @@ columns:
     description: "Source table name"
     system_column: true
     example: "blackdiamond.accounts_raw"
-    
-  - name: _source_timestamp
-    type: Nullable(Date)
-    nullable: true
-    description: "Source processing date"
-    system_column: true
-    example: "2025-11-18"

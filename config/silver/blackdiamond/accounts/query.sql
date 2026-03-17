@@ -17,13 +17,13 @@ SELECT
     tax_status,
     trimBoth(COALESCE(account_registration_type, '')) as account_registration_type,
     
-    -- Dates (parse string to DateTime)
+    -- Dates (parse to DateTime)
     parseDateTime64BestEffortOrNull(toString(start_date)) as start_date,
-    closed_date,
+    parseDateTime64BestEffortOrNull(toString(closed_date)) as closed_date,
     parseDateTime64BestEffortOrNull(toString(as_of_date)) as as_of_date,
     parseDateTime64BestEffortOrNull(toString(billing_start_date)) as billing_start_date,
     parseDateTime64BestEffortOrNull(toString(billing_end_date)) as billing_end_date,
-    history_start_date,
+    parseDateTime64BestEffortOrNull(toString(history_start_date)) as history_start_date,
     parseDateTime64BestEffortOrNull(toString(last_reconciled_date)) as last_reconciled_date,
     parseDateTime64BestEffortOrNull(toString(performance_start_date)) as performance_start_date,
     parseDateTime64BestEffortOrNull(toString(create_date)) as create_date,
@@ -32,7 +32,7 @@ SELECT
     trimBoth(COALESCE(custodian, '')) as custodian,
     trimBoth(COALESCE(data_provider, '')) as data_provider,
     data_provider_id,
-    manager_strategy_name,
+    toString(manager_strategy_name) as manager_strategy_name,
     
     -- Account flags
     COALESCE(discretionary, false) as discretionary,
@@ -47,8 +47,7 @@ SELECT
     
     -- System columns
     now() as _loaded_at,
-    'blackdiamond.accounts_raw' as _source_table,
-    processing_date as _source_timestamp
+    'blackdiamond.accounts_raw' as _source_table
 
 FROM blackdiamond.accounts_raw
 WHERE id IS NOT NULL
