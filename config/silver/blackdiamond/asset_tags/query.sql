@@ -13,7 +13,6 @@ SELECT
     -- System columns
     now() as _loaded_at,
     'blackdiamond.asset_tags_raw' as _source_table,
-    processing_date as _source_timestamp
 
 FROM blackdiamond.asset_tags_raw
 WHERE asset_id IS NOT NULL AND asset_id != ''

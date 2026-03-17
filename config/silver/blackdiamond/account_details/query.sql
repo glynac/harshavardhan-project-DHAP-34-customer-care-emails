@@ -30,15 +30,6 @@ WHERE account_id IS NOT NULL
   AND glynac_organization_id != ''
 QUALIFY ROW_NUMBER() OVER (
     PARTITION BY
-        account_id,
-        as_of_date,
-        max_account_as_of_date,
-        total_emv,
-        supervised_emv,
-        unsupervised_emv,
-        realized_short_term_gain_loss,
-        realized_long_term_gain_loss,
-        glynac_organization_id,
-        processing_date
+        account_id, glynac_organization_id, processing_date
     ORDER BY as_of_date DESC
 ) = 1
