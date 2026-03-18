@@ -49,6 +49,6 @@ WHERE scan_id IS NOT NULL
   AND glynac_organization_id IS NOT NULL
   AND glynac_organization_id != ''
 QUALIFY ROW_NUMBER() OVER (
-    PARTITION BY scan_id, tenant_id, glynac_organization_id, processing_date
+    PARTITION BY scan_id, tenant_id, glynac_organization_id, created_at, updated_at, processing_timestamp, processing_date
     ORDER BY parseDateTime64BestEffortOrNull(toString(processing_timestamp)) DESC
 ) = 1
