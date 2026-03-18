@@ -59,11 +59,11 @@ clickhouse:
 
 columns:
   - name: id
-    type: Int64
+    type: String
     nullable: false
     description: "Black Diamond firm user ID (primary key)"
     primary_key: true
-    example: 9000001
+    example: fu9000001
 
   - name: first_name
     type: String

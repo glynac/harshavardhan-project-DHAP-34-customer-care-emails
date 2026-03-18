@@ -1,14 +1,14 @@
 SELECT
-    -- User identifier (Nullable(Int64) in raw)
-    toInt64OrZero(toString(id)) as id,
+    -- User identifier 
+    trimBoth(COALESCE(id, '')) as id,
 
     -- Name components
     trimBoth(COALESCE(first_name, '')) as first_name,
     trimBoth(COALESCE(last_name, '')) as last_name,
 
     -- Login credentials
-    trimBoth(COALESCE(login, '')) as login,
-    trimBoth(COALESCE(email, '')) as email,
+    trimBoth(COALESCE(toString(login), '')) as login,
+    trimBoth(COALESCE(toString(email), '')) as email,
 
     -- Organization and partition keys
     glynac_organization_id,

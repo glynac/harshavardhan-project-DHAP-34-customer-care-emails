@@ -68,7 +68,7 @@ columns:
     example: "Wealth Preservation"
     
   - name: ordinal
-    type: Nullable(Float64)
+    type: Nullable(Int64)
     nullable: true
     description: "Display order for goal"
     example: 1.0

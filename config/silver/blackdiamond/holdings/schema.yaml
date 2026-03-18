@@ -66,10 +66,10 @@ columns:
     example: "6000001"
 
   - name: asset_id
-    type: Int64
+    type: String
     nullable: false
     description: "Asset ID (foreign key)"
-    example: 1009
+    example: "1009"
 
   - name: as_of_date
     type: Nullable(DateTime64(3))
@@ -132,28 +132,28 @@ columns:
     example: false
 
   - name: investment_discretion
-    type: String
+    type: Int32
     nullable: false
-    description: "Investment discretion level"
-    example: "Full"
+    description: "Investment discretion code"
+    example: 0
 
   - name: voting_authority
-    type: String
+    type: Int32
     nullable: false
-    description: "Voting authority level"
-    example: "Full"
+    description: "Voting authority code"
+    example: 0
 
   - name: price_factor
-    type: Decimal64(6)
+    type: Int32
     nullable: false
-    description: "Price factor multiplier (default 1.0)"
-    example: 1.000000
+    description: "Price factor"
+    example: 0
 
   - name: paydown_factor
-    type: Decimal64(6)
+    type: Int32
     nullable: false
-    description: "Paydown factor (default 1.0)"
-    example: 1.000000
+    description: "Paydown factor"
+    example: 0
 
   - name: coupon_rate
     type: Int32
@@ -170,7 +170,7 @@ columns:
   - name: call_date
     type: Int32
     nullable: false
-    description: "Call date for bonds (YYYYMMDD numeric)"
+    description: "Call date for bonds (numeric)"
     example: 0
 
   - name: yield
@@ -180,16 +180,16 @@ columns:
     example: 0.000000
 
   - name: maturity_date
-    type: String
+    type: Int32
     nullable: false
-    description: "Maturity date for fixed income"
-    example: ""
+    description: "Maturity date (numeric)"
+    example: 0
 
   - name: accrual
-    type: Decimal64(6)
+    type: Int32
     nullable: false
     description: "Accrued interest/income"
-    example: 0.000000
+    example: 0
 
   - name: glynac_organization_id
     type: LowCardinality(String)

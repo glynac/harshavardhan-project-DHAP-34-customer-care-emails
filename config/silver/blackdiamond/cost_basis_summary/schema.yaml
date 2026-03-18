@@ -67,10 +67,10 @@ columns:
     example: "2025-12-31 00:00:00.000"
     
   - name: tax_status
-    type: Nullable(Int32)
+    type: String
     nullable: true
     description: "Tax status code"
-    example: 1
+    example: Paid
     
   - name: emv
     type: Float64
@@ -80,10 +80,10 @@ columns:
     example: 250000.0
     
   - name: units
-    type: Int64
+    type: String
     nullable: false
     description: "Total units/shares"
-    example: 0
+    example: USD
     
   - name: cost_basis
     type: Float64

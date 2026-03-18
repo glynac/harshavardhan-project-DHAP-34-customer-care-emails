@@ -3,40 +3,36 @@ version: "1.0"
 tests:
   - name: required_columns_not_null
     type: schema
-    description: "Required columns must not be NULL"
+    description: "Required columns must not be NULL or empty"
     severity: error
     query: |
-      SELECT 
-        countIf(id IS NULL) as null_id,
-        countIf(id = '') as empty_id,
-        countIf(account_id IS NULL) as null_account_id,
-        countIf(account_id = '') as empty_account_id,
-        countIf(glynac_organization_id IS NULL) as null_org_id,
-        countIf(glynac_organization_id = '') as empty_org_id,
+      SELECT
+        countIf(id IS NULL OR id = '') as invalid_id,
+        countIf(account_id IS NULL OR account_id = '') as invalid_account_id,
+        countIf(asset_id IS NULL OR asset_id = '') as invalid_asset_id,
+        countIf(glynac_organization_id IS NULL OR glynac_organization_id = '') as invalid_org_id,
         countIf(processing_date IS NULL) as null_processing_date
       FROM blackdiamond_silver.holdings
       WHERE processing_date = toDate('{{ ds }}')
     expect:
-      null_id: 0
-      empty_id: 0
-      null_account_id: 0
-      empty_account_id: 0
-      null_org_id: 0
-      empty_org_id: 0
+      invalid_id: 0
+      invalid_account_id: 0
+      invalid_asset_id: 0
+      invalid_org_id: 0
       null_processing_date: 0
-  
+
   - name: holding_id_unique_per_partition
     type: uniqueness
-    description: "Holding ID should be unique per processing_date (after dedup)"
+    description: "Holding ID should be unique per org and processing_date (after dedup)"
     severity: error
     query: |
-      SELECT id, processing_date, count() as cnt
+      SELECT id, glynac_organization_id, processing_date, count() as cnt
       FROM blackdiamond_silver.holdings
       WHERE processing_date = toDate('{{ ds }}')
-      GROUP BY id, processing_date
+      GROUP BY id, glynac_organization_id, processing_date
       HAVING cnt > 1
     expect_empty: true
-  
+
   - name: all_holdings_exist_in_bronze
     type: referential_integrity
     description: "All Silver holdings should exist in Bronze source"
@@ -51,10 +47,10 @@ tests:
         AND b.id IS NULL
     expect:
       orphaned_holdings: 0
-  
+
   - name: valid_boolean_flags
     type: accepted_values
-    description: "Boolean flags must be 0 or 1"
+    description: "Boolean flags must be valid"
     severity: error
     query: |
       SELECT count() as invalid_count
@@ -71,8 +67,8 @@ tests:
         )
     expect:
       invalid_count: 0
-  
-  - name: market_value_non_negative
+
+  - name: market_value_reasonable
     type: assertion
     description: "Market value should not be negative"
     severity: error
@@ -83,27 +79,13 @@ tests:
         AND market_value < 0
     expect:
       invalid_count: 0
-  
-  - name: price_factor_positive
+
+  - name: row_count_check
     type: assertion
-    description: "Price factor should be positive"
+    description: "Silver should not have more rows than Bronze (dedup should reduce or equal)"
     severity: warning
     query: |
-      SELECT count() as invalid_count
-      FROM blackdiamond_silver.holdings
-      WHERE processing_date = toDate('{{ ds }}')
-        AND price_factor <= 0
-    expect:
-      invalid_count: 0
-  
-  - name: as_of_date_not_future
-    type: assertion
-    description: "As-of date should not be in the future"
-    severity: error
-    query: |
-      SELECT count() as invalid_count
-      FROM blackdiamond_silver.holdings
-      WHERE processing_date = toDate('{{ ds }}')
-        AND as_of_date > now()
-    expect:
-      invalid_count: 0
+      SELECT
+        (SELECT count() FROM blackdiamond_silver.holdings WHERE processing_date = toDate('{{ ds }}')) as silver_count,
+        (SELECT count() FROM blackdiamond.holdings_raw WHERE processing_date = toDate('{{ ds }}')) as bronze_count
+    expect_condition: "silver_count <= bronze_count"

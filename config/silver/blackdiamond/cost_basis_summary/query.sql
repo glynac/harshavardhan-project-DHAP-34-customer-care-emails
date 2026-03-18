@@ -6,11 +6,11 @@ SELECT
     parseDateTime64BestEffortOrNull(toString(as_of_date)) as as_of_date,
     
     -- Tax status
-    tax_status,
-    
+    COALESCE(toString(tax_status), '') as tax_status,
+
     -- Market value and units
     COALESCE(emv, 0.0) as emv,
-    COALESCE(units, 0) as units,
+    COALESCE(toString(units), '') as units,
     
     -- Cost basis and proceeds
     COALESCE(cost_basis, 0.0) as cost_basis,
