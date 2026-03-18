@@ -73,13 +73,13 @@ columns:
     example: "Home"
     
   - name: ordinal
-    type: Float64
+    type: UInt8
     nullable: false
     description: "Sort order for multiple addresses"
-    example: 1.0
+    example: 1
     
   - name: mailing_address
-    type: UInt8
+    type: Bool
     nullable: false
     description: "Primary mailing address flag (1=yes, 0=no)"
     allowed_values: [0, 1]

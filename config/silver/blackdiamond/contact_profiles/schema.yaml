@@ -77,7 +77,7 @@ columns:
     example: "CNT-12345"
     
   - name: internal_id
-    type: Nullable(Int64)
+    type: String
     nullable: true
     description: "Internal contact ID"
     example: 100001
@@ -157,7 +157,7 @@ columns:
     example: "Male"
     
   - name: marital_status
-    type: String
+    type: LowCardinality(String)
     nullable: false
     description: "Marital status"
     example: "Married"
@@ -170,10 +170,10 @@ columns:
     example: 150000.0
     
   - name: retirement_age
-    type: Float64
+    type: Nullable(Int64)
     nullable: false
     description: "Expected retirement age"
-    example: 65.0
+    example: 65
     
   - name: actual_retirement_date
     type: Nullable(DateTime64(3))
@@ -182,7 +182,7 @@ columns:
     example: null
     
   - name: is_disabled
-    type: UInt8
+    type: Bool
     nullable: false
     description: "Disability status flag (1=yes, 0=no)"
     allowed_values: [0, 1]
@@ -195,10 +195,10 @@ columns:
     example: "TEAM-001"
     
   - name: team_internal_id
-    type: Float64
+    type: String
     nullable: false
     description: "Internal team ID"
-    example: 1001.0
+    example: Internal-TEAM-001
     
   - name: team_name
     type: String
@@ -207,13 +207,13 @@ columns:
     example: "Wealth Management Team A"
     
   - name: user_id
-    type: Float64
+    type: String
     nullable: false
     description: "Associated user ID"
-    example: 5001.0
+    example: usr-jasmine-003
     
   - name: user_login
-    type: Nullable(Int32)
+    type: String
     nullable: true
     description: "User login identifier"
     example: null

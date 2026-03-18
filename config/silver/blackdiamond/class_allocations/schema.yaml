@@ -65,7 +65,7 @@ columns:
     example: "6000001"
     
   - name: class_id
-    type: Nullable(Int64)
+    type: String
     nullable: true
     description: "Asset class ID"
     primary_key: true

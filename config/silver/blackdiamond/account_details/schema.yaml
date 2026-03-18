@@ -128,3 +128,10 @@ columns:
     description: "Source table name"
     system_column: true
     example: "blackdiamond.account_details_raw"
+
+  - name: _source_timestamp
+    type: Nullable(Date)
+    nullable: true
+    description: "Source processing date"
+    system_column: true
+    example: "2025-11-18"

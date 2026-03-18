@@ -83,16 +83,16 @@ columns:
     example: 100001
     
   - name: member_type_id
-    type: Nullable(Int64)
+    type: String
     nullable: true
     description: "Member type identifier"
-    example: 1
+    example: mt_professional
     
   - name: member_role_id
-    type: Nullable(Int64)
+    type: String
     nullable: true
     description: "Member role identifier"
-    example: 101
+    example: mr_cpa
     
   - name: member_role
     type: String
@@ -107,14 +107,14 @@ columns:
     example: "Primary Spouse"
     
   - name: is_primary
-    type: UInt8
+    type: Bool
     nullable: false
     description: "Primary member flag (1=yes, 0=no)"
     allowed_values: [0, 1]
     example: 1
     
   - name: is_secondary
-    type: UInt8
+    type: Bool
     nullable: false
     description: "Secondary member flag (1=yes, 0=no)"
     allowed_values: [0, 1]

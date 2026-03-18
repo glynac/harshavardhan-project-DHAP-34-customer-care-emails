@@ -64,7 +64,7 @@ clickhouse:
 
 columns:
   - name: user_id
-    type: Nullable(Int64)
+    type: String
     nullable: true
     description: "Client user identifier (primary key)"
     primary_key: true
@@ -113,13 +113,13 @@ columns:
     example: "Active"
     
   - name: primary_contact
-    type: String
+    type: Bool
     nullable: false
     description: "Primary contact designation"
     example: "Yes"
     
   - name: profile_name
-    type: Nullable(Int32)
+    type: String
     nullable: true
     description: "Profile identifier (legacy)"
     example: 1001
@@ -131,10 +131,10 @@ columns:
     example: "Standard Client Portal Access"
     
   - name: accounts_assigned
-    type: Nullable(Int64)
+    type: String
     nullable: true
     description: "Number of accounts assigned to client"
-    example: 5
+    example: 529-JB-005,FND-DAF-008,FND-OPS-009
     
   - name: logins_count
     type: Nullable(Int64)

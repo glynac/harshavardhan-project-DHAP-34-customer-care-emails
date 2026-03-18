@@ -52,7 +52,7 @@ clickhouse:
 
 columns:
   - name: user_id
-    type: Nullable(Int64)
+    type: String
     nullable: true
     description: "Black Diamond user/client ID"
     pii: true

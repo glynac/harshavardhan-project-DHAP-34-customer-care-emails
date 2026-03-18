@@ -65,18 +65,18 @@ columns:
     example: "CNT-12345"
     
   - name: employer_name
-    type: Nullable(Int32)
+    type: String
     nullable: true
     description: "Employer name"
     pii: true
-    example: 1001
+    example: Ashley Larson⟦P:879a2175⟧
     
   - name: title
-    type: Nullable(Int32)
+    type: String
     nullable: true
     description: "Job title"
     pii: true
-    example: 2001
+    example: Teacher
     
   - name: occupation
     type: String
@@ -92,13 +92,13 @@ columns:
     example: "2020-01-15 00:00:00.000"
     
   - name: end_date
-    type: Nullable(Int32)
+    type: Nullable(DateTime64(3))
     nullable: true
     description: "Employment end date"
     example: null
     
   - name: is_current
-    type: UInt8
+    type: Bool
     nullable: false
     description: "Current employment flag (1=yes, 0=no)"
     allowed_values: [0, 1]

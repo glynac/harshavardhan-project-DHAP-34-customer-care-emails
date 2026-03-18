@@ -58,7 +58,8 @@ SELECT
     
     -- System columns
     now() as _loaded_at,
-    'blackdiamond.assets_raw' as _source_table
+    'blackdiamond.assets_raw' as _source_table,
+    processing_date as _source_timestamp
 
 FROM blackdiamond.assets_raw
 WHERE asset_id IS NOT NULL

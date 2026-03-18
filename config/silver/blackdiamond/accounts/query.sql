@@ -47,7 +47,8 @@ SELECT
     
     -- System columns
     now() as _loaded_at,
-    'blackdiamond.accounts_raw' as _source_table
+    'blackdiamond.accounts_raw' as _source_table,
+    processing_date as _source_timestamp
 
 FROM blackdiamond.accounts_raw
 WHERE id IS NOT NULL

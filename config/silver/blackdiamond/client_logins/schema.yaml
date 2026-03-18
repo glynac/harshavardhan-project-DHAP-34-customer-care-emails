@@ -56,7 +56,7 @@ clickhouse:
 
 columns:
   - name: user_id
-    type: Nullable(Int64)
+    type: String
     nullable: true
     description: "Black Diamond user/client ID"
     pii: true
@@ -69,17 +69,17 @@ columns:
     example: "2025-01-15 14:23:45.000"
     
   - name: ip_address
-    type: Nullable(Int32)
+    type: String
     nullable: true
     description: "IP address of login (encoded as integer)"
     pii: true
-    example: 167772161
+    example: MASKED_IP⟦IP:a9218468⟧
     
   - name: device
-    type: Nullable(Int32)
+    type: String
     nullable: true
     description: "Device identifier or type code"
-    example: 1
+    example: Iphone 17
     
   - name: glynac_organization_id
     type: LowCardinality(String)
