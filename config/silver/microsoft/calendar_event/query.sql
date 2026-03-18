@@ -1,9 +1,6 @@
 -- Silver transformation for microsoft.calendar_event_raw
 -- Reads direct structured columns from the Bronze AUTO-mode view.
 --
--- NOTE: The Bronze view now exposes real ORC columns (event_id, start_json,
--- organizer_json, etc.) instead of a generic entity_data JSON blob.
---
 -- JSON columns:
 --   start_json / end_json  → {"dateTime": "...", "timeZone": "..."}
 --   organizer_json         → {"emailAddress": {"name": "...", "address": "..."}}
@@ -12,13 +9,12 @@
 --   attendees_json         → [{...}, ...] (exploded separately in calendar_event_attendees)
 -- Booleans (is_all_day, is_cancelled, etc.) are Nullable(Bool) → COALESCE to false.
 -- Duration is computed from start/end datetimes.
--- SETTINGS optimize_move_to_prewhere = 0 is added by the generator at the outer level.
 
 SELECT
     -- Processing metadata
     glynac_organization_id,
     processing_date,
-    
+
     -- Core event identity
     trim(coalesce(event_id, ''))                                     AS event_id,
     trim(coalesce(i_cal_uid, ''))                                    AS icalendar_uid,
@@ -30,7 +26,6 @@ SELECT
     lower(trim(coalesce(calendar_owner_email, '')))                  AS calendar_owner_email,
     trim(coalesce(user_id, ''))                                      AS user_id,
 
-
     -- Event content
     trim(coalesce(subject, ''))                                      AS subject,
     trim(coalesce(body_preview, ''))                                 AS body_preview,
@@ -39,8 +34,8 @@ SELECT
     -- Timing
     parseDateTime64BestEffortOrNull(JSONExtractString(ifNull(start_json, ''), 'dateTime')) AS start_datetime,
     parseDateTime64BestEffortOrNull(JSONExtractString(ifNull(end_json, ''), 'dateTime'))   AS end_datetime,
-    coalesce(JSONExtractString(ifNull(start_json, ''), 'timeZone'), '')          AS start_timezone,
-    coalesce(JSONExtractString(ifNull(end_json, ''), 'timeZone'), '')            AS end_timezone,
+    trim(coalesce(original_start_time_zone, ''))                     AS start_timezone,
+    trim(coalesce(original_end_time_zone, ''))                       AS end_timezone,
     coalesce(is_all_day, false)                                      AS is_all_day,
     if(
         start_json IS NOT NULL AND end_json IS NOT NULL,
@@ -52,7 +47,6 @@ SELECT
     )                                                                AS duration_minutes,
 
     -- Location
-    coalesce(JSONExtractString(ifNull(location_json, ''), 'displayName'), '')    AS location,
     coalesce(JSONExtractString(ifNull(location_json, ''), 'displayName'), '')    AS location_display_name,
     coalesce(JSONExtractString(ifNull(location_json, ''), 'locationType'), '')   AS location_type,
 
@@ -62,13 +56,13 @@ SELECT
 
     -- Attendee counts
     toInt32(length(JSONExtractArrayRaw(ifNull(attendees_json, '[]')))) AS attendee_count,
-    
+
     toInt32(arrayCount(x -> lower(JSONExtractString(x, 'type')) = 'required',
         JSONExtractArrayRaw(ifNull(attendees_json, '[]'))))          AS required_attendee_count,
-    
+
     toInt32(arrayCount(x -> lower(JSONExtractString(x, 'type')) = 'optional',
         JSONExtractArrayRaw(ifNull(attendees_json, '[]'))))          AS optional_attendee_count,
-    
+
     toInt32(arrayCount(x -> lower(JSONExtractString(x, 'type')) = 'resource',
         JSONExtractArrayRaw(ifNull(attendees_json, '[]'))))          AS resource_count,
 
@@ -94,6 +88,28 @@ SELECT
     -- Response status
     lower(trim(coalesce(JSONExtractString(ifNull(response_status_json, ''), 'response'), ''))) AS response_status,
 
+    -- Recurrence (no data in raw yet — keep as plain string)
+    trim(coalesce(recurrence_json, ''))                              AS recurrence_json,
+
+    -- PII / entity metadata
+    trim(coalesce(pii_masked_at, ''))                                AS pii_masked_at,
+    trim(coalesce(entity_type, ''))                                  AS entity_type,
+
+    -- Scan / batch ingestion metadata
+    trim(coalesce(scan_id, ''))                                      AS scan_id,
+    COALESCE(batch_offset, 0)                                        AS batch_offset,
+    COALESCE(batch_size, 0)                                          AS batch_size,
+    COALESCE(batch_number, 0)                                        AS batch_number,
+    trim(coalesce(scan_timestamp, ''))                               AS scan_timestamp,
+    trim(coalesce(batch_status, ''))                                 AS batch_status,
+    trim(coalesce(message_type, ''))                                 AS message_type,
+
+    -- Pagination metadata
+    COALESCE(pagination_total, 0)                                    AS pagination_total,
+    COALESCE(pagination_offset, 0)                                   AS pagination_offset,
+    COALESCE(pagination_limit, 0)                                    AS pagination_limit,
+    COALESCE(pagination_has_more, false)                              AS pagination_has_more,
+
     -- Audit timestamps
     parseDateTime64BestEffortOrNull(ifNull(created_date_time, ''))               AS created_datetime,
     parseDateTime64BestEffortOrNull(ifNull(last_modified_date_time, ''))         AS last_modified_datetime,
@@ -109,6 +125,6 @@ FROM microsoft.calendar_event_raw
 WHERE event_id IS NOT NULL AND event_id != ''
   AND glynac_organization_id IS NOT NULL AND glynac_organization_id != ''
 QUALIFY ROW_NUMBER() OVER (
-    PARTITION BY event_id, glynac_organization_id, processing_date
+    PARTITION BY event_id, glynac_organization_id, processing_timestamp, scan_id, scan_timestamp, processing_date
     ORDER BY parseDateTime64BestEffortOrNull(toString(processing_timestamp)) DESC
 ) = 1

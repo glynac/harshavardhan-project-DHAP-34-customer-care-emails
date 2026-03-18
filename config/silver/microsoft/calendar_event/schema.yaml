@@ -66,7 +66,7 @@ clickhouse:
 columns:
   # Partition columns (must be first in S3 engine DDL)
   - name: glynac_organization_id
-    type: String
+    type: LowCardinality(String)
     nullable: false
     description: "Glynac organization identifier for data isolation"
     partition_key: true
@@ -161,13 +161,13 @@ columns:
   - name: start_timezone
     type: String
     nullable: false
-    description: "Timezone from start_json.timeZone"
+    description: "Original start timezone (from original_start_time_zone raw column)"
     example: "Eastern Standard Time"
 
   - name: end_timezone
     type: String
     nullable: false
-    description: "Timezone from end_json.timeZone"
+    description: "Original end timezone (from original_end_time_zone raw column)"
     example: "Eastern Standard Time"
 
   - name: is_all_day
@@ -183,16 +183,10 @@ columns:
     example: 60
 
   # Location
-  - name: location
-    type: String
-    nullable: false
-    description: "Event location display name from location_json.displayName"
-    example: "Zoom - Client Webinar Room"
-
   - name: location_display_name
     type: String
     nullable: false
-    description: "Display name of the location (same as location)"
+    description: "Event location display name from location_json.displayName"
     example: "Zoom - Client Webinar Room"
 
   - name: location_type
@@ -329,6 +323,94 @@ columns:
     nullable: false
     description: "Response status from response_status_json.response (accepted, declined, etc.)"
     example: "accepted"
+
+  # Recurrence
+  - name: recurrence_json
+    type: String
+    nullable: false
+    description: "Recurrence pattern JSON (no data in raw yet, kept as raw string)"
+    example: ""
+
+  # PII / entity metadata
+  - name: pii_masked_at
+    type: String
+    nullable: false
+    description: "Timestamp when PII was masked (audit/compliance)"
+    example: ""
+
+  - name: entity_type
+    type: String
+    nullable: false
+    description: "Entity type label from ingestion pipeline"
+    example: "calendar_event"
+
+  # Scan / batch ingestion metadata
+  - name: scan_id
+    type: String
+    nullable: false
+    description: "Scan batch identifier from ingestion pipeline"
+    example: "cbe56e8d-e09c-4adc-8f64-92f3fd42a38b"
+
+  - name: batch_offset
+    type: Int64
+    nullable: false
+    description: "Batch offset within the scan"
+    example: 0
+
+  - name: batch_size
+    type: Int32
+    nullable: false
+    description: "Number of records in the batch"
+    example: 100
+
+  - name: batch_number
+    type: Int32
+    nullable: false
+    description: "Batch sequence number within the scan"
+    example: 1
+
+  - name: scan_timestamp
+    type: String
+    nullable: false
+    description: "Timestamp when the scan was initiated"
+    example: "2026-03-02T14:30:00Z"
+
+  - name: batch_status
+    type: String
+    nullable: false
+    description: "Status of the batch (e.g., completed, failed)"
+    example: "completed"
+
+  - name: message_type
+    type: String
+    nullable: false
+    description: "Message type from ingestion pipeline"
+    example: "calendar_event"
+
+  # Pagination metadata
+  - name: pagination_total
+    type: Int32
+    nullable: false
+    description: "Total number of records available from API"
+    example: 250
+
+  - name: pagination_offset
+    type: Int32
+    nullable: false
+    description: "Current pagination offset"
+    example: 0
+
+  - name: pagination_limit
+    type: Int32
+    nullable: false
+    description: "Page size limit used for API call"
+    example: 100
+
+  - name: pagination_has_more
+    type: Bool
+    nullable: false
+    description: "Whether more pages are available from API"
+    example: false
 
   # Audit timestamps
   - name: created_datetime

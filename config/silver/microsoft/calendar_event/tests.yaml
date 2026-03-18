@@ -10,29 +10,25 @@ tests:
     severity: error
     query: |
       SELECT
-        countIf(event_web_link IS NULL)         AS null_event_web_link,
-        countIf(event_web_link = '')            AS empty_event_web_link,
-        countIf(glynac_organization_id IS NULL) AS null_org_id,
-        countIf(glynac_organization_id = '')    AS empty_org_id,
-        countIf(processing_date IS NULL)        AS null_processing_date
+        countIf(event_id IS NULL OR event_id = '') AS invalid_event_id,
+        countIf(glynac_organization_id IS NULL OR glynac_organization_id = '') AS invalid_org_id,
+        countIf(processing_date IS NULL) AS null_processing_date
       FROM microsoft_silver.calendar_event
       WHERE processing_date = toDate('{{ ds }}')
     expect:
-      null_event_web_link: 0
-      empty_event_web_link: 0
-      null_org_id: 0
-      empty_org_id: 0
+      invalid_event_id: 0
+      invalid_org_id: 0
       null_processing_date: 0
 
-  - name: event_web_link_unique_per_org_per_partition
+  - name: event_id_unique_per_org_per_partition
     type: uniqueness
-    description: "event_web_link must be unique per org per processing_date"
+    description: "event_id must be unique per org per processing_date (matches dedup key)"
     severity: error
     query: |
-      SELECT event_web_link, glynac_organization_id, processing_date, count() AS cnt
+      SELECT event_id, glynac_organization_id, processing_date, count() AS cnt
       FROM microsoft_silver.calendar_event
       WHERE processing_date = toDate('{{ ds }}')
-      GROUP BY event_web_link, glynac_organization_id, processing_date
+      GROUP BY event_id, glynac_organization_id, processing_date
       HAVING cnt > 1
     expect_empty: true
 
@@ -51,18 +47,6 @@ tests:
         AND b.event_id IS NULL
     expect:
       orphaned_events: 0
-
-  - name: event_web_link_not_empty
-    type: assertion
-    description: "event_web_link must always be populated (it is the unique event key)"
-    severity: error
-    query: |
-      SELECT count() AS invalid_count
-      FROM microsoft_silver.calendar_event
-      WHERE processing_date = toDate('{{ ds }}')
-        AND (event_web_link IS NULL OR event_web_link = '')
-    expect:
-      invalid_count: 0
 
   - name: subject_not_empty
     type: assertion
