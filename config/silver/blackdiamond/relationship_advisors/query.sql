@@ -1,7 +1,7 @@
 SELECT
     -- Mapping keys
     trimBoth(COALESCE(relationship_id, '')) AS relationship_id,
-    toInt64OrZero(toString(firm_user_id)) AS firm_user_id,
+    trimBoth(COALESCE(firm_user_id, '')) AS firm_user_id,
 
     -- Flag
     COALESCE(is_primary, false) AS is_primary,

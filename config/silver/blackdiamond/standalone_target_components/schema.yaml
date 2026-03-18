@@ -57,11 +57,11 @@ clickhouse:
 
 columns:
   - name: id
-    type: Nullable(Int64)
+    type: String
     nullable: true
     description: "Target component ID (primary key)"
     primary_key: true
-    example: 10001
+    example: "3724004"
     
   - name: target_id
     type: String

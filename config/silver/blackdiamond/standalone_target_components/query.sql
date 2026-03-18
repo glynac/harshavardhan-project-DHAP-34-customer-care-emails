@@ -1,6 +1,6 @@
 SELECT
     -- Target component identifiers
-    id,
+    trimBoth(COALESCE(id, '')) as id,
     trimBoth(COALESCE(target_id, '')) as target_id,
     COALESCE(toFloat64(asset_id), 0.0) as asset_id,
     

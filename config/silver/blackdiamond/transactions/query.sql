@@ -25,16 +25,16 @@ SELECT
     COALESCE(account_fee, 0)                 AS account_fee,
 
     -- Transaction codes (sub_code is Nullable(Int32) — keep as Int32)
-    COALESCE(sub_code, 0)                    AS sub_code,
-    trimBoth(COALESCE(trans_code, ''))       AS trans_code,
-    trimBoth(COALESCE(transaction_type, '')) AS transaction_type,
-    trimBoth(COALESCE(transaction_sub_type, '')) AS transaction_sub_type,
+    trimBoth(COALESCE(toString(sub_code), ''))                    AS sub_code,
+    trimBoth(COALESCE(toString(trans_code), ''))       AS trans_code,
+    trimBoth(COALESCE(toString(transaction_type), '')) AS transaction_type,
+    trimBoth(COALESCE(toString(transaction_sub_type), '')) AS transaction_sub_type,
 
     -- Descriptive fields (description, file_code_description, notes are Nullable(Int32))
     -- They hold numeric codes, not free text — keep as Int32, NULL -> 0
-    COALESCE(description, 0)                 AS description,
-    COALESCE(file_code_description, 0)       AS file_code_description,
-    COALESCE(notes, 0)                       AS notes,
+    COALESCE(toString(description), '')                 AS description,
+    COALESCE(toString(file_code_description), '')       AS file_code_description,
+    COALESCE(toString(note)s, '')                       AS notes,
 
     -- Dates (Nullable(String) in YYYYMMDD format -> Nullable(Date))
     toDateOrNull(toString(return_date))      AS return_date,

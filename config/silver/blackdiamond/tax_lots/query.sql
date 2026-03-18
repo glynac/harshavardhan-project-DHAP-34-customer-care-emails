@@ -3,7 +3,7 @@ SELECT
     trimBoth(COALESCE(tax_lot_id, '')) as tax_lot_id,
     trimBoth(COALESCE(holding_id, '')) as holding_id,
     trimBoth(COALESCE(account_id, '')) as account_id,
-    asset_id,
+    toString(asset_id) as asset_id,
     
     -- Asset identification
     trimBoth(COALESCE(ticker, '')) as ticker,

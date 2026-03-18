@@ -4,7 +4,7 @@ SELECT
     
     -- Assignment
     trimBoth(COALESCE(portfolio_id, '')) as portfolio_id,
-    account_id,
+    toString(account_id) as account_id,
     
     -- Target details
     trimBoth(COALESCE(name, '')) as name,

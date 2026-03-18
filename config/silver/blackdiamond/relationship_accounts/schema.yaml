@@ -61,14 +61,14 @@ columns:
     example: "6000001"
     
   - name: include_in_net_worth
-    type: UInt8
+    type: Bool
     nullable: false
     description: "Include in net worth calculation (1=yes, 0=no)"
     allowed_values: [0, 1]
     example: 1
     
   - name: is_direct_assigned
-    type: UInt8
+    type: Bool
     nullable: false
     description: "Is directly assigned to relationship (1=yes, 0=no)"
     allowed_values: [0, 1]

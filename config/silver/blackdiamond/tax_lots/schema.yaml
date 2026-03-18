@@ -94,10 +94,10 @@ columns:
     example: "A123456"
     
   - name: asset_id
-    type: Nullable(Int32)
+    type: String
     nullable: true
     description: "Asset ID (foreign key to assets)"
-    example: 12345
+    example: "12345"
     
   - name: ticker
     type: String
@@ -142,10 +142,10 @@ columns:
     example: "2024-01-17"
     
   - name: tax_status
-    type: Nullable(Float64)
+    type: String
     nullable: true
     description: "Tax status code"
-    example: 1.0
+    example: "Taxable"
     
   - name: emv
     type: Float64

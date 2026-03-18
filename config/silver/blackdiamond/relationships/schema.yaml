@@ -91,19 +91,19 @@ columns:
     example: "Black Diamond"
     
   - name: client_type_id
-    type: Nullable(Int64)
+    type: String
     nullable: true
     description: "Client type identifier"
-    example: 0
+    example: "UHNW"
     
   - name: financial_team_template_id
-    type: Nullable(Int32)
+    type: String
     nullable: true
     description: "Financial team template ID"
     example: null
     
   - name: financial_team_template_name
-    type: Nullable(Int32)
+    type: String
     nullable: true
     description: "Financial team template name"
     example: null

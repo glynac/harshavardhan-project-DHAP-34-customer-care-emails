@@ -58,11 +58,11 @@ columns:
     example: "z0150001"
 
   - name: firm_user_id
-    type: Int64
+    type: String
     nullable: false
     description: "Firm user ID (foreign key to firm_users)"
     primary_key: true
-    example: 1001
+    example: fu9000001
 
   - name: is_primary
     type: Bool

@@ -8,7 +8,7 @@ SELECT
     
     -- Dates
     parseDateTime64BestEffortOrNull(toString(inception_date)) as inception_date,
-    termination_date,
+    parseDateTime64BestEffortOrNull(toString(termination_date)) as termination_date,
     
     -- CRM and classification
     trimBoth(COALESCE(crm_source, '')) as crm_source,

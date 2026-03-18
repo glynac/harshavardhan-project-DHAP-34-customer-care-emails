@@ -72,10 +72,10 @@ columns:
     example: ""
     
   - name: relationship_id
-    type: Nullable(Int64)
+    type: String
     nullable: true
     description: "Client relationship ID (foreign key)"
-    example: 150001
+    example: y2540001
     
   - name: external_relationship_id
     type: String
@@ -84,42 +84,42 @@ columns:
     example: "z0150001"
     
   - name: is_master_portfolio
-    type: UInt8
+    type: Bool
     nullable: false
     description: "Is master portfolio (1=yes, 0=no)"
     allowed_values: [0, 1]
     example: 1
     
   - name: exclude_from_rebalancing
-    type: UInt8
+    type: Bool
     nullable: false
     description: "Exclude from rebalancing (1=yes, 0=no)"
     allowed_values: [0, 1]
     example: 0
     
   - name: admin_only
-    type: UInt8
+    type: Bool
     nullable: false
     description: "Admin only visibility (1=yes, 0=no)"
     allowed_values: [0, 1]
     example: 0
     
   - name: demo_portfolio
-    type: UInt8
+    type: Bool
     nullable: false
     description: "Is demo portfolio (1=yes, 0=no)"
     allowed_values: [0, 1]
     example: 0
     
   - name: history_loaded
-    type: UInt8
+    type: Bool
     nullable: false
     description: "Historical data loaded (1=yes, 0=no)"
     allowed_values: [0, 1]
     example: 1
     
   - name: client_visibility
-    type: UInt8
+    type: Bool
     nullable: false
     description: "Visible to client (1=yes, 0=no)"
     allowed_values: [0, 1]
