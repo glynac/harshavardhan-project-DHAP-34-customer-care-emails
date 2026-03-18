@@ -190,13 +190,13 @@ columns:
     example: 0
 
   - name: file_code_description
-    type: trin
+    type: String
     nullable: false
     description: "File code description"
     example: 0
 
   - name: notes
-    type: Itrin2
+    type: String
     nullable: false
     description: "Transaction notes code)"
     example: 0

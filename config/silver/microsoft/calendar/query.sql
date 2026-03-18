@@ -6,9 +6,10 @@
 SELECT
     -- Scan identifier (primary key — event_id is NULL in current source data)
     trimBoth(COALESCE(scan_id, ''))                AS scan_id,
-    trimBoth(COALESCE(glynac_organization_id, '')) AS glynac_organization_id,
+    glynac_organization_id,
 
-    -- Tenant / user
+    -- Service and tenant
+    trimBoth(COALESCE(service, ''))                AS service,
     trimBoth(COALESCE(tenant_id, ''))              AS tenant_id,
     trimBoth(COALESCE(user_upn, ''))               AS user_upn,
 
@@ -34,8 +35,8 @@ SELECT
     parseDateTime64BestEffortOrNull(toString(updated_at))           AS updated_at,
 
     -- Processing metadata
-    processing_date,
     parseDateTime64BestEffortOrNull(toString(processing_timestamp)) AS processing_timestamp,
+    processing_date,
 
     -- System columns
     now()                                                           AS _loaded_at,

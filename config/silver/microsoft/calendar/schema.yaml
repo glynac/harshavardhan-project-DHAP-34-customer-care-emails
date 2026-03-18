@@ -64,12 +64,18 @@ columns:
     example: "cbe56e8d-e09c-4adc-8f64-92f3fd42a38b"
 
   - name: glynac_organization_id
-    type: String
+    type: LowCardinality(String)
     nullable: false
     description: "Glynac organization identifier for data isolation"
     example: "org-xyz789"
 
-  # Tenant / user
+  # Service and tenant
+  - name: service
+    type: String
+    nullable: false
+    description: "Source service identifier (e.g., microsoft_calendar)"
+    example: "microsoft_calendar"
+
   - name: tenant_id
     type: String
     nullable: false
@@ -169,18 +175,18 @@ columns:
     example: "2025-01-14 09:00:00.000"
 
   # Processing metadata
+  - name: processing_timestamp
+    type: Nullable(DateTime64(3))
+    nullable: true
+    description: "Timestamp when the record was processed by Glynac pipeline"
+    example: "2025-01-20 14:30:22.123"
+
   - name: processing_date
     type: Date
     nullable: false
     description: "Processing date partition (YYYY-MM-DD)"
     partition_key: true
     example: "2025-01-20"
-
-  - name: processing_timestamp
-    type: Nullable(DateTime64(3))
-    nullable: true
-    description: "Timestamp when the record was processed by Glynac pipeline"
-    example: "2025-01-20 14:30:22.123"
 
   # System columns
   - name: _loaded_at
