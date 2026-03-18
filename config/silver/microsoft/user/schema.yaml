@@ -71,7 +71,7 @@ columns:
     example: "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee"
 
   - name: glynac_organization_id
-    type: String
+    type: LowCardinality(String)
     nullable: false
     description: "Glynac organization identifier for data isolation"
     example: "org-xyz789"
@@ -120,6 +120,81 @@ columns:
     description: "User's mobile phone number"
     pii: true
     example: "+1-555-123-4567"
+
+  # Entity metadata
+  - name: entity_type
+    type: String
+    nullable: false
+    description: "Entity type label from ingestion pipeline"
+    example: "user"
+
+  # Scan / batch ingestion metadata
+  - name: scan_id
+    type: String
+    nullable: false
+    description: "Scan batch identifier from ingestion pipeline"
+    example: "cbe56e8d-e09c-4adc-8f64-92f3fd42a38b"
+
+  - name: batch_offset
+    type: Int64
+    nullable: false
+    description: "Batch offset within the scan"
+    example: 0
+
+  - name: batch_size
+    type: Int32
+    nullable: false
+    description: "Number of records in the batch"
+    example: 100
+
+  - name: batch_number
+    type: Int32
+    nullable: false
+    description: "Batch sequence number within the scan"
+    example: 1
+
+  - name: scan_timestamp
+    type: String
+    nullable: false
+    description: "Timestamp when the scan was initiated"
+    example: "2026-03-02T14:30:00Z"
+
+  - name: batch_status
+    type: String
+    nullable: false
+    description: "Status of the batch (e.g., completed, failed)"
+    example: "completed"
+
+  - name: message_type
+    type: String
+    nullable: false
+    description: "Message type from ingestion pipeline"
+    example: "user"
+
+  # Pagination metadata
+  - name: pagination_total
+    type: Int32
+    nullable: false
+    description: "Total number of records available from API"
+    example: 250
+
+  - name: pagination_offset
+    type: Int32
+    nullable: false
+    description: "Current pagination offset"
+    example: 0
+
+  - name: pagination_limit
+    type: Int32
+    nullable: false
+    description: "Page size limit used for API call"
+    example: 100
+
+  - name: pagination_has_more
+    type: Bool
+    nullable: false
+    description: "Whether more pages are available from API"
+    example: false
 
   # Processing metadata
   - name: processing_date
