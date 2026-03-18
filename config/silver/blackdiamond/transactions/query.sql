@@ -34,7 +34,7 @@ SELECT
     -- They hold numeric codes, not free text — keep as Int32, NULL -> 0
     COALESCE(toString(description), '')                 AS description,
     COALESCE(toString(file_code_description), '')       AS file_code_description,
-    COALESCE(toString(note)s, '')                       AS notes,
+    COALESCE(toString(notes), '')                        AS notes,
 
     -- Dates (Nullable(String) in YYYYMMDD format -> Nullable(Date))
     toDateOrNull(toString(return_date))      AS return_date,
