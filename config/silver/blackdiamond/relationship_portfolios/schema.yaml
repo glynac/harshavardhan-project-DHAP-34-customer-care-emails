@@ -10,7 +10,7 @@ metadata:
     Links portfolios to client relationships (households) with primary portfolio designation
     and client visibility flags. Each relationship typically has one primary portfolio.
   
-  owner: ai-team
+  owner: data-team
   domain: blackdiamond
   tags:
     - blackdiamond

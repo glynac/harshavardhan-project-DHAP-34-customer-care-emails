@@ -9,7 +9,7 @@ metadata:
     Cleaned and transformed Black Diamond relationship accounts mapping from Bronze layer.
     Links client relationships to accounts with net worth and assignment configuration.
   
-  owner: ai-team
+  owner: data-team
   domain: blackdiamond
   tags:
     - blackdiamond

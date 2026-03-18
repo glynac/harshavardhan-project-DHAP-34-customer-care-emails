@@ -10,7 +10,7 @@ metadata:
     Cleaned and transformed Black Diamond portfolio goal assignment records from Bronze layer.
     Links portfolios to financial goals with ordinal ranking for goal prioritization.
   
-  owner: ai-team
+  owner: data-team
   domain: blackdiamond
   tags:
     - blackdiamond

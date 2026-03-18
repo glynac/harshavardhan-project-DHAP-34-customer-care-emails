@@ -9,7 +9,7 @@ metadata:
     Cleaned and transformed Black Diamond contact outside identifier records from Bronze layer.
     Contains external identifiers and references for contacts across different systems and platforms.
   
-  owner: ai-team
+  owner: data-team
   domain: blackdiamond
   tags:
     - blackdiamond

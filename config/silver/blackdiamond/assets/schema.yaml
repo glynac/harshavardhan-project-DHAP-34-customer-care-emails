@@ -10,7 +10,7 @@ metadata:
     Includes securities, cash, and other financial instruments with classification hierarchy,
     identifiers (ticker, CUSIP), and financial attributes.
   
-  owner: ai-team
+  owner: data-team
   domain: blackdiamond
   tags:
     - blackdiamond

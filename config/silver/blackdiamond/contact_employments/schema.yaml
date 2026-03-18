@@ -9,7 +9,7 @@ metadata:
     Cleaned and transformed Black Diamond contact employment records from Bronze layer.
     Contains employment history including employer, title, occupation, and employment dates.
   
-  owner: ai-team
+  owner: data-team
   domain: blackdiamond
   tags:
     - blackdiamond

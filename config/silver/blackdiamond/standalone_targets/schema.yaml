@@ -10,7 +10,7 @@ metadata:
     Contains allocation target definitions including metadata and type classification 
     for portfolio management and rebalancing strategies.
   
-  owner: ai-team
+  owner: data-team
   domain: blackdiamond
   tags:
     - blackdiamond

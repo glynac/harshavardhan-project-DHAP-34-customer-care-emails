@@ -11,7 +11,7 @@ metadata:
     Represents user profile information with preferences, contact details,
     and personalization settings.
   
-  owner: ai-team
+  owner: data-team
   domain: orion
   tags:
     - orion

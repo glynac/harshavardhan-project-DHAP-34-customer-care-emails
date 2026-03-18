@@ -11,7 +11,7 @@ metadata:
     Represents investment holdings with valuation, performance tracking,
     and risk assessment information.
   
-  owner: ai-team
+  owner: data-team
   domain: orion
   tags:
     - orion

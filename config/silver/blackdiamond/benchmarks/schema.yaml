@@ -9,7 +9,7 @@ metadata:
     Cleaned and transformed Black Diamond benchmark records from Bronze layer.
     Contains performance benchmarks used for portfolio comparison and evaluation.
   
-  owner: ai-team
+  owner: data-team
   domain: blackdiamond
   tags:
     - blackdiamond

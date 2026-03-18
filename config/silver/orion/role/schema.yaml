@@ -11,7 +11,7 @@ metadata:
     Represents user roles with permissions, access control,
     and organizational assignments.
   
-  owner: ai-team
+  owner: data-team
   domain: orion
   tags:
     - orion

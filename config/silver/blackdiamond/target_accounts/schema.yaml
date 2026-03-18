@@ -9,7 +9,7 @@ metadata:
     Cleaned and transformed Black Diamond target account assignment records from Bronze layer.
     Links allocation targets to specific accounts for portfolio rebalancing and compliance monitoring.
   
-  owner: ai-team
+  owner: data-team
   domain: blackdiamond
   tags:
     - blackdiamond

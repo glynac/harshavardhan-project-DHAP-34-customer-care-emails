@@ -11,7 +11,7 @@ metadata:
     Represents invoices for accounts receivable with payment tracking,
     line items, and billing information.
   
-  owner: ai-team
+  owner: data-team
   domain: orion
   tags:
     - orion

@@ -11,7 +11,7 @@ metadata:
     Represents sales leads with contact information, scoring,
     and qualification tracking.
   
-  owner: ai-team
+  owner: data-team
   domain: orion
   tags:
     - orion

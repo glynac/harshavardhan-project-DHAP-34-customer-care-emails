@@ -11,7 +11,7 @@ metadata:
     Represents loan accounts with borrower information, payment schedules,
     interest rates, and balance tracking.
   
-  owner: ai-team
+  owner: data-team
   domain: orion
   tags:
     - orion

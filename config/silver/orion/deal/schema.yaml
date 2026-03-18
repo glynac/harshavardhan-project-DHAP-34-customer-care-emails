@@ -11,7 +11,7 @@ metadata:
     Represents sales deals and opportunities with pipeline information,
     financial details, and deal progression tracking.
   
-  owner: ai-team
+  owner: data-team
   domain: orion
   tags:
     - orion

@@ -9,7 +9,7 @@ metadata:
     Cleaned and transformed Black Diamond portfolio account goals mapping from Bronze layer.
     Links accounts to goals within portfolios with display ordering.
   
-  owner: ai-team
+  owner: data-team
   domain: blackdiamond
   tags:
     - blackdiamond

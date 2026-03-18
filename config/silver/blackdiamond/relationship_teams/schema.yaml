@@ -10,7 +10,7 @@ metadata:
     Links teams to client relationships. Teams are groups of advisors/staff who
     collaborate on managing client relationships.
   
-  owner: ai-team
+  owner: data-team
   domain: blackdiamond
   tags:
     - blackdiamond

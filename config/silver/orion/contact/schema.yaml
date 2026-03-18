@@ -11,7 +11,7 @@ metadata:
     Represents individual contacts associated with customers in the Orion CRM,
     including personal information, communication details, and relationship data.
   
-  owner: ai-team
+  owner: data-team
   domain: orion
   tags:
     - orion

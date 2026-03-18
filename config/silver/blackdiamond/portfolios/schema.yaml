@@ -10,7 +10,7 @@ metadata:
     Contains portfolio definitions with configuration flags, visibility settings,
     and relationship associations.
   
-  owner: ai-team
+  owner: data-team
   domain: blackdiamond
   tags:
     - blackdiamond

@@ -11,7 +11,7 @@ metadata:
     Represents banking and financial accounts with balance information,
     institution details, and account settings.
   
-  owner: ai-team
+  owner: data-team
   domain: orion
   tags:
     - orion

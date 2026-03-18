@@ -11,7 +11,7 @@ metadata:
     Represents sales prospects with status, stage, source, expected revenue,
     probability, and expected close dates for pipeline management.
   
-  owner: ai-team
+  owner: data-team
   domain: redtail
   tags:
     - redtail

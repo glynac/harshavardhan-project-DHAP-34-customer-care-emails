@@ -10,7 +10,7 @@ metadata:
     Links portfolios to assigned advisors with advisor name information.
     Contains PII - advisor names.
   
-  owner: ai-team
+  owner: data-team
   domain: blackdiamond
   tags:
     - blackdiamond

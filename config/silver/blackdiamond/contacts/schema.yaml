@@ -10,7 +10,7 @@ metadata:
     Contains client/contact personal information including names, roles, and primary flag.
     HIGHLY SENSITIVE - Contains PII.
 
-  owner: ai-team
+  owner: data-team
   domain: blackdiamond
   tags:
     - blackdiamond

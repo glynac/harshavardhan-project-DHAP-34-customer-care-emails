@@ -9,7 +9,7 @@ metadata:
     Cleaned and transformed Black Diamond portfolio accounts not assigned from Bronze layer.
     Represents accounts that exist in portfolios but have not been assigned to any group or model.
 
-  owner: ai-team
+  owner: data-team
   domain: blackdiamond
   tags:
     - blackdiamond

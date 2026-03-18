@@ -11,7 +11,7 @@ metadata:
     Teams are typically used for relationship assignment, reporting hierarchies,
     and collaborative client management.
   
-  owner: ai-team
+  owner: data-team
   domain: blackdiamond
   tags:
     - blackdiamond

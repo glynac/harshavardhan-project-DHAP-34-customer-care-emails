@@ -10,7 +10,7 @@ metadata:
     Contains advisor/employee information with login credentials and contact details.
     HIGHLY SENSITIVE - Contains PII.
 
-  owner: ai-team
+  owner: data-team
   domain: blackdiamond
   tags:
     - blackdiamond

@@ -10,7 +10,7 @@ metadata:
     Contains client relationship/household definitions with inception dates,
     CRM source, and financial team templates.
   
-  owner: ai-team
+  owner: data-team
   domain: blackdiamond
   tags:
     - blackdiamond

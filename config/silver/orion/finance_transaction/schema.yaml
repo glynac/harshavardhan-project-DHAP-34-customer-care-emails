@@ -11,7 +11,7 @@ metadata:
     Represents financial transactions between accounts with category tracking,
     approval workflow, and associations to expenses, invoices, and payments.
   
-  owner: ai-team
+  owner: data-team
   domain: orion
   tags:
     - orion

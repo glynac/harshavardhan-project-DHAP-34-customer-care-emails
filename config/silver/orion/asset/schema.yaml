@@ -11,7 +11,7 @@ metadata:
     Represents financial assets (stocks, bonds, securities) in the Orion CRM platform 
     with pricing, market data, and asset classification information.
   
-  owner: ai-team
+  owner: data-team
   domain: orion
   tags:
     - orion

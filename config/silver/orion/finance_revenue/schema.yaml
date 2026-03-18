@@ -11,7 +11,7 @@ metadata:
     Represents revenue recognition with margin analysis, cost tracking,
     and associations to invoices, payments, and deals.
   
-  owner: ai-team
+  owner: data-team
   domain: orion
   tags:
     - orion

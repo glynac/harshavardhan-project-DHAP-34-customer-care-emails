@@ -11,7 +11,7 @@ metadata:
     Represents investment securities including stocks, bonds, ETFs, mutual funds
     with pricing, market data, and classification information.
   
-  owner: ai-team
+  owner: data-team
   domain: orion
   tags:
     - orion

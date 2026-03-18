@@ -11,7 +11,7 @@ metadata:
     model name, description, effective date ranges, and hierarchical level.
     Used for portfolio rebalancing, allocation monitoring, and drift analysis.
   
-  owner: ai-team
+  owner: data-team
   domain: blackdiamond
   tags:
     - blackdiamond

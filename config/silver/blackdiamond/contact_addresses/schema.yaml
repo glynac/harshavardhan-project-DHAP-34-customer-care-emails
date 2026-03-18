@@ -9,7 +9,7 @@ metadata:
     Cleaned and transformed Black Diamond contact address records from Bronze layer.
     Contains physical and mailing addresses for contacts with full geographic details.
   
-  owner: ai-team
+  owner: data-team
   domain: blackdiamond
   tags:
     - blackdiamond

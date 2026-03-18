@@ -9,7 +9,7 @@ metadata:
     Cleaned and transformed Black Diamond account records from Bronze layer.
     Includes account identifiers, classifications, tax information, custodian details, and account flags.
   
-  owner: ai-team
+  owner: data-team
   domain: blackdiamond
   tags:
     - blackdiamond

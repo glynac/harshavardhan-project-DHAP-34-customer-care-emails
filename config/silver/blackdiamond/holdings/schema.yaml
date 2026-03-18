@@ -10,7 +10,7 @@ metadata:
     Contains position-level data linking accounts to assets with quantities, values,
     and investment characteristics.
 
-  owner: ai-team
+  owner: data-team
   domain: blackdiamond
   tags:
     - blackdiamond

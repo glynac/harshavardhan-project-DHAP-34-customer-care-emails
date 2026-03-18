@@ -11,7 +11,7 @@ metadata:
     Represents payment transactions with method details, clearance status,
     and associations to invoices and customers.
   
-  owner: ai-team
+  owner: data-team
   domain: orion
   tags:
     - orion

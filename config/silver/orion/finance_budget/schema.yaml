@@ -11,7 +11,7 @@ metadata:
     Represents budget allocations, spending tracking, and financial planning
     across different periods and organizational units.
   
-  owner: ai-team
+  owner: data-team
   domain: orion
   tags:
     - orion

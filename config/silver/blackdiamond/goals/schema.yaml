@@ -9,7 +9,7 @@ metadata:
     Cleaned and transformed Black Diamond goal records from Bronze layer.
     Contains portfolio investment goals with associated benchmarks for tracking performance.
   
-  owner: ai-team
+  owner: data-team
   domain: blackdiamond
   tags:
     - blackdiamond

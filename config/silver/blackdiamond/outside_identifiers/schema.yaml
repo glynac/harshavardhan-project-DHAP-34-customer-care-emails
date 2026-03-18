@@ -10,7 +10,7 @@ metadata:
     Contains external reference identifiers for various entity types (accounts, portfolios, etc.)
     used for integration with external systems.
   
-  owner: ai-team
+  owner: data-team
   domain: blackdiamond
   tags:
     - blackdiamond

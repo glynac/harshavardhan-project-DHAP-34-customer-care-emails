@@ -11,7 +11,7 @@ metadata:
     composed of different asset classes, strategies, or securities with their
     respective allocation percentages. Used for portfolio rebalancing and allocation drift analysis.
   
-  owner: ai-team
+  owner: data-team
   domain: blackdiamond
   tags:
     - blackdiamond

@@ -11,7 +11,7 @@ metadata:
     Represents family-level account groupings with account numbers, status,
     and total account values for wealth management and family office operations.
   
-  owner: ai-team
+  owner: data-team
   domain: redtail
   tags:
     - redtail

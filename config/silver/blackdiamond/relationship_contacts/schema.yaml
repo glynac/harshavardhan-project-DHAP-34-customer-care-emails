@@ -10,7 +10,7 @@ metadata:
     Links contacts (individuals) to client relationships (households) with primary/secondary flags.
     Each relationship typically has one primary contact who is the main account holder.
   
-  owner: ai-team
+  owner: data-team
   domain: blackdiamond
   tags:
     - blackdiamond

@@ -11,7 +11,7 @@ metadata:
     Represents household groupings with primary contact, type, status,
     financial metrics (net worth, income), and address information.
   
-  owner: ai-team
+  owner: data-team
   domain: redtail
   tags:
     - redtail

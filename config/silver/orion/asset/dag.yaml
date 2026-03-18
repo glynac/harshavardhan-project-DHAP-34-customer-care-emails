@@ -16,7 +16,7 @@ dag:
     - investment
     - dataset-aware
   default_args:
-    owner: ai-team
+    owner: data-team
     retries: 3
     retry_delay_minutes: 5
     execution_timeout_minutes: 30

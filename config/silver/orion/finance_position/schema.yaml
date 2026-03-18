@@ -11,7 +11,7 @@ metadata:
     Represents investment positions within portfolios with holdings, valuations,
     cost basis, and performance metrics.
   
-  owner: ai-team
+  owner: data-team
   domain: orion
   tags:
     - orion

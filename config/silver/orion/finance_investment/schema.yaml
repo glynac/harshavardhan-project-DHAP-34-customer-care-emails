@@ -10,7 +10,7 @@ metadata:
     Represents investment records including asset details, valuation metrics,
     performance indicators, and risk attributes within the Orion CRM platform.
 
-  owner: ai-team
+  owner: data-team
   domain: orion
   tags:
     - orion

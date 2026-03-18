@@ -9,7 +9,7 @@ metadata:
     Cleaned and transformed Black Diamond asset tags from Bronze layer.
     Contains custom tag name-value pairs for assets used in categorization and filtering.
 
-  owner: ai-team
+  owner: data-team
   domain: blackdiamond
   tags:
     - blackdiamond

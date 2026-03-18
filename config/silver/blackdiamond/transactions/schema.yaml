@@ -11,7 +11,7 @@ metadata:
     fees, transfers, and other account activities. Critical for performance calculation,
     cash flow analysis, and transaction reconciliation.
 
-  owner: ai-team
+  owner: data-team
   domain: blackdiamond
   tags:
     - blackdiamond

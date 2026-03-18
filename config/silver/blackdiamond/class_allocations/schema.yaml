@@ -9,7 +9,7 @@ metadata:
     Cleaned and transformed Black Diamond class allocation records from Bronze layer.
     Contains asset class breakdown by account with market values and supervision status.
   
-  owner: ai-team
+  owner: data-team
   domain: blackdiamond
   tags:
     - blackdiamond

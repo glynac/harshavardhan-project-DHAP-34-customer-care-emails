@@ -21,7 +21,7 @@ dag:
     - multi-provider
 
   default_args:
-    owner: ai-team
+    owner: data-team
     retries: 2
     retry_delay_minutes: 3
     execution_timeout_minutes: 60

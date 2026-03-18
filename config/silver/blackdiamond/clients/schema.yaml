@@ -10,7 +10,7 @@ metadata:
     Contains client portal user information including credentials, profile details, 
     and activity metrics for client engagement tracking.
   
-  owner: ai-team
+  owner: data-team
   domain: blackdiamond
   tags:
     - blackdiamond

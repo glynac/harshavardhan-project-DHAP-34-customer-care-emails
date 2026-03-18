@@ -9,7 +9,7 @@ metadata:
     Cleaned and transformed Black Diamond contact phone records from Bronze layer.
     Contains phone numbers for contacts with labels and deduplication.
   
-  owner: ai-team
+  owner: data-team
   domain: blackdiamond
   tags:
     - blackdiamond

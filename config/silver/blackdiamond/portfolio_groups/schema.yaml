@@ -9,7 +9,7 @@ metadata:
     Cleaned and transformed Black Diamond portfolio group records from Bronze layer.
     Contains organizational groupings of portfolios for reporting and management purposes.
   
-  owner: ai-team
+  owner: data-team
   domain: blackdiamond
   tags:
     - blackdiamond

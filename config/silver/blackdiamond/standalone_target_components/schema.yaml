@@ -10,7 +10,7 @@ metadata:
     Contains asset allocation targets with component classifications and tolerance bands 
     for portfolio rebalancing and compliance monitoring.
   
-  owner: ai-team
+  owner: data-team
   domain: blackdiamond
   tags:
     - blackdiamond

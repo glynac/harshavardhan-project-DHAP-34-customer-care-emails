@@ -10,7 +10,7 @@ metadata:
     Contains tax-related information including cost basis, realized/unrealized gains,
     and year-to-date tax reporting for accounts.
   
-  owner: ai-team
+  owner: data-team
   domain: blackdiamond
   tags:
     - blackdiamond

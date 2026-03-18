@@ -11,7 +11,7 @@ metadata:
     Represents organizational units with hierarchy, membership,
     and budget information.
   
-  owner: ai-team
+  owner: data-team
   domain: orion
   tags:
     - orion

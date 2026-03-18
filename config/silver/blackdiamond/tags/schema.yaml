@@ -11,7 +11,7 @@ metadata:
     relationships, contacts, etc.). Tags are key-value pairs used for categorization,
     segmentation, and custom metadata tracking.
   
-  owner: ai-team
+  owner: data-team
   domain: blackdiamond
   tags:
     - blackdiamond

@@ -9,7 +9,7 @@ metadata:
     Cleaned and transformed Black Diamond client login records from Bronze layer.
     Tracks user login activity including timestamps, IP addresses, and device information.
   
-  owner: ai-team
+  owner: data-team
   domain: blackdiamond
   tags:
     - blackdiamond

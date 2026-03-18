@@ -11,7 +11,7 @@ metadata:
     cost basis, unrealized/realized gains/losses (long-term and short-term), and tax status.
     Critical for tax-loss harvesting, capital gains reporting, and tax optimization strategies.
   
-  owner: ai-team
+  owner: data-team
   domain: blackdiamond
   tags:
     - blackdiamond

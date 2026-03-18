@@ -10,7 +10,7 @@ metadata:
     Contains individual and company contact information including personal details,
     contact methods, employment information, and contact status.
   
-  owner: ai-team
+  owner: data-team
   domain: redtail
   tags:
     - redtail

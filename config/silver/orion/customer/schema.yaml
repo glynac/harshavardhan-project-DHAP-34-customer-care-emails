@@ -11,7 +11,7 @@ metadata:
     Represents business customers/clients with company information,
     contact details, and relationship management data.
   
-  owner: ai-team
+  owner: data-team
   domain: orion
   tags:
     - orion

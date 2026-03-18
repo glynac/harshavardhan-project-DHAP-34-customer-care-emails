@@ -11,7 +11,7 @@ metadata:
     (e.g., Equities > US Large Cap, Fixed Income > Corporate Bonds). Tracks total,
     supervised, and unsupervised market values as of specific dates.
   
-  owner: ai-team
+  owner: data-team
   domain: blackdiamond
   tags:
     - blackdiamond

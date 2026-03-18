@@ -10,7 +10,7 @@ metadata:
     Links advisors (firm users) to client relationships with primary advisor designation.
     Each relationship typically has one primary advisor responsible for the account.
 
-  owner: ai-team
+  owner: data-team
   domain: blackdiamond
   tags:
     - blackdiamond

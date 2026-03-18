@@ -11,7 +11,7 @@ metadata:
     Represents organizational accounts in the Orion CRM platform with 
     subscription details, user counts, and company information.
   
-  owner: ai-team
+  owner: data-team
   domain: orion
   tags:
     - orion
