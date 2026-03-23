@@ -56,4 +56,13 @@ tests:
   
   - name: valid_email_format
     type: assertion
-    description: "Email addresses should contain @ symb
+    description: "Email addresses should contain @ symbol"
+    severity: warning
+    query: |
+      SELECT count() as invalid_count
+      FROM blackdiamond_silver.contact_emails
+      WHERE processing_date = toDate('{{ ds }}')
+        AND email != ''
+        AND position(email, '@') = 0
+    expect:
+      invalid_count: 0
