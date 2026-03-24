@@ -21,7 +21,7 @@ SELECT
     
     -- Financial values
     COALESCE(emv, 0.0) as emv,
-    COALESCE(units, 0.0) as units,
+    toFloat64(COALESCE(units, 0)) as units,
     COALESCE(cost_basis, 0.0) as cost_basis,
     COALESCE(proceeds, 0.0) as proceeds,
     COALESCE(realized_lt, 0.0) as realized_lt,
