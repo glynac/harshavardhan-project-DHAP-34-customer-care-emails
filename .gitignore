@@ -19,5 +19,8 @@ Thumbs.db
 BACKFILL_TESTING.md
 DAG_BACKFILL_SUPPORT.md
 
+# pytest cache
+.pytest_cache/
+
 # Virtual environment
 venv

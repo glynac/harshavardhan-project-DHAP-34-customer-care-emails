@@ -220,7 +220,7 @@ columns:
     example: 1.0
     
   - name: ordinal
-    type: Nullable(Int64)
+    type: Nullable(Int32)
     nullable: true
     description: "Lot sequence/ordering number"
     example: 1
