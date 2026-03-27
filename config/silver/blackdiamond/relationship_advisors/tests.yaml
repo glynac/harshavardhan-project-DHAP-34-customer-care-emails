@@ -115,3 +115,15 @@ tests:
         AND ra.relationship_id IS NULL
     expect:
       relationships_without_advisor: 0
+
+  - name: dedup_validation_check
+    type: uniqueness
+    description: "No duplicates after dedup — matches QUALIFY PARTITION BY in query.sql"
+    severity: error
+    query: |
+      SELECT glynac_organization_id, relationship_id, firm_user_id, processing_date, count() as cnt
+      FROM blackdiamond_silver.relationship_advisors
+      WHERE processing_date = toDate('{{ ds }}')
+      GROUP BY glynac_organization_id, relationship_id, firm_user_id, processing_date
+      HAVING cnt > 1
+    expect_empty: true
