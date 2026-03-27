@@ -95,3 +95,15 @@ tests:
         AND position(organizer_email, '@') = 0
     expect:
       invalid_count: 0
+
+  - name: dedup_validation_check
+    type: uniqueness
+    description: "No duplicates after dedup — matches QUALIFY PARTITION BY in query.sql"
+    severity: error
+    query: |
+      SELECT scan_id, tenant_id, glynac_organization_id, created_at, updated_at, processing_timestamp, processing_date, count() as cnt
+      FROM microsoft_silver.calendar
+      WHERE processing_date = toDate('{{ ds }}')
+      GROUP BY scan_id, tenant_id, glynac_organization_id, created_at, updated_at, processing_timestamp, processing_date
+      HAVING cnt > 1
+    expect_empty: true

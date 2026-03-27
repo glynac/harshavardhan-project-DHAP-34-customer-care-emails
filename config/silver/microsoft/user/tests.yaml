@@ -106,3 +106,15 @@ tests:
         AND position(user_id, '-') = 0
     expect:
       invalid_count: 0
+
+  - name: dedup_validation_check
+    type: uniqueness
+    description: "No duplicates after dedup — matches QUALIFY PARTITION BY in query.sql"
+    severity: error
+    query: |
+      SELECT user_id, glynac_organization_id, processing_timestamp, processing_date, count() as cnt
+      FROM microsoft_silver.user
+      WHERE processing_date = toDate('{{ ds }}')
+      GROUP BY user_id, glynac_organization_id, processing_timestamp, processing_date
+      HAVING cnt > 1
+    expect_empty: true

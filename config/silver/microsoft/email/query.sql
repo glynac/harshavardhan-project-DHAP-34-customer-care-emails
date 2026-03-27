@@ -34,7 +34,7 @@ SELECT
     COALESCE(batch_offset, 0)                      AS batch_offset,
     COALESCE(batch_size, 0)                        AS batch_size,
     COALESCE(batch_number, 0)                      AS batch_number,
-    trimBoth(COALESCE(scan_timestamp, ''))          AS scan_timestamp,
+    parseDateTime64BestEffortOrNull(toString(scan_timestamp)) AS scan_timestamp,
     trimBoth(COALESCE(batch_status, ''))            AS batch_status,
     trimBoth(COALESCE(message_type, ''))            AS message_type,
 

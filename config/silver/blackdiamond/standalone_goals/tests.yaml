@@ -56,3 +56,15 @@ tests:
       FROM blackdiamond_silver.standalone_goals
       WHERE processing_date = toDate('{{ ds }}')
         AND goal_id IS NOT NULL
+
+  - name: dedup_validation_check
+    type: uniqueness
+    description: "No duplicates after dedup — matches QUALIFY PARTITION BY in query.sql"
+    severity: error
+    query: |
+      SELECT glynac_organization_id, goal_id, count() as cnt
+      FROM blackdiamond_silver.standalone_goals
+      WHERE processing_date = toDate('{{ ds }}')
+      GROUP BY glynac_organization_id, goal_id
+      HAVING cnt > 1
+    expect_empty: true

@@ -231,3 +231,15 @@ tests:
       )
     threshold: 0
     skip_if_missing_table: microsoft_silver.calendar_event
+
+  - name: dedup_validation_check
+    type: uniqueness
+    description: "No duplicates after dedup — matches QUALIFY PARTITION BY in query.sql"
+    severity: error
+    query: |
+      SELECT event_id, attendee_email, glynac_organization_id, count() as cnt
+      FROM microsoft_silver.calendar_event_attendees
+      WHERE processing_date = toDate('{{ ds }}')
+      GROUP BY event_id, attendee_email, glynac_organization_id
+      HAVING cnt > 1
+    expect_empty: true

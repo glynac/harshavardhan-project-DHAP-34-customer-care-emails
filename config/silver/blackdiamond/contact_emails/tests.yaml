@@ -66,3 +66,15 @@ tests:
         AND position(email, '@') = 0
     expect:
       invalid_count: 0
+
+  - name: dedup_validation_check
+    type: uniqueness
+    description: "No duplicates after dedup — matches QUALIFY PARTITION BY in query.sql"
+    severity: error
+    query: |
+      SELECT glynac_organization_id, contact_id, email, count() as cnt
+      FROM blackdiamond_silver.contact_emails
+      WHERE processing_date = toDate('{{ ds }}')
+      GROUP BY glynac_organization_id, contact_id, email
+      HAVING cnt > 1
+    expect_empty: true
