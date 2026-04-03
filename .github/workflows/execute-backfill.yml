@@ -5,7 +5,7 @@ on:
     branches: [main]
     paths:
       - 'backfill_requests/*.yaml'
-  workflow_dispatch:  # Allow manual trigger for testing
+  workflow_dispatch:
 
 jobs:
   detect-backfill:
@@ -17,7 +17,7 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
         with:
-          fetch-depth: 2  # Fetch last 2 commits for git diff
+          fetch-depth: 2  # Fetch last 2 commits for git diff 
 
       - name: Detect backfill requests
         id: detect
@@ -59,7 +59,7 @@ jobs:
   execute-backfill:
     needs: detect-backfill
     if: needs.detect-backfill.outputs.backfill_files != '[]'
-    runs-on: self-hosted  # Use self-hosted runner with Airflow access
+    runs-on: self-hosted
     strategy:
       matrix:
         backfill_file: ${{ fromJson(needs.detect-backfill.outputs.backfill_files) }}
