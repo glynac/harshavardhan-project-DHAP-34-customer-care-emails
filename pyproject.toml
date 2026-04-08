@@ -8,7 +8,24 @@ testpaths  = ["tests"]
 python_files  = ["test_*.py"]
 python_classes = ["Test*"]
 python_functions = ["test_*"]
-addopts = "--strict-markers --tb=short -q"
+addopts = [
+    "--strict-markers",
+    "--tb=short",
+    "-q",
+    # ── Runner plugin isolation ────────────────────────────────────────────────
+    # The self-hosted runner's Python tool cache is shared with other workflows
+    # (airflow-generated-dags, data-platform-infrastructure). Those workflows
+    # install packages that register pytest11 entrypoints which auto-load and
+    # crash pytest startup BEFORE any tests run.
+    #
+    # Known globally-installed conflicting plugins:
+    #   pytest-postgresql: imports psycopg → requires libpq (not on runner) → ImportError
+    #   pytest-asyncio:    imports FixtureDef → required pytest ≥8.1 (fixed by version bump)
+    #
+    # Disable plugins this repo doesn't use. Add more here if new global
+    # plugins appear on the runner and cause startup ImportErrors.
+    "-p", "no:postgresql",   # pytest-postgresql — needs libpq, not used here
+]
 markers = [
     "unit: fast, isolated unit tests (no external services)",
     "integration: requires MinIO or ClickHouse (skipped in CI unless flag set)",
