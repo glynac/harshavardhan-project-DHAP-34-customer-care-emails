@@ -36,7 +36,7 @@ VALID_GOLD_ENGINES = {
 }
 
 # Valid test severity levels
-VALID_SEVERITIES = {"error", "warning", "info"}
+VALID_SEVERITIES = {"error", "warning", "info", "critical"}
 
 # Valid task types for Gold DAGs
 VALID_TASK_TYPES = {
@@ -46,6 +46,8 @@ VALID_TASK_TYPES = {
     "create_table",
     "full_refresh",
     "incremental",
+    "clickhouse_transformation",  # ClickHouse-native transformation (Python + SQL)
+    "hybrid",                     # Mixed SQL preprocessing + Python computation
 }
 
 VALID_SCHEDULES = {
@@ -85,11 +87,15 @@ _TABLE_DIRS = _gold_table_dirs()
 @pytest.mark.gold
 @pytest.mark.parametrize("table_dir", _TABLE_DIRS, ids=[_table_id(d) for d in _TABLE_DIRS])
 def test_required_files_exist(table_dir: Path):
-    """Every Gold table folder must have schema.yaml, dag.yaml, query.sql, tests.yaml."""
+    """Every Gold table folder must have schema.yaml, dag.yaml, tests.yaml, and either
+    query.sql (SQL transformation) or transform.py (Python/hybrid transformation)."""
     missing = [
-        f for f in ("schema.yaml", "dag.yaml", "query.sql", "tests.yaml")
+        f for f in ("schema.yaml", "dag.yaml", "tests.yaml")
         if not (table_dir / f).exists()
     ]
+    # query.sql is optional when transform.py exists (Python/hybrid transformation pattern)
+    if not (table_dir / "query.sql").exists() and not (table_dir / "transform.py").exists():
+        missing.append("query.sql (or transform.py for Python transformations)")
     assert not missing, (
         f"{_table_id(table_dir)}: missing required file(s): {', '.join(missing)}"
     )

@@ -211,11 +211,21 @@ class TestSilverGeneratorCompatibility:
         if not dag_path.exists():
             pytest.skip("no dag.yaml")
         dag = _load_yaml(dag_path)
-        name = dag.get("name") or dag.get("dag_id") or ""
-        assert name, (
-            f"{self._dir_id(table_dir)}: dag.yaml must have 'name' or 'dag_id' "
-            f"(silver_layer_dag_generator uses it as the DAG ID)"
+        # Accept top-level name/dag_id OR nested dag.dag_id/dag.name.
+        # When none is present, silver_layer_dag_generator auto-derives the dag_id
+        # from the folder path (e.g. silver/microsoft/calendar_event → silver_microsoft_calendar_event).
+        name = (
+            dag.get("name")
+            or dag.get("dag_id")
+            or dag.get("dag", {}).get("dag_id")
+            or dag.get("dag", {}).get("name")
         )
+        if not name:
+            # Folder-path derivation requires at minimum a 'dag:' block
+            assert "dag" in dag, (
+                f"{self._dir_id(table_dir)}: dag.yaml must have 'name', 'dag_id', "
+                f"'dag.dag_id', or a 'dag:' block (generator derives dag_id from folder path)"
+            )
 
     @pytest.mark.parametrize("table_dir", _TABLE_DIRS,
                              ids=[str(d.relative_to(SILVER_DIR)) for d in _TABLE_DIRS])

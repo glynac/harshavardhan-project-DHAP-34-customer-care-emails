@@ -133,10 +133,12 @@ _JINJA_BLK_CLOSE = re.compile(r'%\}')
 @pytest.mark.parametrize("sql_file", _ALL_SQL, ids=[_file_id(f) for f in _ALL_SQL])
 def test_jinja2_braces_balanced(sql_file: Path):
     content = sql_file.read_text(encoding="utf-8", errors="replace")
-    open_vars   = len(_JINJA_VAR_OPEN.findall(content))
-    close_vars  = len(_JINJA_VAR_CLOSE.findall(content))
-    open_blocks = len(_JINJA_BLK_OPEN.findall(content))
-    close_blocks = len(_JINJA_BLK_CLOSE.findall(content))
+    # Strip SQL line comments (-- ...) to avoid false positives from JSON examples in comments
+    content_no_comments = re.sub(r'--[^\n]*', '', content)
+    open_vars   = len(_JINJA_VAR_OPEN.findall(content_no_comments))
+    close_vars  = len(_JINJA_VAR_CLOSE.findall(content_no_comments))
+    open_blocks = len(_JINJA_BLK_OPEN.findall(content_no_comments))
+    close_blocks = len(_JINJA_BLK_CLOSE.findall(content_no_comments))
 
     assert open_vars == close_vars, (
         f"{_file_id(sql_file)}: unbalanced Jinja2 variable braces "
@@ -150,8 +152,9 @@ def test_jinja2_braces_balanced(sql_file: Path):
 
 # ── ClickHouse function compatibility ─────────────────────────────────────────
 
-# Functions that were fixed by fix_sql_compatibility() in the generators.
-# New SQL files should NOT use the old aliases — use the correct ClickHouse names.
+# Functions that were fixed by fix_sql_compatibility() in the silver_layer_dag_generator.
+# Silver SQL files may use these legacy aliases — the generator normalises them at runtime.
+# Gold, Bronze, Flink, and other SQL files should use the canonical ClickHouse names.
 _CH_COMPAT_ALIASES = {
     r"\btrimBoth\b": "trim",
     r"\btoLower\b":  "lower",
@@ -160,10 +163,25 @@ _CH_COMPAT_ALIASES = {
     r"\btrimRight\b": "rtrim",
 }
 
+# SQL files where fix_sql_compatibility() normalises these at runtime — skip the check.
+_SILVER_QUERY_SQL = {
+    str(p) for p in (CONFIG_DIR / "silver").rglob("query.sql")
+} if (CONFIG_DIR / "silver").exists() else set()
+
 
 @pytest.mark.parametrize("sql_file", _ALL_SQL, ids=[_file_id(f) for f in _ALL_SQL])
 def test_no_deprecated_ch_functions(sql_file: Path):
-    """Use correct ClickHouse function names, not legacy Airflow-generator aliases."""
+    """Use correct ClickHouse function names, not legacy Airflow-generator aliases.
+
+    Silver query.sql files are exempt: the silver_layer_dag_generator's
+    fix_sql_compatibility() normalises these aliases at runtime before execution.
+    All other SQL files (Gold, Bronze, Flink, extractor) must use canonical names.
+    """
+    if str(sql_file) in _SILVER_QUERY_SQL:
+        pytest.skip(
+            "Silver query.sql — legacy function aliases normalised by "
+            "fix_sql_compatibility() at DAG generation time"
+        )
     content   = sql_file.read_text(encoding="utf-8", errors="replace")
     violations = []
     for pattern, replacement in _CH_COMPAT_ALIASES.items():
@@ -182,12 +200,14 @@ def test_no_deprecated_ch_functions(sql_file: Path):
 @pytest.mark.parametrize("sql_file", _SILVER_SQL, ids=[_file_id(f) for f in _SILVER_SQL])
 def test_silver_sql_starts_with_select_or_with(sql_file: Path):
     content = sql_file.read_text(encoding="utf-8", errors="replace").strip()
-    # Strip leading Jinja comments and whitespace
+    # Strip leading Jinja block comments {# ... #}
     stripped = re.sub(r'\{#.*?#\}', '', content, flags=re.DOTALL).strip()
+    # Strip leading SQL line comments (-- ...) and blank lines
+    stripped = re.sub(r'^(\s*--[^\n]*\n)+', '', stripped).strip()
     upper = stripped.upper()
     assert upper.startswith("SELECT") or upper.startswith("WITH"), (
         f"{_file_id(sql_file)}: Silver query.sql must start with SELECT or WITH "
-        f"(got: '{stripped[:40]}...')"
+        f"(got: '{stripped[:60]}...')"
     )
 
 

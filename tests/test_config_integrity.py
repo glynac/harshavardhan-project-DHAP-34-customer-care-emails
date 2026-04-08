@@ -338,9 +338,17 @@ class TestCrossLayerConsistency:
         )
 
     def test_silver_source_databases_match_folder_name(self):
-        """Silver source database should match the parent folder name (source naming convention)."""
+        """Silver source database should match the parent folder name (source naming convention).
+
+        Known aliases: Some sources use a different ClickHouse database name than their folder name.
+        e.g., ERPNext data lives in the 'nexterp' ClickHouse database but the folder is 'erpnext'.
+        """
         if not SILVER_DIR.exists():
             return
+        # Folder → acceptable source database aliases
+        _FOLDER_DB_ALIASES: dict[str, set[str]] = {
+            "erpnext": {"nexterp", "erpnext"},
+        }
         violations = []
         for source_dir in SILVER_DIR.iterdir():
             if not source_dir.is_dir() or source_dir.name.startswith("_"):
@@ -351,9 +359,12 @@ class TestCrossLayerConsistency:
                 cfg_file = table_dir / "config.yaml"
                 if not cfg_file.exists():
                     continue
-                cfg     = _load_yaml(cfg_file)
-                src_db  = cfg.get("source", {}).get("database", "")
-                if src_db and src_db != source_dir.name:
+                cfg    = _load_yaml(cfg_file)
+                src_db = cfg.get("source", {}).get("database", "")
+                if not src_db:
+                    continue
+                allowed = _FOLDER_DB_ALIASES.get(source_dir.name, {source_dir.name})
+                if src_db not in allowed:
                     violations.append(
                         f"  {cfg_file.relative_to(REPO_ROOT)}: "
                         f"source.database='{src_db}' but folder is '{source_dir.name}'"

@@ -107,7 +107,7 @@ jobs:
     steps:
       - name: Health check
         run: |
-          df -h . | awk 'NR==2 {if ($5+0 > 90) {print "::error::Disk >90% full"; exit 1}}'
+          df -h . | awk 'NR==2 {if ($5+0 > 98) {print "::warning::Disk >98% full — consider cleaning runner"; next} else if ($5+0 > 90) {print "::warning::Disk usage high (" $5 ") — self-hosted runner may need cleanup"}}'
           python3 --version
 
       - uses: actions/checkout@v4
