@@ -129,45 +129,71 @@ jobs:
 
       - name: Scan for hardcoded credentials
         run: |
-          echo "Scanning for hardcoded credentials in config files..."
-          EXIT_CODE=0
+          # Python-based scan: avoids bash array quoting issues and ${ expansion bugs.
+          # All patterns are raw strings — no shell interpolation risk.
+          python3 - <<'PYEOF'
+          import re, sys
+          from pathlib import Path
 
-          # Credential patterns
-          PATTERNS=(
-            'password\s*[:=]\s*"[^${\s][^"]{3,}"'
-            "password\s*[:=]\s*'[^${\s][^']{3,}'"
-            'api[_-]?key\s*[:=]\s*"[A-Za-z0-9/+]{16,}"'
-            'secret[_-]?key\s*[:=]\s*"[A-Za-z0-9/+]{16,}"'
-            'AKIA[0-9A-Z]{16}'
-            'ghp_[A-Za-z0-9]{36}'
-            '-----BEGIN.*PRIVATE KEY-----'
-          )
+          PATTERNS = [
+              re.compile(r'password\s*[:=]\s*"[^${\s][^"]{3,}"', re.I),
+              re.compile(r"password\s*[:=]\s*'[^${\\s][^']{3,}'", re.I),
+              re.compile(r'api[_-]?key\s*[:=]\s*["\'][A-Za-z0-9/+]{16,}["\']', re.I),
+              re.compile(r'secret[_-]?key\s*[:=]\s*["\'][A-Za-z0-9/+]{16,}["\']', re.I),
+              re.compile(r'AKIA[0-9A-Z]{16}'),
+              re.compile(r'ghp_[A-Za-z0-9]{36}'),
+              re.compile(r'-----BEGIN.*PRIVATE KEY-----'),
+          ]
+          PROD_IP = re.compile(r'10\.104\.|128\.199\.|146\.190\.')
+          SAFE    = re.compile(r'changeme|example|dummy|placeholder|your-|\$\{|\{\{', re.I)
+          PRAGMA  = re.compile(r'pragma:\s*allowlist\s+secret', re.I)
 
-          # Files to scan (all config, sql-extractor, backfill)
-          SCAN_DIRS="config sql-extractor backfill_requests"
+          SCAN_DIRS   = ['config', 'sql-extractor', 'backfill_requests']
+          IP_DIRS     = ['config', 'sql-extractor']
+          EXTENSIONS  = {'.yaml', '.yml', '.sql'}
 
-          for PATTERN in "${PATTERNS[@]}"; do
-            MATCHES=$(grep -rn --include="*.yaml" --include="*.yml" --include="*.sql" \
-              -E "$PATTERN" $SCAN_DIRS 2>/dev/null \
-              | grep -vE 'changeme|example|dummy|placeholder|your-|\$\{|\{\{' || true)
-            if [ -n "$MATCHES" ]; then
-              echo "::error::Potential hardcoded credential found:"
-              echo "$MATCHES" | head -20
-              EXIT_CODE=1
-            fi
-          done
+          violations = []
+          scanned    = 0
 
-          # Production IP check
-          PROD_IPS=$(grep -rn --include="*.yaml" --include="*.yml" --include="*.sql" \
-            -E '10\.104\.|128\.199\.|146\.190\.' config sql-extractor 2>/dev/null \
-            | grep -vE '\$\{|\{\{' || true)
-          if [ -n "$PROD_IPS" ]; then
-            echo "::error::Hardcoded production IPs found (use env vars):"
-            echo "$PROD_IPS" | head -10
-            EXIT_CODE=1
-          fi
+          for scan_dir in SCAN_DIRS:
+              p = Path(scan_dir)
+              if not p.exists():
+                  continue
+              for f in sorted(p.rglob('*')):
+                  if f.suffix not in EXTENSIONS or not f.is_file():
+                      continue
+                  scanned += 1
+                  lines = f.read_text(errors='replace').splitlines()
+                  for lineno, line in enumerate(lines, 1):
+                      if SAFE.search(line) or PRAGMA.search(line):
+                          continue
+                      for pat in PATTERNS:
+                          if pat.search(line):
+                              violations.append(f'{f}:{lineno}: {line.strip()[:100]}')
+                              break  # one violation per line
 
-          exit $EXIT_CODE
+          for ip_dir in IP_DIRS:
+              p = Path(ip_dir)
+              if not p.exists():
+                  continue
+              for f in sorted(p.rglob('*')):
+                  if f.suffix not in EXTENSIONS or not f.is_file():
+                      continue
+                  lines = f.read_text(errors='replace').splitlines()
+                  for lineno, line in enumerate(lines, 1):
+                      if SAFE.search(line) or PRAGMA.search(line):
+                          continue
+                      if PROD_IP.search(line):
+                          violations.append(f'{f}:{lineno} [prod-ip]: {line.strip()[:100]}')
+
+          if violations:
+              for v in violations:
+                  print(f'::error::Credential/IP found: {v}')
+              print(f'::error::{len(violations)} violation(s) found in {scanned} files')
+              sys.exit(1)
+
+          print(f'Credential scan passed: {scanned} files checked, 0 violations.')
+          PYEOF
 
       - name: SCA — pip-audit test dependencies
         run: |

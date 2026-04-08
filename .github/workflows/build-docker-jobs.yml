@@ -118,27 +118,30 @@ jobs:
           BASE_IMAGE=$(yq eval ".base_image // \"python:${PYTHON_VERSION}-slim\"" "$JOB_DIR/config.yaml")
           ENTRYPOINT=$(yq eval '.entrypoint // "python script.py"' "$JOB_DIR/config.yaml")
 
-          # Generate Dockerfile (multi-stage: builder + runtime)
+          # Generate Dockerfile (multi-stage: builder + runtime).
+          # Heredoc body is indented to the YAML block level (10 spaces).
+          # GitHub Actions strips the common leading indent before passing
+          # to bash, so bash sees content at column 0 as required.
           cat > "$JOB_DIR/Dockerfile.generated" <<DOCKERFILE
-# AUTO-GENERATED — do not edit by hand; edit config.yaml instead
-FROM ${BASE_IMAGE} AS builder
+          # AUTO-GENERATED — do not edit by hand; edit config.yaml instead
+          FROM ${BASE_IMAGE} AS builder
 
-WORKDIR /build
-COPY requirements.txt .
-RUN pip install --no-cache-dir --prefix=/install -r requirements.txt
+          WORKDIR /build
+          COPY requirements.txt .
+          RUN pip install --no-cache-dir --prefix=/install -r requirements.txt
 
-FROM ${BASE_IMAGE}
+          FROM ${BASE_IMAGE}
 
-# Non-root runtime user
-RUN useradd --no-log-init -r -u 1001 appuser
+          # Non-root runtime user
+          RUN useradd --no-log-init -r -u 1001 appuser
 
-WORKDIR /app
-COPY --from=builder /install /usr/local
-COPY script.py .
+          WORKDIR /app
+          COPY --from=builder /install /usr/local
+          COPY script.py .
 
-USER appuser
-ENTRYPOINT [${ENTRYPOINT}]
-DOCKERFILE
+          USER appuser
+          ENTRYPOINT [${ENTRYPOINT}]
+          DOCKERFILE
 
           echo "Generated Dockerfile:"
           cat "$JOB_DIR/Dockerfile.generated"

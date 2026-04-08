@@ -1,3 +1,41 @@
+# ============================================================
+# security-scan.yml — Whole-Repo Secret Detection
+# Gold Standard 2026 | Repo: airflow-dag-configs
+#
+# ── PURPOSE ──────────────────────────────────────────────────
+#
+#   Runs detect-secrets on the ENTIRE repo on every push/PR.
+#   This is intentionally broader than validate-configs.yml:
+#
+#   validate-configs.yml / security-scan (job):
+#     • Path-filtered: only runs when config/ sql-extractor/
+#       backfill_requests/ tests/ utils/ change
+#     • Pattern-based grep: fast, targeted credential patterns
+#     • pip-audit SCA, weekly detect-secrets
+#
+#   THIS workflow:
+#     • No path filter — covers ALL files in the repo
+#     • Catches secrets in workflow files, README, scripts,
+#       any file that doesn't trigger validate-configs.yml
+#
+# ── NOT REDUNDANT WITH validate-configs.yml ──────────────────
+#
+#   YAML lint and SQL syntax are NOT repeated here.
+#   Those are handled (comprehensively) in validate-configs.yml.
+#   Only detect-secrets belongs here — different scope.
+#
+# ── ADVISORY ─────────────────────────────────────────────────
+#
+#   This workflow is informational and never blocks merges.
+#   Branch protection required checks live in validate-configs.yml.
+#
+# ── SECRETS REQUIRED ─────────────────────────────────────────
+#
+#   GITHUB_TOKEN — auto-injected
+#   No other secrets needed.
+#
+# ============================================================
+
 name: Security Scan
 
 on:
@@ -6,7 +44,7 @@ on:
   pull_request:
     branches: [main, develop]
   schedule:
-    # Run weekly on Monday at 06:00 UTC
+    # Weekly Monday 06:00 UTC — full history scan with baseline diff
     - cron: "0 6 * * 1"
   workflow_dispatch:
 
@@ -14,11 +52,20 @@ concurrency:
   group: security-scan-${{ github.ref }}
   cancel-in-progress: true
 
+permissions:
+  contents: read
+
 jobs:
+  # ══════════════════════════════════════════════════════════
+  # JOB 1: detect-secrets — whole-repo scan
+  # Catches secrets in ALL files, not just config/ paths.
+  # Complements the fast pattern-based scan in validate-configs.yml.
+  # ══════════════════════════════════════════════════════════
   detect-secrets:
-    name: Detect Secrets
+    name: Detect Secrets (whole repo)
     runs-on: self-hosted
     timeout-minutes: 10
+    continue-on-error: false  # This DOES block — secret leaks are critical
 
     steps:
       - name: Checkout code
@@ -32,35 +79,30 @@ jobs:
           python-version: "3.11"
 
       - name: Install detect-secrets
-        run: pip install detect-secrets
+        run: pip install --quiet "detect-secrets>=1.4.0"
 
       - name: Run detect-secrets scan
         run: |
-          # Scan entire repo (exclude known safe patterns)
           detect-secrets scan \
             --exclude-files '\.gitkeep$' \
             --exclude-files '\.metadata/.*\.json$' \
             --exclude-files 'test-results/.*' \
             > /tmp/secrets-report.json
 
-          # Check for any detected secrets
-          SECRETS_FOUND=$(python -c "
+          python3 - <<'PYEOF'
           import json, sys
           data = json.load(open('/tmp/secrets-report.json'))
           results = data.get('results', {})
           total = sum(len(v) for v in results.values())
-          print(total)
+          print(f'detect-secrets: {total} potential secret(s) found in {len(results)} file(s)')
           if total > 0:
               for path, findings in results.items():
                   for f in findings:
-                      print(f'  {path}:{f[\"line_number\"]} — {f[\"type\"]}', file=sys.stderr)
-          ")
-
-          if [ "$SECRETS_FOUND" -gt 0 ]; then
-            echo "::error::$SECRETS_FOUND potential secret(s) detected — review above for details"
-            exit 1
-          fi
-          echo "No secrets detected."
+                      print(f'  {path}:{f["line_number"]} — {f["type"]}', file=sys.stderr)
+              print(f'::error::{total} potential secret(s) detected — review above', file=sys.stderr)
+              sys.exit(1)
+          print('No secrets detected.')
+          PYEOF
 
       - name: Upload scan report
         if: always()
@@ -69,69 +111,3 @@ jobs:
           name: secrets-scan-${{ github.run_id }}
           path: /tmp/secrets-report.json
           retention-days: 30
-
-  yaml-lint:
-    name: YAML Lint
-    runs-on: self-hosted
-    timeout-minutes: 5
-
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@v4
-
-      - name: Set up Python
-        uses: actions/setup-python@v5
-        with:
-          python-version: "3.11"
-
-      - name: Install yamllint
-        run: pip install yamllint
-
-      - name: Run yamllint
-        run: |
-          # Lint all YAML config files — config matches validate-configs.yml exactly
-          yamllint -d '{
-            extends: relaxed,
-            rules: {
-              line-length: {max: 200},
-              truthy: {allowed-values: ["true", "false"], check-keys: false},
-              comments: disable,
-              document-start: disable
-            }
-          }' config/ || echo "::warning::YAML lint issues found (non-blocking)"
-
-  sql-check:
-    name: SQL Syntax Check
-    runs-on: self-hosted
-    timeout-minutes: 5
-
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@v4
-
-      - name: Set up Python
-        uses: actions/setup-python@v5
-        with:
-          python-version: "3.11"
-
-      - name: Install sqlfluff
-        run: pip install sqlfluff
-
-      - name: Check SQL files
-        run: |
-          EXIT_CODE=0
-          while IFS= read -r -d '' file; do
-            # Skip empty files (already caught by validate-configs.yml)
-            if [ ! -s "$file" ]; then
-              continue
-            fi
-
-            # Lint with ClickHouse dialect
-            sqlfluff lint "$file" \
-              --dialect clickhouse \
-              --rules LT01,LT02,LT05,LT06 \
-              --nocolor 2>&1 || {
-              echo "::warning file=$file::SQL lint issues found"
-            }
-          done < <(find config -name "*.sql" -print0)
-          exit $EXIT_CODE
