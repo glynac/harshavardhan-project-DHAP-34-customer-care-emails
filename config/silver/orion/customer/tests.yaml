@@ -9,7 +9,7 @@ tests:
     description: "Required columns must not be NULL"
     severity: error
     query: |
-      SELECT 
+      SELECT
         countIf(customer_id IS NULL) as null_customer_id,
         countIf(customer_id = '') as empty_customer_id,
         countIf(glynac_organization_id IS NULL) as null_org_id,
@@ -27,7 +27,7 @@ tests:
       null_customer_status: 0
       empty_customer_status: 0
       null_processing_date: 0
-  
+
   - name: customer_id_unique_per_org_per_partition
     type: uniqueness
     description: "customer_id should be unique per org per processing_date (after dedup)"
@@ -39,7 +39,7 @@ tests:
       GROUP BY customer_id, glynac_organization_id, processing_date
       HAVING cnt > 1
     expect_empty: true
-  
+
   - name: all_customers_exist_in_bronze
     type: referential_integrity
     description: "All Silver customers should exist in Bronze source"
@@ -55,7 +55,7 @@ tests:
         AND b.customer_id IS NULL
     expect:
       orphaned_customers: 0
-  
+
   - name: company_name_not_empty
     type: assertion
     description: "Company name should not be empty"
@@ -67,7 +67,7 @@ tests:
         AND (company_name IS NULL OR company_name = '')
     expect:
       invalid_count: 0
-  
+
   - name: customer_type_not_empty
     type: assertion
     description: "Customer type should not be empty"
@@ -79,7 +79,7 @@ tests:
         AND (customer_type IS NULL OR customer_type = '')
     expect:
       invalid_count: 0
-  
+
   - name: valid_email_format
     type: assertion
     description: "Email should contain @ and . when present"
@@ -92,7 +92,7 @@ tests:
         AND (email NOT LIKE '%@%.%')
     expect:
       invalid_count: 0
-  
+
   - name: valid_phone_format
     type: assertion
     description: "Phone should have minimum length when present"
@@ -105,7 +105,7 @@ tests:
         AND length(phone) < 7
     expect:
       invalid_count: 0
-  
+
   - name: annual_revenue_non_negative
     type: assertion
     description: "Annual revenue should not be negative"
@@ -117,7 +117,7 @@ tests:
         AND annual_revenue < 0
     expect:
       invalid_count: 0
-  
+
   - name: account_manager_not_empty
     type: assertion
     description: "Account manager ID should not be empty"
@@ -129,7 +129,7 @@ tests:
         AND (account_manager_id IS NULL OR account_manager_id = '')
     expect:
       invalid_count: 0
-  
+
   - name: customer_since_not_future
     type: assertion
     description: "Customer since date should not be in the future"
@@ -141,7 +141,7 @@ tests:
         AND customer_since > now()
     expect:
       invalid_count: 0
-  
+
   - name: created_date_not_future
     type: assertion
     description: "Created date should not be in the future"
@@ -153,7 +153,7 @@ tests:
         AND created_date > now()
     expect:
       invalid_count: 0
-  
+
   - name: modified_date_after_created
     type: assertion
     description: "Modified date should be after or equal to created date"
@@ -167,7 +167,7 @@ tests:
         AND modified_date < created_date
     expect:
       invalid_count: 0
-  
+
   - name: customer_since_after_created
     type: assertion
     description: "Customer since should be after or equal to created date"
@@ -181,7 +181,7 @@ tests:
         AND customer_since < created_date
     expect:
       invalid_count: 0
-  
+
   - name: customer_status_not_empty
     type: assertion
     description: "Customer status should not be empty"
@@ -193,7 +193,7 @@ tests:
         AND (customer_status IS NULL OR customer_status = '')
     expect:
       invalid_count: 0
-  
+
   - name: valid_website_format
     type: assertion
     description: "Website should contain dot when present"

@@ -6,7 +6,7 @@ view: deal_raw
 source:
   bucket: main-data
   path: orion/deal
-  
+
 description: "Orion deal data"
 tags:
   - bronze

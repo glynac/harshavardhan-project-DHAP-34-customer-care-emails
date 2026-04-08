@@ -9,7 +9,7 @@ tests:
     description: "Required columns must not be NULL"
     severity: error
     query: |
-      SELECT 
+      SELECT
         countIf(invoice_id IS NULL) as null_invoice_id,
         countIf(invoice_id = '') as empty_invoice_id,
         countIf(glynac_organization_id IS NULL) as null_org_id,
@@ -27,7 +27,7 @@ tests:
       null_invoice_status: 0
       empty_invoice_status: 0
       null_processing_date: 0
-  
+
   - name: invoice_id_unique_per_org_per_partition
     type: uniqueness
     description: "invoice_id should be unique per org per processing_date"
@@ -39,7 +39,7 @@ tests:
       GROUP BY invoice_id, glynac_organization_id, processing_date
       HAVING cnt > 1
     expect_empty: true
-  
+
   - name: all_invoices_exist_in_bronze
     type: referential_integrity
     description: "All Silver invoices should exist in Bronze source"
@@ -55,7 +55,7 @@ tests:
         AND b.invoice_id IS NULL
     expect:
       orphaned_invoices: 0
-  
+
   - name: invoice_number_not_empty
     type: assertion
     description: "Invoice number should not be empty"
@@ -67,7 +67,7 @@ tests:
         AND (invoice_number IS NULL OR invoice_number = '')
     expect:
       invalid_count: 0
-  
+
   - name: customer_id_not_empty
     type: assertion
     description: "Customer ID should not be empty"
@@ -79,7 +79,7 @@ tests:
         AND (customer_id IS NULL OR customer_id = '')
     expect:
       invalid_count: 0
-  
+
   - name: amount_positive
     type: assertion
     description: "Invoice amount should be positive"
@@ -91,7 +91,7 @@ tests:
         AND amount <= 0
     expect:
       invalid_count: 0
-  
+
   - name: amount_paid_non_negative
     type: assertion
     description: "Amount paid should not be negative"
@@ -103,7 +103,7 @@ tests:
         AND amount_paid < 0
     expect:
       invalid_count: 0
-  
+
   - name: amount_due_non_negative
     type: assertion
     description: "Amount due should not be negative"
@@ -115,7 +115,7 @@ tests:
         AND amount_due < 0
     expect:
       invalid_count: 0
-  
+
   - name: amount_paid_not_exceed_amount
     type: assertion
     description: "Amount paid should not exceed total amount"
@@ -127,7 +127,7 @@ tests:
         AND amount_paid > amount
     expect:
       invalid_count: 0
-  
+
   - name: amount_due_calculation_reasonable
     type: assertion
     description: "Amount due should equal amount minus amount_paid within tolerance"
@@ -139,7 +139,7 @@ tests:
         AND abs((amount - amount_paid) - amount_due) > 0.10
     expect:
       invalid_count: 0
-  
+
   - name: tax_non_negative
     type: assertion
     description: "Tax should not be negative"
@@ -151,7 +151,7 @@ tests:
         AND tax < 0
     expect:
       invalid_count: 0
-  
+
   - name: valid_currency_code
     type: assertion
     description: "Currency should be 3-character code when present"
@@ -164,7 +164,7 @@ tests:
         AND length(currency) != 3
     expect:
       invalid_count: 0
-  
+
   - name: created_by_not_empty
     type: assertion
     description: "Created by ID should not be empty"
@@ -176,7 +176,7 @@ tests:
         AND (created_by_id IS NULL OR created_by_id = '')
     expect:
       invalid_count: 0
-  
+
   - name: issue_date_not_future
     type: assertion
     description: "Issue date should not be in the future"
@@ -188,7 +188,7 @@ tests:
         AND issue_date > now()
     expect:
       invalid_count: 0
-  
+
   - name: due_date_after_issue_date
     type: assertion
     description: "Due date should be after or equal to issue date"
@@ -202,7 +202,7 @@ tests:
         AND due_date < issue_date
     expect:
       invalid_count: 0
-  
+
   - name: paid_date_after_issue_date
     type: assertion
     description: "Paid date should be after or equal to issue date"
@@ -216,7 +216,7 @@ tests:
         AND paid_date < issue_date
     expect:
       invalid_count: 0
-  
+
   - name: paid_invoices_have_paid_date
     type: assertion
     description: "Paid invoices should have paid date"
@@ -229,7 +229,7 @@ tests:
         AND paid_date IS NULL
     expect:
       invalid_count: 0
-  
+
   - name: paid_invoices_have_zero_due
     type: assertion
     description: "Paid invoices should have zero amount due"
@@ -242,7 +242,7 @@ tests:
         AND amount_due > 0.01
     expect:
       invalid_count: 0
-  
+
   - name: created_date_not_future
     type: assertion
     description: "Created date should not be in the future"
@@ -254,7 +254,7 @@ tests:
         AND created_date > now()
     expect:
       invalid_count: 0
-  
+
   - name: modified_date_after_created
     type: assertion
     description: "Modified date should be after or equal to created date"

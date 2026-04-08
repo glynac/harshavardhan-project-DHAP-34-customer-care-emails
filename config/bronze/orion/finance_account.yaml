@@ -6,7 +6,7 @@ view: finance_account_raw
 source:
   bucket: main-data
   path: orion/finance_account
-  
+
 description: "Orion finance_account data"
 tags:
   - bronze

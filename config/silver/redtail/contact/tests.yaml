@@ -6,7 +6,7 @@ tests:
     description: "Required columns must not be NULL"
     severity: error
     query: |
-      SELECT 
+      SELECT
         countIf(contact_id IS NULL) as null_contact_id,
         countIf(glynac_organization_id IS NULL) as null_org_id,
         countIf(glynac_organization_id = '') as empty_org_id,
@@ -18,7 +18,7 @@ tests:
       null_org_id: 0
       empty_org_id: 0
       null_processing_date: 0
-  
+
   - name: contact_id_unique_per_partition
     type: uniqueness
     description: "Contact ID should be unique per processing_date (after dedup)"
@@ -30,7 +30,7 @@ tests:
       GROUP BY contact_id, processing_date
       HAVING cnt > 1
     expect_empty: true
-  
+
   - name: all_contacts_exist_in_bronze
     type: referential_integrity
     description: "All Silver contacts should exist in Bronze source"
@@ -45,7 +45,7 @@ tests:
         AND b.contact_id IS NULL
     expect:
       orphaned_contacts: 0
-  
+
   - name: contacts_have_name
     type: assertion
     description: "Contacts should have at least first name or last name or full name"
@@ -59,7 +59,7 @@ tests:
         AND full_name = ''
     expect:
       invalid_count: 0
-  
+
   - name: email_format_validation
     type: assertion
     description: "Email addresses should be properly formatted when present"
@@ -72,7 +72,7 @@ tests:
         AND NOT match(email, '^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Z|a-z]{2,}$')
     expect:
       invalid_count: 0
-  
+
   - name: date_of_birth_not_future
     type: assertion
     description: "Date of birth should not be in the future"
@@ -84,7 +84,7 @@ tests:
         AND date_of_birth > today()
     expect:
       invalid_count: 0
-  
+
   - name: date_of_birth_reasonable_range
     type: assertion
     description: "Date of birth should be within reasonable range (18-120 years ago)"
@@ -100,7 +100,7 @@ tests:
         )
     expect:
       invalid_count: 0
-  
+
   - name: rec_edit_after_rec_add
     type: assertion
     description: "Record edit timestamp should be after or equal to creation timestamp"
@@ -114,7 +114,7 @@ tests:
         AND rec_edit < rec_add
     expect:
       invalid_count: 0
-  
+
   - name: contact_status_values
     type: assertion
     description: "Contact status should be from expected values"
@@ -126,7 +126,7 @@ tests:
         AND contact_status NOT IN ('Active', 'Inactive', 'Prospect', 'Former Client', '')
       GROUP BY contact_status
     expect_empty: true
-  
+
   - name: pii_data_present
     type: assertion
     description: "Monitor PII field population rates"

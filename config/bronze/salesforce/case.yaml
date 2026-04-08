@@ -309,7 +309,7 @@ validation:
     - name: check_partition_distribution
       description: "Check data is properly distributed across partitions"
       query: |
-        SELECT 
+        SELECT
           count(DISTINCT concat(glynac_organization_id, '-', processing_date)) as partition_count
         FROM {database}.{table}
       severity: info
@@ -319,16 +319,16 @@ metadata:
   owner: data-engineering-team
   description: |
     Raw Salesforce case data loaded from ORC files in MinIO.
-    
+
     Partitioning:
     - By organization (glynac_organization_id)
     - By processing date (processing_date in YYYY-MM-DD format)
-  
+
   source_system: salesforce
   source_topic: sf-stream-cases
   source_processor: flink
   update_frequency: realtime
-  
+
   data_classification: confidential
   contains_pii: true
   pii_columns:
@@ -337,9 +337,9 @@ metadata:
     - contact_email
     - contact_phone
     - owner_email
-  
+
   retention_days: 730
-  
+
   schema_version: "1.0"
   last_schema_change: "2025-10-18"
   schema_changelog:
@@ -347,7 +347,7 @@ metadata:
       date: "2025-10-18"
       changes: "Initial schema based on Flink ORC output"
       author: "data-engineering-team"
-  
+
   tags:
     - salesforce
     - cases

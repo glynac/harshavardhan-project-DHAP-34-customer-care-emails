@@ -6,7 +6,7 @@ tests:
     description: "Required columns must not be NULL"
     severity: error
     query: |
-      SELECT 
+      SELECT
         countIf(target_id IS NULL) as null_target_id,
         countIf(target_id = '') as empty_target_id,
         countIf(account_number IS NULL) as null_account_number,
@@ -24,7 +24,7 @@ tests:
       null_org_id: 0
       empty_org_id: 0
       null_processing_date: 0
-  
+
   - name: target_account_unique_per_partition
     type: uniqueness
     description: "Target-account assignment should be unique per processing_date (after dedup)"
@@ -36,7 +36,7 @@ tests:
       GROUP BY glynac_organization_id, target_id, account_number, processing_date
       HAVING cnt > 1
     expect_empty: true
-  
+
   - name: all_target_accounts_exist_in_bronze
     type: referential_integrity
     description: "All Silver target accounts should exist in Bronze source"

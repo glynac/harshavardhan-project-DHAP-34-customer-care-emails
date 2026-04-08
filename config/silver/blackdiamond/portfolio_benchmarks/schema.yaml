@@ -8,7 +8,7 @@ metadata:
   description: |
     Cleaned and transformed Black Diamond portfolio benchmarks mapping from Bronze layer.
     Links portfolios to performance benchmarks with effective date ranges.
-  
+
   owner: data-team
   domain: blackdiamond
   tags:
@@ -39,7 +39,7 @@ clickhouse:
     - benchmark_id
   ttl: "processing_date + INTERVAL 2555 DAY"
   settings:
-    index_granularity: 8192  
+    index_granularity: 8192
   indexes:
     - name: start_date_idx
       expression: start_date
@@ -53,53 +53,53 @@ columns:
     description: "Portfolio ID (foreign key)"
     primary_key: true
     example: "2000001"
-    
+
   - name: benchmark_id
     type: String
     nullable: false
     description: "Benchmark ID (foreign key)"
     primary_key: true
     example: "f442c0c4-8794-e911-9116-005056b80814"
-    
+
   - name: start_date
     type: Nullable(DateTime64(3))
     nullable: true
     description: "Start date of benchmark assignment"
     example: "2022-04-25 00:00:00.000"
-    
+
   - name: end_date
     type: Nullable(DateTime64(3))
     nullable: true
     description: "End date of benchmark assignment (null if active)"
     example: null
-    
+
   - name: glynac_organization_id
     type: LowCardinality(String)
     nullable: false
     description: "Organization identifier for data isolation"
     example: "org-abc123"
-    
+
   - name: processing_date
     type: Date
     nullable: false
     description: "Date when data was processed (partition key)"
     partition_key: true
     example: "2025-11-18"
-    
+
   - name: _loaded_at
     type: DateTime
     nullable: false
     description: "Timestamp when loaded into Silver layer"
     system_column: true
     example: "2025-11-18 15:30:45"
-    
+
   - name: _source_table
     type: String
     nullable: false
     description: "Source table name"
     system_column: true
     example: "blackdiamond.portfolio_benchmarks_raw"
-    
+
   - name: _source_timestamp
     type: Nullable(Date)
     nullable: true

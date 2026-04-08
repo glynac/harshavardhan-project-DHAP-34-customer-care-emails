@@ -7,7 +7,7 @@ metadata:
   display_name: "Salesforce Users (Cleaned)"
   description: |
     Cleaned and transformed Salesforce user data from Bronze layer.
-  
+
   owner: data-engineering
   domain: salesforce
   tags:
@@ -25,10 +25,10 @@ metadata:
     - full_name
     - email_domain
   update_frequency: hourly
-  retention_days: 730  
+  retention_days: 730
   upstream_dependencies:
     - bronze.salesforce.user_raw
-  downstream_dependencies: 
+  downstream_dependencies:
 
 clickhouse:
   engine: ReplacingMergeTree
@@ -42,7 +42,7 @@ clickhouse:
     - user_id
   ttl: "processing_date + INTERVAL 730 DAY"
   settings:
-    index_granularity: 8192  
+    index_granularity: 8192
   indexes:
     - name: status_idx
       expression: status
@@ -64,7 +64,7 @@ columns:
     type: String
     nullable: false
     description: "Organization identifier"
-    example: "org-12345"  
+    example: "org-12345"
   - name: username
     type: String
     nullable: false
@@ -99,7 +99,7 @@ columns:
     type: String
     nullable: false
     description: "Extracted email domain (e.g., company.com)"
-    example: "company.com"  
+    example: "company.com"
   - name: is_active
     type: UInt8
     nullable: false
@@ -111,12 +111,12 @@ columns:
     nullable: false
     description: "Status text (active/inactive/unknown)"
     allowed_values: [active, inactive, unknown]
-    example: "active"  
+    example: "active"
   - name: profile_id
     type: String
     nullable: false
     description: "Salesforce Profile ID (trimmed)"
-    example: "00eXX000001AbCdEFG"  
+    example: "00eXX000001AbCdEFG"
   - name: created_date
     type: Nullable(DateTime64(3))
     nullable: true
@@ -136,7 +136,7 @@ columns:
     type: Int32
     nullable: false
     description: "Number of days since user was created"
-    example: 1000  
+    example: 1000
   - name: source_service
     type: String
     nullable: false
@@ -151,13 +151,13 @@ columns:
     type: Int32
     nullable: false
     description: "Source page number"
-    example: 1  
+    example: 1
   - name: processing_date
     type: Date
     nullable: false
     description: "Processing date (partition key)"
     partition_key: true
-    example: "2025-10-18"  
+    example: "2025-10-18"
   - name: _loaded_at
     type: DateTime
     nullable: false
@@ -176,4 +176,4 @@ columns:
     description: "Source processing timestamp"
     system_column: true
     example: "2025-10-18 14:30:22.123"
-    
+

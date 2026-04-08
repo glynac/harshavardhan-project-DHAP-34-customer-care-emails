@@ -6,7 +6,7 @@ tests:
     description: "Required columns must not be NULL"
     severity: error
     query: |
-      SELECT 
+      SELECT
         countIf(id IS NULL) as null_id,
         countIf(id = '') as empty_id,
         countIf(glynac_organization_id IS NULL) as null_org_id,
@@ -20,7 +20,7 @@ tests:
       null_org_id: 0
       empty_org_id: 0
       null_processing_date: 0
-  
+
   - name: standalone_target_unique_per_partition
     type: uniqueness
     description: "Target ID should be unique per processing_date (after dedup)"
@@ -32,7 +32,7 @@ tests:
       GROUP BY glynac_organization_id, id, processing_date
       HAVING cnt > 1
     expect_empty: true
-  
+
   - name: all_standalone_targets_exist_in_bronze
     type: referential_integrity
     description: "All Silver standalone targets should exist in Bronze source"

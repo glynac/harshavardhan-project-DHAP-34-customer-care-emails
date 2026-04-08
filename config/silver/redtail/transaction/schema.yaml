@@ -10,7 +10,7 @@ metadata:
     Cleaned and transformed Redtail transaction data from Bronze layer.
     Represents financial transactions including deposits, withdrawals, trades,
     fees, dividends, and other account movements.
-  
+
   owner: data-team
   domain: redtail
   tags:
@@ -44,7 +44,7 @@ clickhouse:
     - rec_id
   ttl: "processing_date + INTERVAL 2555 DAY"
   settings:
-    index_granularity: 8192  
+    index_granularity: 8192
   indexes:
     - name: transaction_number_idx
       expression: transaction_number
@@ -70,39 +70,39 @@ columns:
     description: "Redtail internal record ID (primary key)"
     primary_key: true
     example: 12345
-    
+
   - name: glynac_organization_id
     type: String
     nullable: false
     description: "Organization identifier for data isolation"
     example: "org-abc123"
-    
+
   # Transaction identifiers
   - name: transaction_number
     type: String
     nullable: false
     description: "Unique transaction number"
     example: "TXN-2025-001234"
-    
+
   - name: transaction_type
     type: String
     nullable: false
     description: "Type of transaction (Deposit, Withdrawal, Buy, Sell, Fee, Dividend, etc.)"
     example: "Buy"
-    
+
   # Foreign keys
   - name: account_id
     type: Int32
     nullable: false
     description: "Foreign key to account record"
     example: 5678
-    
+
   - name: investment_id
     type: Int32
     nullable: false
     description: "Foreign key to investment/security record"
     example: 9012
-    
+
   # Financial amounts
   - name: amount
     type: Decimal(15, 2)
@@ -110,84 +110,84 @@ columns:
     description: "Transaction amount"
     pii: true
     example: 10000.00
-    
+
   - name: fees
     type: Decimal(10, 2)
     nullable: false
     description: "Transaction fees"
     pii: true
     example: 9.99
-    
+
   - name: price_per_unit
     type: Decimal(15, 4)
     nullable: false
     description: "Price per share/unit"
     example: 125.5000
-    
+
   - name: quantity
     type: Decimal(15, 4)
     nullable: false
     description: "Number of shares/units"
     example: 100.0000
-    
+
   - name: currency
     type: String
     nullable: false
     description: "Currency code"
     example: "USD"
-    
+
   # Dates
   - name: transaction_date
     type: Nullable(DateTime64(3))
     nullable: true
     description: "Transaction date"
     example: "2025-11-28 00:00:00.000"
-    
+
   - name: settlement_date
     type: Nullable(DateTime64(3))
     nullable: true
     description: "Settlement date"
     example: "2025-11-30 00:00:00.000"
-    
+
   - name: entry_date
     type: Nullable(DateTime64(3))
     nullable: true
     description: "Date transaction was entered into system"
     example: "2025-11-28 14:30:00.000"
-    
+
   # Status
   - name: status
     type: String
     nullable: false
     description: "Transaction status"
     example: "Completed"
-    
+
   - name: status_normalized
     type: LowCardinality(String)
     nullable: false
     description: "Normalized transaction status (completed/pending/failed/cancelled)"
     allowed_values: [completed, pending, failed, cancelled]
     example: "completed"
-    
+
   # Description and notes
   - name: description
     type: String
     nullable: false
     description: "Transaction description"
     example: "Purchase of AAPL shares"
-    
+
   - name: notes
     type: String
     nullable: false
     description: "Additional notes or comments"
     example: "Quarterly investment"
-    
+
   - name: reference_number
     type: String
     nullable: false
     description: "External reference number"
     example: "REF-123456"
-    
+
   # Flags
   - name: is_active
     type: UInt8
@@ -195,7 +195,7 @@ columns:
     description: "Whether transaction is currently active (1=active, 0=cancelled)"
     allowed_values: [0, 1]
     example: 1
-    
+
   # Investment data
   - name: investment_data
     type: String
@@ -203,64 +203,64 @@ columns:
     description: "Serialized investment/security information"
     pii: true
     example: '{"symbol":"AAPL","name":"Apple Inc."}'
-    
+
   - name: investment_name
     type: String
     nullable: false
     description: "Investment name"
     example: "Apple Inc."
-    
+
   # Audit fields
   - name: rec_add
     type: Nullable(DateTime64(3))
     nullable: true
     description: "Timestamp when record was added in Redtail"
     example: "2025-11-28 10:30:00.000"
-    
+
   - name: rec_add_user
     type: Int32
     nullable: false
     description: "User ID who added the record"
     example: 42
-    
+
   - name: rec_edit
     type: Nullable(DateTime64(3))
     nullable: true
     description: "Timestamp when record was last edited in Redtail"
     example: "2025-11-28 14:20:00.000"
-    
+
   - name: rec_edit_user
     type: Int32
     nullable: false
     description: "User ID who last edited the record"
     example: 42
-    
+
   # Batch metadata
   - name: scan_id
     type: String
     nullable: false
     description: "Unique identifier for the batch run"
     example: "scan_20251128_143022"
-    
+
   - name: batch_number
     type: Int32
     nullable: false
     description: "Sequential batch number in the scan"
     example: 1
-    
+
   - name: processing_date
     type: Date
     nullable: false
     description: "Date when data was processed (partition key)"
     partition_key: true
     example: "2025-11-28"
-    
+
   - name: processing_timestamp
     type: Nullable(DateTime64(3))
     nullable: true
     description: "Timestamp when Flink processed this record"
     example: "2025-11-28 14:30:22.123"
-    
+
   # System columns
   - name: _loaded_at
     type: DateTime
@@ -268,14 +268,14 @@ columns:
     description: "Timestamp when loaded into Silver layer"
     system_column: true
     example: "2025-11-28 15:30:45"
-    
+
   - name: _source_table
     type: String
     nullable: false
     description: "Source table name"
     system_column: true
     example: "redtail.transaction_raw"
-    
+
   - name: _source_timestamp
     type: Nullable(DateTime64(3))
     nullable: true

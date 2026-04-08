@@ -9,7 +9,7 @@ metadata:
   description: |
     Cleaned and transformed Redtail account data from Bronze layer.
     Includes financial accounts with balances, institution information, and related entities.
-  
+
   owner: data-team
   domain: redtail
   tags:
@@ -44,7 +44,7 @@ clickhouse:
     - rec_id
   ttl: "processing_date + INTERVAL 2555 DAY"
   settings:
-    index_granularity: 8192  
+    index_granularity: 8192
   indexes:
     - name: account_status_idx
       expression: account_status
@@ -66,13 +66,13 @@ columns:
     description: "Redtail internal record ID (primary key)"
     primary_key: true
     example: 12345
-    
+
   - name: glynac_organization_id
     type: String
     nullable: false
     description: "Organization identifier for data isolation"
     example: "org-abc123"
-    
+
   # Account identifiers
   - name: account_number
     type: String
@@ -80,65 +80,65 @@ columns:
     description: "External account number"
     pii: true
     example: "ACC-2024-001"
-    
+
   - name: account_name
     type: String
     nullable: false
     description: "Display name of the account"
     pii: true
     example: "John's Retirement IRA"
-    
+
   - name: account_type
     type: String
     nullable: false
     description: "Type/category of account"
     example: "IRA"
-    
+
   - name: account_status
     type: String
     nullable: false
     description: "Current status of the account"
     example: "Active"
-    
+
   - name: status_normalized
     type: LowCardinality(String)
     nullable: false
     description: "Normalized account status (active/closed/pending/unknown)"
     allowed_values: [active, closed, pending, unknown]
     example: "active"
-    
+
   - name: description
     type: String
     nullable: false
     description: "Additional account description or notes"
     example: "Primary retirement account"
-    
+
   # Institution
   - name: institution_name
     type: String
     nullable: false
     description: "Name of the financial institution"
     example: "Fidelity Investments"
-    
+
   - name: institution_type
     type: String
     nullable: false
     description: "Type of institution"
     example: "Brokerage"
-    
+
   # Foreign keys
   - name: contact_id
     type: Nullable(Int32)
     nullable: true
     description: "Foreign key to contact/client record"
     example: 5678
-    
+
   - name: portfolio_id
     type: Nullable(Int32)
     nullable: true
     description: "Foreign key to portfolio record"
     example: 9012
-    
+
   # JSON data blobs
   - name: contact_data
     type: Nullable(String)
@@ -146,25 +146,25 @@ columns:
     description: "Serialized contact information (JSON)"
     pii: true
     example: '{"first_name":"John","last_name":"Doe"}'
-    
+
   - name: portfolio_data
     type: Nullable(String)
     nullable: true
     description: "Serialized portfolio information (JSON)"
     example: '{"portfolio_name":"Conservative Growth"}'
-    
+
   - name: account_assets_data
     type: Nullable(String)
     nullable: true
     description: "Serialized account assets information (JSON)"
     example: '[{"symbol":"AAPL","quantity":100}]'
-    
+
   - name: account_assets_count
     type: Int32
     nullable: false
     description: "Number of assets in this account"
     example: 5
-    
+
   # Financial amounts
   - name: current_balance
     type: Decimal(15, 2)
@@ -172,92 +172,92 @@ columns:
     description: "Current account balance (converted from string)"
     pii: true
     example: 125000.50
-    
+
   - name: available_balance
     type: Decimal(15, 2)
     nullable: false
     description: "Available balance (converted from string)"
     pii: true
     example: 120000.00
-    
+
   - name: currency
     type: String
     nullable: false
     description: "Currency code (trimmed, default USD)"
     example: "USD"
-    
+
   # Dates
   - name: open_date
     type: Nullable(DateTime64(3))
     nullable: true
     description: "Date when account was opened (parsed from string)"
     example: "2020-03-15 00:00:00.000"
-    
+
   - name: rec_add
     type: Nullable(DateTime64(3))
     nullable: true
     description: "Timestamp when record was added in Redtail (parsed from string)"
     example: "2023-01-15 10:30:00.000"
-    
+
   - name: rec_edit
     type: Nullable(DateTime64(3))
     nullable: true
     description: "Timestamp when record was last edited in Redtail (parsed from string)"
     example: "2025-10-18 14:20:00.000"
-    
+
   # Audit fields
   - name: rec_add_user
     type: Nullable(Int32)
     nullable: true
     description: "User ID who added the record"
     example: 42
-    
+
   - name: rec_edit_user
     type: Nullable(Int32)
     nullable: true
     description: "User ID who last edited the record"
     example: 42
-    
+
   # Tags and flags
   - name: tags
     type: String
     nullable: false
     description: "Comma-separated tags for categorization"
     example: "retirement,primary"
-    
+
   - name: is_active
     type: UInt8
     nullable: false
     description: "Whether account is currently active (1=active, 0=inactive)"
     allowed_values: [0, 1]
     example: 1
-    
+
   # Batch metadata
   - name: scan_id
     type: String
     nullable: false
     description: "Unique identifier for the batch run"
     example: "scan_20251118_143022"
-    
+
   - name: batch_number
     type: Int32
     nullable: false
     description: "Sequential batch number in the scan"
     example: 1
-    
+
   - name: processing_date
     type: Date
     nullable: false
     description: "Date when data was processed (partition key)"
     partition_key: true
     example: "2025-11-18"
-    
+
   - name: processing_timestamp
     type: Nullable(DateTime64(3))
     nullable: true
     description: "Timestamp when Flink processed this record (parsed from string)"
     example: "2025-11-18 14:30:22.123"
-    
+
   # System columns
   - name: _loaded_at
     type: DateTime
@@ -265,14 +265,14 @@ columns:
     description: "Timestamp when loaded into Silver layer"
     system_column: true
     example: "2025-11-18 15:30:45"
-    
+
   - name: _source_table
     type: String
     nullable: false
     description: "Source table name"
     system_column: true
     example: "redtail.account_raw"
-    
+
   - name: _source_timestamp
     type: Nullable(DateTime64(3))
     nullable: true

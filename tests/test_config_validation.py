@@ -3,26 +3,22 @@ Validation tests for all configuration files in the airflow-dag-configs reposito
 These tests ensure YAML syntax, SQL syntax, and structural integrity of config files.
 """
 
-import os
-import yaml
-import glob
-import pytest
 from pathlib import Path
 
+import pytest
+import yaml
 
 # Get the repository root directory
 REPO_ROOT = Path(__file__).parent.parent
 CONFIG_DIR = REPO_ROOT / "config"
+
 
 class TestYAMLValidation:
     """Test all YAML files for valid syntax"""
 
     def get_all_yaml_files(self):
         """Get all YAML files in the config directory"""
-        yaml_files = []
-        for pattern in ["**/*.yaml", "**/*.yml"]:
-            yaml_files.extend(glob.glob(str(CONFIG_DIR / pattern), recursive=True))
-        return yaml_files
+        return sorted(list(CONFIG_DIR.rglob("*.yaml")) + list(CONFIG_DIR.rglob("*.yml")))
 
     def test_yaml_files_exist(self):
         """Test that YAML files exist in the config directory"""
@@ -35,7 +31,7 @@ class TestYAMLValidation:
 
         for yaml_file in yaml_files:
             try:
-                with open(yaml_file, 'r') as f:
+                with open(yaml_file) as f:
                     yaml.safe_load(f)
             except yaml.YAMLError as e:
                 pytest.fail(f"Invalid YAML syntax in {yaml_file}: {e}")
@@ -48,7 +44,7 @@ class TestSQLValidation:
 
     def get_all_sql_files(self):
         """Get all SQL files in the config directory"""
-        return glob.glob(str(CONFIG_DIR / "**/*.sql"), recursive=True)
+        return sorted(CONFIG_DIR.rglob("*.sql"))
 
     def test_sql_files_exist(self):
         """Test that SQL files exist in the config directory"""
@@ -60,7 +56,7 @@ class TestSQLValidation:
         sql_files = self.get_all_sql_files()
 
         for sql_file in sql_files:
-            with open(sql_file, 'r') as f:
+            with open(sql_file) as f:
                 content = f.read().strip()
                 assert len(content) > 0, f"SQL file is empty: {sql_file}"
 
@@ -69,10 +65,10 @@ class TestSQLValidation:
         sql_files = self.get_all_sql_files()
 
         for sql_file in sql_files:
-            with open(sql_file, 'r') as f:
+            with open(sql_file) as f:
                 content = f.read().upper()
                 # Check if file contains at least one SQL keyword
-                sql_keywords = ['SELECT', 'CREATE', 'INSERT', 'UPDATE', 'DELETE', 'WITH']
+                sql_keywords = ["SELECT", "CREATE", "INSERT", "UPDATE", "DELETE", "WITH"]
                 has_keyword = any(keyword in content for keyword in sql_keywords)
                 assert has_keyword, f"SQL file doesn't contain any SQL keywords: {sql_file}"
 
@@ -89,7 +85,7 @@ class TestGlobalConfig:
         """Test that global_config.yaml has required sections"""
         global_config = CONFIG_DIR / "global_config.yaml"
 
-        with open(global_config, 'r') as f:
+        with open(global_config) as f:
             config = yaml.safe_load(f)
 
         # Check for required top-level keys
@@ -112,7 +108,7 @@ class TestBronzeConfig:
 
     def test_bronze_configs_exist(self):
         """Test that Bronze layer configs exist"""
-        bronze_configs = glob.glob(str(CONFIG_DIR / "bronze/**/*.yaml"), recursive=True)
+        bronze_configs = list((CONFIG_DIR / "bronze").rglob("*.yaml"))
         assert len(bronze_configs) > 0, "No Bronze layer configs found"
 
 
@@ -126,7 +122,7 @@ class TestSilverConfig:
 
     def test_silver_configs_exist(self):
         """Test that Silver layer configs exist"""
-        silver_configs = glob.glob(str(CONFIG_DIR / "silver/**/*.yaml"), recursive=True)
+        silver_configs = list((CONFIG_DIR / "silver").rglob("*.yaml"))
         assert len(silver_configs) > 0, "No Silver layer configs found"
 
 
@@ -140,7 +136,7 @@ class TestGoldConfig:
 
     def test_gold_configs_exist(self):
         """Test that Gold layer configs exist"""
-        gold_configs = glob.glob(str(CONFIG_DIR / "gold/**/*.yaml"), recursive=True)
+        gold_configs = list((CONFIG_DIR / "gold").rglob("*.yaml"))
         assert len(gold_configs) > 0, "No Gold layer configs found"
 
 

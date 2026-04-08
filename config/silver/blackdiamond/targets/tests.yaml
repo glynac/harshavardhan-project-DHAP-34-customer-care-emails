@@ -6,7 +6,7 @@ tests:
     description: "Required columns must not be NULL"
     severity: error
     query: |
-      SELECT 
+      SELECT
         countIf(id IS NULL) as null_id,
         countIf(id = '') as empty_id,
         countIf(glynac_organization_id IS NULL) as null_org_id,
@@ -20,7 +20,7 @@ tests:
       null_org_id: 0
       empty_org_id: 0
       null_processing_date: 0
-  
+
   - name: target_id_unique_per_partition
     type: uniqueness
     description: "Target ID should be unique per processing_date (after dedup)"
@@ -32,7 +32,7 @@ tests:
       GROUP BY id, processing_date
       HAVING cnt > 1
     expect_empty: true
-  
+
   - name: all_targets_exist_in_bronze
     type: referential_integrity
     description: "All Silver targets should exist in Bronze source"
@@ -47,7 +47,7 @@ tests:
         AND b.id IS NULL
     expect:
       orphaned_targets: 0
-  
+
   - name: portfolios_exist
     type: referential_integrity
     description: "All portfolio_ids should exist in portfolios table when populated"
@@ -64,7 +64,7 @@ tests:
         AND p.id IS NULL
     expect:
       orphaned_portfolios: 0
-  
+
   - name: accounts_exist
     type: referential_integrity
     description: "All account_ids should exist in accounts table when populated"
@@ -81,7 +81,7 @@ tests:
         AND a.id IS NULL
     expect:
       orphaned_accounts: 0
-  
+
   - name: targets_have_name
     type: assertion
     description: "Targets should have a name"
@@ -93,7 +93,7 @@ tests:
         AND name = ''
     expect:
       invalid_count: 0
-  
+
   - name: date_range_valid
     type: assertion
     description: "End date should be after or equal to start date when both present"
@@ -107,7 +107,7 @@ tests:
         AND end_date < start_date
     expect:
       invalid_count: 0
-  
+
   - name: start_date_not_future
     type: assertion
     description: "Start date should not be in the far future"
@@ -119,7 +119,7 @@ tests:
         AND start_date > today() + INTERVAL 1 YEAR
     expect:
       invalid_count: 0
-  
+
   - name: target_level_valid_range
     type: assertion
     description: "Target level should be non-negative when present"
@@ -132,7 +132,7 @@ tests:
         AND target_level < 0
     expect:
       invalid_count: 0
-  
+
   - name: portfolio_or_account_assignment
     type: assertion
     description: "Target should be assigned to either portfolio or account"
@@ -145,13 +145,13 @@ tests:
         AND account_id IS NULL
     expect:
       invalid_count: 0
-  
+
   - name: active_targets_coverage
     type: assertion
     description: "Monitor active targets (no end date or future end date)"
     severity: info
     query: |
-      SELECT 
+      SELECT
         count() as total_targets,
         countIf(end_date IS NULL OR end_date >= today()) as active_targets,
         countIf(end_date < today()) as expired_targets,
@@ -160,13 +160,13 @@ tests:
       WHERE processing_date = toDate('{{ ds }}')
     expect_greater_than:
       total_targets: 0
-  
+
   - name: common_target_names
     type: assertion
     description: "Track most common target model names"
     severity: info
     query: |
-      SELECT 
+      SELECT
         name,
         count() as usage_count,
         count(DISTINCT portfolio_id) as portfolio_count

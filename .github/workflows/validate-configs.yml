@@ -319,8 +319,11 @@ jobs:
           errors = []
           for f in Path("config").rglob("*.sql"):
               text = f.read_text(errors="replace")
-              opens  = len(re.findall(r'\{\{', text))
-              closes = len(re.findall(r'\}\}', text))
+              # Strip SQL line comments (-- ...) before counting Jinja2 braces
+              # to avoid false positives from JSON examples in comments
+              text_no_comments = re.sub(r'--[^\n]*', '', text)
+              opens  = len(re.findall(r'\{\{', text_no_comments))
+              closes = len(re.findall(r'\}\}', text_no_comments))
               if opens != closes:
                   errors.append(f"{f}: unbalanced Jinja2 braces ({{{{ opens={opens}, }}}} closes={closes})")
 
@@ -333,12 +336,16 @@ jobs:
 
       - name: Check no deprecated ClickHouse function aliases
         run: |
+          # Silver query.sql files are exempt: the silver_layer_dag_generator's
+          # fix_sql_compatibility() normalises these aliases at DAG generation time.
+          # All other SQL files (Gold, Bronze, Flink, extractor) must use canonical names.
           EXIT_CODE=0
           DEPRECATED=(trimBoth toUpper toLower trimLeft trimRight)
           for FUNC in "${DEPRECATED[@]}"; do
-            MATCHES=$(grep -rn --include="*.sql" "\b${FUNC}\b" config/ 2>/dev/null || true)
+            MATCHES=$(grep -rn --include="*.sql" "\b${FUNC}\b" config/ 2>/dev/null \
+              | grep -v "config/silver/.*/query\.sql" || true)
             if [ -n "$MATCHES" ]; then
-              echo "::error::Deprecated ClickHouse function '${FUNC}' found in SQL:"
+              echo "::error::Deprecated ClickHouse function '${FUNC}' found in non-Silver SQL:"
               echo "$MATCHES" | head -5
               EXIT_CODE=1
             fi

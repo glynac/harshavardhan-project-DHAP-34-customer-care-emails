@@ -6,7 +6,7 @@ tests:
     description: "Required columns must not be NULL"
     severity: error
     query: |
-      SELECT 
+      SELECT
         countIf(account_id IS NULL) as null_account_id,
         countIf(account_id = '') as empty_account_id,
         countIf(class_id IS NULL) as null_class_id,
@@ -22,7 +22,7 @@ tests:
       null_org_id: 0
       empty_org_id: 0
       null_processing_date: 0
-  
+
   - name: allocation_unique_per_account_class
     type: uniqueness
     description: "Each account should have only one allocation per class per processing_date"
@@ -34,7 +34,7 @@ tests:
       GROUP BY account_id, class_id, processing_date
       HAVING cnt > 1
     expect_empty: true
-  
+
   - name: all_allocations_exist_in_bronze
     type: referential_integrity
     description: "All Silver allocations should exist in Bronze source"
@@ -50,7 +50,7 @@ tests:
         AND b.account_id IS NULL
     expect:
       orphaned_allocations: 0
-  
+
   - name: emv_values_non_negative
     type: assertion
     description: "Market values should not be negative"
@@ -62,7 +62,7 @@ tests:
         AND (total_emv < 0 OR supervised_emv < 0 OR unsupervised_emv < 0)
     expect:
       invalid_count: 0
-  
+
   - name: supervised_plus_unsupervised_equals_total
     type: assertion
     description: "Supervised + Unsupervised should equal Total EMV"
@@ -74,7 +74,7 @@ tests:
         AND abs((supervised_emv + unsupervised_emv) - total_emv) > 0.01
     expect:
       invalid_count: 0
-  
+
   - name: as_of_date_not_future
     type: assertion
     description: "As-of date should not be in the future"

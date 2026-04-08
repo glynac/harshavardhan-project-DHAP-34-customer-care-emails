@@ -12,20 +12,22 @@ BLOCKING tests that enforce Gold Standard 2026 rules across all config files:
 """
 
 import re
+from pathlib import Path
+
 import pytest
 import yaml
-from pathlib import Path
 
 REPO_ROOT = Path(__file__).parent.parent
 CONFIG_DIR = REPO_ROOT / "config"
 BRONZE_DIR = CONFIG_DIR / "bronze"
 SILVER_DIR = CONFIG_DIR / "silver"
-GOLD_DIR   = CONFIG_DIR / "gold"
-BF_DIR     = REPO_ROOT / "backfill_requests"
+GOLD_DIR = CONFIG_DIR / "gold"
+BF_DIR = REPO_ROOT / "backfill_requests"
 SQL_EXT_DIR = REPO_ROOT / "sql-extractor"
 
 
 # ── Helpers ───────────────────────────────────────────────────────────────────
+
 
 def _load_yaml(path: Path) -> dict:
     with path.open() as fh:
@@ -38,7 +40,7 @@ def _all_config_files():
     for pattern in ("**/*.yaml", "**/*.yml", "**/*.sql"):
         for root in (CONFIG_DIR, SQL_EXT_DIR, BF_DIR):
             if root.exists():
-                files.extend(root.rglob(pattern.lstrip("**/")))
+                files.extend(root.rglob(pattern.removeprefix("**/")))
     return [f for f in files if f.is_file()]
 
 
@@ -47,7 +49,7 @@ def _all_yaml_files():
     for pattern in ("**/*.yaml", "**/*.yml"):
         for root in (CONFIG_DIR, SQL_EXT_DIR, BF_DIR):
             if root.exists():
-                files.extend(root.rglob(pattern.lstrip("**/")))
+                files.extend(root.rglob(pattern.removeprefix("**/")))
     return [f for f in files if f.is_file()]
 
 
@@ -62,7 +64,7 @@ def _bronze_tables() -> dict[str, Path]:
         return tables
     for f in BRONZE_DIR.rglob("*.yaml"):
         cfg = _load_yaml(f)
-        db  = cfg.get("database", "")
+        db = cfg.get("database", "")
         tbl = cfg.get("table") or cfg.get("view") or ""
         if db and tbl:
             tables[f"{db}.{tbl}"] = f
@@ -84,7 +86,7 @@ def _silver_tables() -> dict[str, Path]:
             cfg_file = table_dir / "config.yaml"
             if cfg_file.exists():
                 cfg = _load_yaml(cfg_file)
-                db  = cfg.get("target", {}).get("database", "")
+                db = cfg.get("target", {}).get("database", "")
                 tbl = cfg.get("target", {}).get("table", table_dir.name)
                 if db and tbl:
                     tables[f"{db}.{tbl}"] = cfg_file
@@ -93,7 +95,7 @@ def _silver_tables() -> dict[str, Path]:
             schema_file = table_dir / "schema.yaml"
             if dag_file.exists() and schema_file.exists():
                 schema = _load_yaml(schema_file)
-                db  = schema.get("database", "")
+                db = schema.get("database", "")
                 tbl = schema.get("table", table_dir.name)
                 if db and tbl:
                     tables[f"{db}.{tbl}"] = dag_file
@@ -104,29 +106,22 @@ def _silver_tables() -> dict[str, Path]:
 
 # Patterns that indicate a hardcoded secret
 _SECRET_PATTERNS = [
-    (re.compile(r'password\s*[:=]\s*["\'][^${\s][^"\']{3,}["\']', re.I),
-     "hardcoded password"),
-    (re.compile(r'api[_-]?key\s*[:=]\s*["\'][A-Za-z0-9/+]{16,}["\']', re.I),
-     "hardcoded API key"),
-    (re.compile(r'secret[_-]?key\s*[:=]\s*["\'][A-Za-z0-9/+]{16,}["\']', re.I),
-     "hardcoded secret key"),
-    (re.compile(r'access[_-]?key\s*[:=]\s*["\'][A-Za-z0-9/+]{16,}["\']', re.I),
-     "hardcoded access key"),
-    (re.compile(r'-----BEGIN (?:RSA |EC )?PRIVATE KEY-----'),
-     "private key"),
-    (re.compile(r'AKIA[0-9A-Z]{16}'),
-     "AWS access key ID"),
-    (re.compile(r'ghp_[A-Za-z0-9]{36}'),
-     "GitHub personal access token"),
+    (re.compile(r'password\s*[:=]\s*["\'][^${\s][^"\']{3,}["\']', re.I), "hardcoded password"),
+    (re.compile(r'api[_-]?key\s*[:=]\s*["\'][A-Za-z0-9/+]{16,}["\']', re.I), "hardcoded API key"),
+    (re.compile(r'secret[_-]?key\s*[:=]\s*["\'][A-Za-z0-9/+]{16,}["\']', re.I), "hardcoded secret key"),
+    (re.compile(r'access[_-]?key\s*[:=]\s*["\'][A-Za-z0-9/+]{16,}["\']', re.I), "hardcoded access key"),
+    (re.compile(r"-----BEGIN (?:RSA |EC )?PRIVATE KEY-----"), "private key"),
+    (re.compile(r"AKIA[0-9A-Z]{16}"), "AWS access key ID"),
+    (re.compile(r"ghp_[A-Za-z0-9]{36}"), "GitHub personal access token"),
 ]
 
 # Safe patterns that look like credentials but aren't (variable references, examples)
 _SAFE_PATTERNS = [
-    re.compile(r'\$\{[A-Z_]+\}'),          # ${ENV_VAR}
-    re.compile(r'\{\{[^}]+\}\}'),           # {{ var }}
-    re.compile(r'your[-_]'),                # "your-password"
-    re.compile(r'<[A-Z_]+>'),              # <PLACEHOLDER>
-    re.compile(r'changeme|example|test|dummy|placeholder|xxx', re.I),
+    re.compile(r"\$\{[A-Z_]+\}"),  # ${ENV_VAR}
+    re.compile(r"\{\{[^}]+\}\}"),  # {{ var }}
+    re.compile(r"your[-_]"),  # "your-password"
+    re.compile(r"<[A-Z_]+>"),  # <PLACEHOLDER>
+    re.compile(r"changeme|example|test|dummy|placeholder|xxx", re.I),
 ]
 
 
@@ -137,8 +132,9 @@ class TestCredentialSecurity:
     def _is_safe_line(self, line: str) -> bool:
         return any(p.search(line) for p in _SAFE_PATTERNS)
 
-    @pytest.mark.parametrize("config_file", _all_config_files(),
-                             ids=[str(f.relative_to(REPO_ROOT)) for f in _all_config_files()])
+    @pytest.mark.parametrize(
+        "config_file", _all_config_files(), ids=[str(f.relative_to(REPO_ROOT)) for f in _all_config_files()]
+    )
     def test_no_hardcoded_credentials(self, config_file):
         content = config_file.read_text(encoding="utf-8", errors="replace")
         violations = []
@@ -149,14 +145,13 @@ class TestCredentialSecurity:
                 if pattern.search(line):
                     violations.append(f"  line {line_no}: {label} — {line.strip()[:80]}")
         assert not violations, (
-            f"Potential hardcoded credential(s) in {config_file.relative_to(REPO_ROOT)}:\n"
-            + "\n".join(violations)
+            f"Potential hardcoded credential(s) in {config_file.relative_to(REPO_ROOT)}:\n" + "\n".join(violations)
         )
 
     def test_no_production_ips_hardcoded(self):
         """IPs must come from environment variables, not be hardcoded in configs."""
         # Glynac production IP prefixes (from CLAUDE.md)
-        prod_ip_pattern = re.compile(r'(?:10\.104\.|128\.199\.|146\.190\.)\d+\.\d+')
+        prod_ip_pattern = re.compile(r"(?:10\.104\.|128\.199\.|146\.190\.)\d+\.\d+")
         violations = []
         for f in _all_config_files():
             content = f.read_text(encoding="utf-8", errors="replace")
@@ -164,23 +159,21 @@ class TestCredentialSecurity:
                 if self._is_safe_line(line):
                     continue
                 if prod_ip_pattern.search(line):
-                    violations.append(
-                        f"  {f.relative_to(REPO_ROOT)}:{line_no}: {line.strip()[:80]}"
-                    )
-        assert not violations, (
-            "Hardcoded production IPs found (use ${MINIO_ENDPOINT} or similar):\n"
-            + "\n".join(violations)
+                    violations.append(f"  {f.relative_to(REPO_ROOT)}:{line_no}: {line.strip()[:80]}")
+        assert not violations, "Hardcoded production IPs found (use ${MINIO_ENDPOINT} or similar):\n" + "\n".join(
+            violations
         )
 
 
 # ── Naming Conventions ────────────────────────────────────────────────────────
 
+
 @pytest.mark.integrity
 class TestNamingConventions:
     """Enforce database/table naming conventions across all layers."""
 
-    _DB_RE  = re.compile(r'^[a-z][a-z0-9_]*$')
-    _TBL_RE = re.compile(r'^[a-z][a-z0-9_]*$')
+    _DB_RE = re.compile(r"^[a-z][a-z0-9_]*$")
+    _TBL_RE = re.compile(r"^[a-z][a-z0-9_]*$")
 
     def _check_name(self, name: str, kind: str, path: Path) -> None:
         pattern = self._DB_RE if kind == "database" else self._TBL_RE
@@ -189,18 +182,22 @@ class TestNamingConventions:
             f"snake_case (letters, digits, underscores; start with letter)"
         )
 
-    @pytest.mark.parametrize("yaml_file",
-                             list(BRONZE_DIR.rglob("*.yaml")) if BRONZE_DIR.exists() else [],
-                             ids=[str(f.name) for f in (BRONZE_DIR.rglob("*.yaml") if BRONZE_DIR.exists() else [])])
+    @pytest.mark.parametrize(
+        "yaml_file",
+        list(BRONZE_DIR.rglob("*.yaml")) if BRONZE_DIR.exists() else [],
+        ids=[str(f.name) for f in (BRONZE_DIR.rglob("*.yaml") if BRONZE_DIR.exists() else [])],
+    )
     def test_bronze_database_naming(self, yaml_file):
         cfg = _load_yaml(yaml_file)
         db = cfg.get("database", "")
         if db:
             self._check_name(db, "database", yaml_file)
 
-    @pytest.mark.parametrize("yaml_file",
-                             list(BRONZE_DIR.rglob("*.yaml")) if BRONZE_DIR.exists() else [],
-                             ids=[str(f.name) for f in (BRONZE_DIR.rglob("*.yaml") if BRONZE_DIR.exists() else [])])
+    @pytest.mark.parametrize(
+        "yaml_file",
+        list(BRONZE_DIR.rglob("*.yaml")) if BRONZE_DIR.exists() else [],
+        ids=[str(f.name) for f in (BRONZE_DIR.rglob("*.yaml") if BRONZE_DIR.exists() else [])],
+    )
     def test_bronze_table_naming(self, yaml_file):
         cfg = _load_yaml(yaml_file)
         name = cfg.get("table") or cfg.get("view") or ""
@@ -224,21 +221,15 @@ class TestNamingConventions:
                     cfg = _load_yaml(cfg_file)
                     db = cfg.get("target", {}).get("database", "")
                     if db and not db.endswith("_silver"):
-                        violations.append(
-                            f"  {cfg_file.relative_to(REPO_ROOT)}: target.database='{db}'"
-                        )
+                        violations.append(f"  {cfg_file.relative_to(REPO_ROOT)}: target.database='{db}'")
                 # MANUAL mode
                 schema_file = table_dir / "schema.yaml"
                 if schema_file.exists() and not cfg_file.exists():
                     schema = _load_yaml(schema_file)
                     db = schema.get("database", "")
                     if db and not db.endswith("_silver"):
-                        violations.append(
-                            f"  {schema_file.relative_to(REPO_ROOT)}: database='{db}'"
-                        )
-        assert not violations, (
-            "Silver target databases must end with '_silver':\n" + "\n".join(violations)
-        )
+                        violations.append(f"  {schema_file.relative_to(REPO_ROOT)}: database='{db}'")
+        assert not violations, "Silver target databases must end with '_silver':\n" + "\n".join(violations)
 
     def test_gold_database_is_gold(self):
         """All Gold configs must target the 'gold' database."""
@@ -250,12 +241,11 @@ class TestNamingConventions:
             db = cfg.get("database", "")
             if db and db != "gold":
                 violations.append(f"  {f.relative_to(REPO_ROOT)}: database='{db}'")
-        assert not violations, (
-            "Gold schema.yaml must have database='gold':\n" + "\n".join(violations)
-        )
+        assert not violations, "Gold schema.yaml must have database='gold':\n" + "\n".join(violations)
 
 
 # ── DAG ID Uniqueness ─────────────────────────────────────────────────────────
+
 
 @pytest.mark.integrity
 class TestDAGIDUniqueness:
@@ -299,6 +289,7 @@ class TestDAGIDUniqueness:
 
 # ── Cross-Layer Consistency ───────────────────────────────────────────────────
 
+
 @pytest.mark.integrity
 class TestCrossLayerConsistency:
     """Silver source tables must exist in Bronze. Gold sources must exist in Silver/Bronze."""
@@ -321,21 +312,17 @@ class TestCrossLayerConsistency:
                 if not cfg_file.exists():
                     continue
                 cfg = _load_yaml(cfg_file)
-                src_db  = cfg.get("source", {}).get("database", "")
+                src_db = cfg.get("source", {}).get("database", "")
                 src_tbl = cfg.get("source", {}).get("table", "")
                 if not src_db or not src_tbl:
                     continue
                 key = f"{src_db}.{src_tbl}"
                 if key not in bronze:
                     violations.append(
-                        f"  {cfg_file.relative_to(REPO_ROOT)}: "
-                        f"source '{key}' not found in Bronze configs"
+                        f"  {cfg_file.relative_to(REPO_ROOT)}: source '{key}' not found in Bronze configs"
                     )
 
-        assert not violations, (
-            "Silver configs reference Bronze tables that don't exist:\n"
-            + "\n".join(violations)
-        )
+        assert not violations, "Silver configs reference Bronze tables that don't exist:\n" + "\n".join(violations)
 
     def test_silver_source_databases_match_folder_name(self):
         """Silver source database should match the parent folder name (source naming convention).
@@ -359,7 +346,7 @@ class TestCrossLayerConsistency:
                 cfg_file = table_dir / "config.yaml"
                 if not cfg_file.exists():
                     continue
-                cfg    = _load_yaml(cfg_file)
+                cfg = _load_yaml(cfg_file)
                 src_db = cfg.get("source", {}).get("database", "")
                 if not src_db:
                     continue
@@ -369,10 +356,7 @@ class TestCrossLayerConsistency:
                         f"  {cfg_file.relative_to(REPO_ROOT)}: "
                         f"source.database='{src_db}' but folder is '{source_dir.name}'"
                     )
-        assert not violations, (
-            "Silver source.database doesn't match parent folder name:\n"
-            + "\n".join(violations)
-        )
+        assert not violations, "Silver source.database doesn't match parent folder name:\n" + "\n".join(violations)
 
     def test_no_silver_silver_source_references(self):
         """Silver configs must not reference other Silver tables as source (use Bronze)."""
@@ -386,20 +370,17 @@ class TestCrossLayerConsistency:
                 cfg_file = table_dir / "config.yaml"
                 if not cfg_file.exists():
                     continue
-                cfg    = _load_yaml(cfg_file)
+                cfg = _load_yaml(cfg_file)
                 src_db = cfg.get("source", {}).get("database", "")
                 if src_db.endswith("_silver"):
                     violations.append(
-                        f"  {cfg_file.relative_to(REPO_ROOT)}: "
-                        f"source.database='{src_db}' (Silver→Silver not allowed)"
+                        f"  {cfg_file.relative_to(REPO_ROOT)}: source.database='{src_db}' (Silver→Silver not allowed)"
                     )
-        assert not violations, (
-            "Silver configs must reference Bronze (not Silver) as source:\n"
-            + "\n".join(violations)
-        )
+        assert not violations, "Silver configs must reference Bronze (not Silver) as source:\n" + "\n".join(violations)
 
 
 # ── Version Consistency ───────────────────────────────────────────────────────
+
 
 @pytest.mark.integrity
 class TestVersionConsistency:
@@ -411,8 +392,9 @@ class TestVersionConsistency:
     def _is_exempt(self, path: Path) -> bool:
         return any(part in self._VERSION_EXEMPT for part in path.parts)
 
-    @pytest.mark.parametrize("yaml_file", _all_yaml_files(),
-                             ids=[str(f.relative_to(REPO_ROOT)) for f in _all_yaml_files()])
+    @pytest.mark.parametrize(
+        "yaml_file", _all_yaml_files(), ids=[str(f.relative_to(REPO_ROOT)) for f in _all_yaml_files()]
+    )
     def test_config_has_version_field(self, yaml_file):
         if self._is_exempt(yaml_file):
             pytest.skip("Exempt file")
@@ -422,12 +404,11 @@ class TestVersionConsistency:
         is_config = any(k in cfg for k in ("database", "layer", "dag_id", "source", "target"))
         if not is_config:
             pytest.skip("Not a layer config file")
-        assert "version" in cfg, (
-            f"{yaml_file.relative_to(REPO_ROOT)}: missing 'version' field"
-        )
+        assert "version" in cfg, f"{yaml_file.relative_to(REPO_ROOT)}: missing 'version' field"
 
 
 # ── Layer Tag Validation ──────────────────────────────────────────────────────
+
 
 @pytest.mark.integrity
 class TestLayerTagging:
@@ -446,8 +427,7 @@ class TestLayerTagging:
         # If layer is explicitly set, check it matches
         if expected_layer:
             assert expected_layer in tags or cfg.get("layer") == expected_layer, (
-                f"{path.relative_to(REPO_ROOT)}: expected layer tag '{expected_layer}' "
-                f"but got tags {tags!r}"
+                f"{path.relative_to(REPO_ROOT)}: expected layer tag '{expected_layer}' but got tags {tags!r}"
             )
 
     def test_bronze_layer_tags(self):

@@ -6,7 +6,7 @@ view: user_profile_raw
 source:
   bucket: main-data
   path: orion/user_profile
-  
+
 description: "Orion user_profile data"
 tags:
   - bronze

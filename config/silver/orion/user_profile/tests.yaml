@@ -9,7 +9,7 @@ tests:
     description: "Required columns must not be NULL"
     severity: error
     query: |
-      SELECT 
+      SELECT
         countIf(profile_id IS NULL) as null_profile_id,
         countIf(profile_id = '') as empty_profile_id,
         countIf(glynac_organization_id IS NULL) as null_org_id,
@@ -27,7 +27,7 @@ tests:
       null_user_id: 0
       empty_user_id: 0
       null_processing_date: 0
-  
+
   - name: profile_id_unique_per_org_per_partition
     type: uniqueness
     description: "profile_id should be unique per org per processing_date"
@@ -39,7 +39,7 @@ tests:
       GROUP BY profile_id, glynac_organization_id, processing_date
       HAVING cnt > 1
     expect_empty: true
-  
+
   - name: all_user_profiles_exist_in_bronze
     type: referential_integrity
     description: "All Silver user profiles should exist in Bronze source"
@@ -55,7 +55,7 @@ tests:
         AND b.profile_id IS NULL
     expect:
       orphaned_user_profiles: 0
-  
+
   - name: user_id_not_empty
     type: assertion
     description: "User ID should not be empty"
@@ -67,7 +67,7 @@ tests:
         AND (user_id IS NULL OR user_id = '')
     expect:
       invalid_count: 0
-  
+
   - name: profile_type_not_empty
     type: assertion
     description: "Profile type should not be empty"
@@ -79,7 +79,7 @@ tests:
         AND (profile_type IS NULL OR profile_type = '')
     expect:
       invalid_count: 0
-  
+
   - name: valid_phone_format
     type: assertion
     description: "Phone should have minimum length when present"
@@ -92,7 +92,7 @@ tests:
         AND length(phone) < 7
     expect:
       invalid_count: 0
-  
+
   - name: valid_language_code
     type: assertion
     description: "Language should be valid locale format when present"
@@ -105,7 +105,7 @@ tests:
         AND length(language) < 2
     expect:
       invalid_count: 0
-  
+
   - name: created_date_not_future
     type: assertion
     description: "Created date should not be in the future"
@@ -117,7 +117,7 @@ tests:
         AND created_date > now()
     expect:
       invalid_count: 0
-  
+
   - name: modified_date_after_created
     type: assertion
     description: "Modified date should be after or equal to created date"
@@ -131,7 +131,7 @@ tests:
         AND modified_date < created_date
     expect:
       invalid_count: 0
-  
+
   - name: time_zone_not_empty
     type: assertion
     description: "Time zone should not be empty"

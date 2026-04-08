@@ -6,7 +6,7 @@ view: finance_budget_raw
 source:
   bucket: main-data
   path: orion/finance_budget
-  
+
 description: "Orion finance_budget data"
 tags:
   - bronze

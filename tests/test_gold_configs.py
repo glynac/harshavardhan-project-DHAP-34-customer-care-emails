@@ -18,12 +18,13 @@ Covers:
   - Materialized view config consistency
 """
 
-import pytest
-import yaml
 from pathlib import Path
 
+import pytest
+import yaml
+
 REPO_ROOT = Path(__file__).parent.parent
-GOLD_DIR  = REPO_ROOT / "config" / "gold"
+GOLD_DIR = REPO_ROOT / "config" / "gold"
 
 # Valid ClickHouse engines for Gold layer (aggregation-optimised)
 VALID_GOLD_ENGINES = {
@@ -47,12 +48,18 @@ VALID_TASK_TYPES = {
     "full_refresh",
     "incremental",
     "clickhouse_transformation",  # ClickHouse-native transformation (Python + SQL)
-    "hybrid",                     # Mixed SQL preprocessing + Python computation
+    "hybrid",  # Mixed SQL preprocessing + Python computation
 }
 
 VALID_SCHEDULES = {
-    "@daily", "@hourly", "@weekly", "@monthly", "@once", "dataset",
-    "None", None,
+    "@daily",
+    "@hourly",
+    "@weekly",
+    "@monthly",
+    "@once",
+    "dataset",
+    "None",
+    None,
 }
 
 
@@ -84,24 +91,21 @@ _TABLE_DIRS = _gold_table_dirs()
 
 # ── Required files ────────────────────────────────────────────────────────────
 
+
 @pytest.mark.gold
 @pytest.mark.parametrize("table_dir", _TABLE_DIRS, ids=[_table_id(d) for d in _TABLE_DIRS])
 def test_required_files_exist(table_dir: Path):
     """Every Gold table folder must have schema.yaml, dag.yaml, tests.yaml, and either
     query.sql (SQL transformation) or transform.py (Python/hybrid transformation)."""
-    missing = [
-        f for f in ("schema.yaml", "dag.yaml", "tests.yaml")
-        if not (table_dir / f).exists()
-    ]
+    missing = [f for f in ("schema.yaml", "dag.yaml", "tests.yaml") if not (table_dir / f).exists()]
     # query.sql is optional when transform.py exists (Python/hybrid transformation pattern)
     if not (table_dir / "query.sql").exists() and not (table_dir / "transform.py").exists():
         missing.append("query.sql (or transform.py for Python transformations)")
-    assert not missing, (
-        f"{_table_id(table_dir)}: missing required file(s): {', '.join(missing)}"
-    )
+    assert not missing, f"{_table_id(table_dir)}: missing required file(s): {', '.join(missing)}"
 
 
 # ── YAML syntax ───────────────────────────────────────────────────────────────
+
 
 @pytest.mark.gold
 @pytest.mark.parametrize("table_dir", _TABLE_DIRS, ids=[_table_id(d) for d in _TABLE_DIRS])
@@ -119,6 +123,7 @@ def test_yaml_syntax_valid(table_dir: Path):
 
 # ── schema.yaml validation ────────────────────────────────────────────────────
 
+
 @pytest.mark.gold
 @pytest.mark.parametrize("table_dir", _TABLE_DIRS, ids=[_table_id(d) for d in _TABLE_DIRS])
 def test_schema_required_fields(table_dir: Path):
@@ -128,8 +133,7 @@ def test_schema_required_fields(table_dir: Path):
     schema = _load_yaml(schema_path)
 
     assert schema.get("database") == "gold", (
-        f"{_table_id(table_dir)}: schema.yaml must have database='gold', "
-        f"got '{schema.get('database')}'"
+        f"{_table_id(table_dir)}: schema.yaml must have database='gold', got '{schema.get('database')}'"
     )
     assert "table" in schema, f"{_table_id(table_dir)}: schema.yaml missing 'table'"
     assert schema["table"], f"{_table_id(table_dir)}: schema.yaml table must be non-empty"
@@ -147,8 +151,7 @@ def test_schema_clickhouse_engine_valid(table_dir: Path):
     if engine is None:
         pytest.skip("no clickhouse.engine specified (using default)")
     assert engine in VALID_GOLD_ENGINES, (
-        f"{_table_id(table_dir)}: invalid ClickHouse engine '{engine}'. "
-        f"Valid: {sorted(VALID_GOLD_ENGINES)}"
+        f"{_table_id(table_dir)}: invalid ClickHouse engine '{engine}'. Valid: {sorted(VALID_GOLD_ENGINES)}"
     )
 
 
@@ -164,9 +167,7 @@ def test_schema_summing_merge_tree_has_order_by(table_dir: Path):
     engine = ch_cfg.get("engine", "")
     if engine not in ("SummingMergeTree", "AggregatingMergeTree"):
         pytest.skip(f"engine is {engine!r}, not a sum/agg engine")
-    assert ch_cfg.get("order_by"), (
-        f"{_table_id(table_dir)}: {engine} requires clickhouse.order_by"
-    )
+    assert ch_cfg.get("order_by"), f"{_table_id(table_dir)}: {engine} requires clickhouse.order_by"
 
 
 @pytest.mark.gold
@@ -183,9 +184,7 @@ def test_schema_columns_defined(table_dir: Path):
     assert isinstance(cols, list), f"{_table_id(table_dir)}: schema columns must be a list"
     for i, col in enumerate(cols):
         assert "name" in col, f"{_table_id(table_dir)}: column[{i}] missing 'name'"
-        assert "type" in col, (
-            f"{_table_id(table_dir)}: column '{col.get('name', i)}' missing 'type'"
-        )
+        assert "type" in col, f"{_table_id(table_dir)}: column '{col.get('name', i)}' missing 'type'"
 
 
 @pytest.mark.gold
@@ -199,15 +198,14 @@ def test_schema_materialized_view_consistency(table_dir: Path):
     mv = schema.get("materialized_view", {})
     if not mv.get("enabled"):
         pytest.skip("materialized_view not enabled")
-    assert mv.get("name"), (
-        f"{_table_id(table_dir)}: materialized_view.enabled=true requires 'name'"
-    )
+    assert mv.get("name"), f"{_table_id(table_dir)}: materialized_view.enabled=true requires 'name'"
     assert mv.get("source_table") or mv.get("to_table"), (
         f"{_table_id(table_dir)}: materialized_view requires 'source_table' or 'to_table'"
     )
 
 
 # ── dag.yaml validation ───────────────────────────────────────────────────────
+
 
 @pytest.mark.gold
 @pytest.mark.parametrize("table_dir", _TABLE_DIRS, ids=[_table_id(d) for d in _TABLE_DIRS])
@@ -228,9 +226,7 @@ def test_dag_id_starts_with_gold(table_dir: Path):
         pytest.skip("dag.yaml missing")
     dag = _load_yaml(dag_path)
     dag_id = dag.get("dag_id", "")
-    assert dag_id.startswith("gold_"), (
-        f"{_table_id(table_dir)}: dag_id='{dag_id}' must start with 'gold_'"
-    )
+    assert dag_id.startswith("gold_"), f"{_table_id(table_dir)}: dag_id='{dag_id}' must start with 'gold_'"
 
 
 @pytest.mark.gold
@@ -244,12 +240,12 @@ def test_dag_task_type_valid(table_dir: Path):
     if task_type is None:
         pytest.skip("task_type not specified (optional)")
     assert task_type in VALID_TASK_TYPES, (
-        f"{_table_id(table_dir)}: invalid task_type='{task_type}'. "
-        f"Valid: {sorted(VALID_TASK_TYPES)}"
+        f"{_table_id(table_dir)}: invalid task_type='{task_type}'. Valid: {sorted(VALID_TASK_TYPES)}"
     )
 
 
 # ── query.sql validation ──────────────────────────────────────────────────────
+
 
 @pytest.mark.gold
 @pytest.mark.parametrize("table_dir", _TABLE_DIRS, ids=[_table_id(d) for d in _TABLE_DIRS])
@@ -268,9 +264,7 @@ def test_query_sql_has_select(table_dir: Path):
     if not sql_path.exists():
         pytest.skip("query.sql missing")
     content = sql_path.read_text().upper()
-    assert "SELECT" in content, (
-        f"{_table_id(table_dir)}: query.sql must contain a SELECT statement"
-    )
+    assert "SELECT" in content, f"{_table_id(table_dir)}: query.sql must contain a SELECT statement"
 
 
 @pytest.mark.gold
@@ -303,12 +297,7 @@ def test_query_sql_references_silver_or_bronze(table_dir: Path):
         pytest.skip("query.sql missing")
     content = sql_path.read_text().lower()
     # Check FROM clauses reference expected upstream layers
-    has_upstream = (
-        "_silver" in content
-        or "silver." in content
-        or "{{ source(" in content.lower()
-        or "_raw" in content
-    )
+    has_upstream = "_silver" in content or "silver." in content or "{{ source(" in content.lower() or "_raw" in content
     # If it only references gold tables, warn (but don't hard-fail — some Gold→Gold is OK)
     if not has_upstream and "gold." in content:
         pytest.skip(
@@ -316,12 +305,11 @@ def test_query_sql_references_silver_or_bronze(table_dir: Path):
             f"dependency — verify this is intentional)"
         )
     # At least some FROM clause required
-    assert "from " in content, (
-        f"{_table_id(table_dir)}: query.sql has no FROM clause"
-    )
+    assert "from " in content, f"{_table_id(table_dir)}: query.sql has no FROM clause"
 
 
 # ── tests.yaml validation ─────────────────────────────────────────────────────
+
 
 @pytest.mark.gold
 @pytest.mark.parametrize("table_dir", _TABLE_DIRS, ids=[_table_id(d) for d in _TABLE_DIRS])
@@ -336,21 +324,14 @@ def test_tests_yaml_structure(table_dir: Path):
     if tests_list is None:
         pytest.skip("tests.yaml has no 'tests' key (different structure)")
 
-    assert isinstance(tests_list, list), (
-        f"{_table_id(table_dir)}: tests.yaml 'tests' must be a list"
-    )
+    assert isinstance(tests_list, list), f"{_table_id(table_dir)}: tests.yaml 'tests' must be a list"
 
     for i, test in enumerate(tests_list):
-        assert isinstance(test, dict), (
-            f"{_table_id(table_dir)}: test[{i}] must be a dict"
-        )
-        assert "name" in test or "type" in test, (
-            f"{_table_id(table_dir)}: test[{i}] must have 'name' or 'type'"
-        )
+        assert isinstance(test, dict), f"{_table_id(table_dir)}: test[{i}] must be a dict"
+        assert "name" in test or "type" in test, f"{_table_id(table_dir)}: test[{i}] must have 'name' or 'type'"
         severity = test.get("severity", "error")
         assert severity in VALID_SEVERITIES, (
-            f"{_table_id(table_dir)}: test[{i}] severity='{severity}' invalid. "
-            f"Valid: {sorted(VALID_SEVERITIES)}"
+            f"{_table_id(table_dir)}: test[{i}] severity='{severity}' invalid. Valid: {sorted(VALID_SEVERITIES)}"
         )
 
 
@@ -363,6 +344,4 @@ def test_tests_yaml_has_non_empty_test(table_dir: Path):
         pytest.skip("tests.yaml missing (covered by test_required_files_exist)")
     data = _load_yaml(tests_path)
     tests_list = data.get("tests", [])
-    assert tests_list, (
-        f"{_table_id(table_dir)}: tests.yaml must define at least one test"
-    )
+    assert tests_list, f"{_table_id(table_dir)}: tests.yaml must define at least one test"

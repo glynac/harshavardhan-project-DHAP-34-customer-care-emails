@@ -9,7 +9,7 @@ tests:
     description: "Required columns must not be NULL"
     severity: error
     query: |
-      SELECT 
+      SELECT
         countIf(expense_id IS NULL) as null_expense_id,
         countIf(expense_id = '') as empty_expense_id,
         countIf(glynac_organization_id IS NULL) as null_org_id,
@@ -27,7 +27,7 @@ tests:
       null_expense_status: 0
       empty_expense_status: 0
       null_processing_date: 0
-  
+
   - name: expense_id_unique_per_org_per_partition
     type: uniqueness
     description: "expense_id should be unique per org per processing_date"
@@ -39,7 +39,7 @@ tests:
       GROUP BY expense_id, glynac_organization_id, processing_date
       HAVING cnt > 1
     expect_empty: true
-  
+
   - name: all_expenses_exist_in_bronze
     type: referential_integrity
     description: "All Silver expenses should exist in Bronze source"
@@ -55,7 +55,7 @@ tests:
         AND b.expense_id IS NULL
     expect:
       orphaned_expenses: 0
-  
+
   - name: valid_reimbursable_values
     type: accepted_values
     description: "reimbursable must be 0 or 1"
@@ -67,7 +67,7 @@ tests:
         AND reimbursable NOT IN (0, 1)
     expect:
       invalid_count: 0
-  
+
   - name: valid_reimbursed_values
     type: accepted_values
     description: "reimbursed must be 0 or 1"
@@ -79,7 +79,7 @@ tests:
         AND reimbursed NOT IN (0, 1)
     expect:
       invalid_count: 0
-  
+
   - name: valid_billable_values
     type: accepted_values
     description: "billable must be 0 or 1"
@@ -91,7 +91,7 @@ tests:
         AND billable NOT IN (0, 1)
     expect:
       invalid_count: 0
-  
+
   - name: valid_billed_values
     type: accepted_values
     description: "billed must be 0 or 1"
@@ -103,7 +103,7 @@ tests:
         AND billed NOT IN (0, 1)
     expect:
       invalid_count: 0
-  
+
   - name: amount_non_negative
     type: assertion
     description: "Expense amount should not be negative"
@@ -115,7 +115,7 @@ tests:
         AND amount < 0
     expect:
       invalid_count: 0
-  
+
   - name: tax_non_negative
     type: assertion
     description: "Tax amount should not be negative"
@@ -127,7 +127,7 @@ tests:
         AND tax < 0
     expect:
       invalid_count: 0
-  
+
   - name: valid_currency_code
     type: assertion
     description: "Currency should be 3-character code when present"
@@ -140,7 +140,7 @@ tests:
         AND length(currency) != 3
     expect:
       invalid_count: 0
-  
+
   - name: submitted_by_not_empty
     type: assertion
     description: "Submitted by ID should not be empty"
@@ -152,7 +152,7 @@ tests:
         AND (submitted_by_id IS NULL OR submitted_by_id = '')
     expect:
       invalid_count: 0
-  
+
   - name: expense_date_not_future
     type: assertion
     description: "Expense date should not be in the future"
@@ -164,7 +164,7 @@ tests:
         AND expense_date > now()
     expect:
       invalid_count: 0
-  
+
   - name: submission_after_expense
     type: assertion
     description: "Submission date should be after or equal to expense date"
@@ -178,7 +178,7 @@ tests:
         AND submission_date < expense_date
     expect:
       invalid_count: 0
-  
+
   - name: approval_after_submission
     type: assertion
     description: "Approval date should be after or equal to submission date"
@@ -192,7 +192,7 @@ tests:
         AND approval_date < submission_date
     expect:
       invalid_count: 0
-  
+
   - name: approved_expenses_have_approver
     type: assertion
     description: "Approved expenses should have approver ID"
@@ -205,7 +205,7 @@ tests:
         AND (approved_by_id IS NULL OR approved_by_id = '')
     expect:
       invalid_count: 0
-  
+
   - name: approved_expenses_have_approval_date
     type: assertion
     description: "Approved expenses should have approval date"
@@ -218,7 +218,7 @@ tests:
         AND approval_date IS NULL
     expect:
       invalid_count: 0
-  
+
   - name: reimbursed_must_be_reimbursable
     type: assertion
     description: "Reimbursed expenses must be reimbursable"
@@ -231,7 +231,7 @@ tests:
         AND reimbursable = 0
     expect:
       invalid_count: 0
-  
+
   - name: billed_must_be_billable
     type: assertion
     description: "Billed expenses must be billable"
@@ -244,7 +244,7 @@ tests:
         AND billable = 0
     expect:
       invalid_count: 0
-  
+
   - name: billable_has_customer
     type: assertion
     description: "Billable expenses should have customer ID"

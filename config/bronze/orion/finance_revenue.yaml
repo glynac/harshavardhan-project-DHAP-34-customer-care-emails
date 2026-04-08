@@ -6,7 +6,7 @@ view: finance_revenue_raw
 source:
   bucket: main-data
   path: orion/finance_revenue
-  
+
 description: "Orion finance_revenue data"
 tags:
   - bronze

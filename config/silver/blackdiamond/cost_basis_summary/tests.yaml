@@ -6,7 +6,7 @@ tests:
     description: "Required columns must not be NULL"
     severity: error
     query: |
-      SELECT 
+      SELECT
         countIf(account_id IS NULL) as null_account_id,
         countIf(account_id = '') as empty_account_id,
         countIf(glynac_organization_id IS NULL) as null_org_id,
@@ -20,7 +20,7 @@ tests:
       null_org_id: 0
       empty_org_id: 0
       null_processing_date: 0
-  
+
   - name: account_id_unique_per_partition
     type: uniqueness
     description: "Account ID should be unique per processing_date (after dedup)"
@@ -32,7 +32,7 @@ tests:
       GROUP BY account_id, processing_date
       HAVING cnt > 1
     expect_empty: true
-  
+
   - name: all_summaries_exist_in_bronze
     type: referential_integrity
     description: "All Silver cost basis summaries should exist in Bronze source"
@@ -47,7 +47,7 @@ tests:
         AND b.account_id IS NULL
     expect:
       orphaned_summaries: 0
-  
+
   - name: emv_non_negative
     type: assertion
     description: "EMV should not be negative"
@@ -59,7 +59,7 @@ tests:
         AND emv < 0
     expect:
       invalid_count: 0
-  
+
   - name: cost_basis_non_negative
     type: assertion
     description: "Cost basis should not be negative"
@@ -71,7 +71,7 @@ tests:
         AND cost_basis < 0
     expect:
       invalid_count: 0
-  
+
   - name: as_of_date_not_future
     type: assertion
     description: "As-of date should not be in the future"
@@ -83,7 +83,7 @@ tests:
         AND as_of_date > now()
     expect:
       invalid_count: 0
-  
+
   - name: total_realized_matches_ytd
     type: assertion
     description: "Total realized gains should approximately match YTD totals"

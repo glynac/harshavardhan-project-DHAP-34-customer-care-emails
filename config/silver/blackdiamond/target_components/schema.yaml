@@ -10,7 +10,7 @@ metadata:
     Contains target allocation model components showing how investment targets are
     composed of different asset classes, strategies, or securities with their
     respective allocation percentages. Used for portfolio rebalancing and allocation drift analysis.
-  
+
   owner: data-team
   domain: blackdiamond
   tags:
@@ -56,47 +56,47 @@ columns:
     description: "Target allocation model ID"
     primary_key: true
     example: "T001"
-    
+
   - name: composition
     type: String
     nullable: false
     description: "Component name/composition (asset class, strategy, security)"
     primary_key: true
     example: "US Large Cap Equities"
-    
+
   - name: allocation
     type: Float64
     nullable: false
     description: "Target allocation percentage (0-100)"
     example: 25.50
-    
+
   - name: glynac_organization_id
     type: LowCardinality(String)
     nullable: false
     description: "Organization identifier for data isolation"
     example: "org-abc123"
-    
+
   - name: processing_date
     type: Date
     nullable: false
     description: "Date when data was processed (partition key)"
     partition_key: true
     example: "2025-11-18"
-    
+
   - name: _loaded_at
     type: DateTime
     nullable: false
     description: "Timestamp when loaded into Silver layer"
     system_column: true
     example: "2025-11-18 15:30:45"
-    
+
   - name: _source_table
     type: String
     nullable: false
     description: "Source table name"
     system_column: true
     example: "blackdiamond.target_components_raw"
-    
+
   - name: _source_timestamp
     type: Date
     nullable: false

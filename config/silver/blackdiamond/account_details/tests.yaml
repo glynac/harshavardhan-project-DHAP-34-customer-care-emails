@@ -6,7 +6,7 @@ tests:
     description: "Required columns must not be NULL"
     severity: error
     query: |
-      SELECT 
+      SELECT
         countIf(account_id IS NULL) as null_account_id,
         countIf(account_id = '') as empty_account_id,
         countIf(glynac_organization_id IS NULL) as null_org_id,
@@ -20,7 +20,7 @@ tests:
       null_org_id: 0
       empty_org_id: 0
       null_processing_date: 0
-  
+
   - name: account_id_unique_per_partition
     type: uniqueness
     description: "account_id should be unique per processing_date (after dedup)"
@@ -32,7 +32,7 @@ tests:
       GROUP BY account_id, processing_date
       HAVING cnt > 1
     expect_empty: true
-  
+
   - name: all_accounts_exist_in_bronze
     type: referential_integrity
     description: "All Silver accounts should exist in Bronze source"
@@ -47,7 +47,7 @@ tests:
         AND b.account_id IS NULL
     expect:
       orphaned_accounts: 0
-  
+
   - name: emv_values_non_negative
     type: assertion
     description: "Market values should not be negative"
@@ -59,7 +59,7 @@ tests:
         AND (total_emv < 0 OR supervised_emv < 0 OR unsupervised_emv < 0)
     expect:
       invalid_count: 0
-  
+
   - name: supervised_plus_unsupervised_equals_total
     type: assertion
     description: "Supervised + Unsupervised should equal Total EMV"
@@ -83,7 +83,7 @@ tests:
         AND as_of_date > now()
     expect:
       invalid_count: 0
-      
+
   - name: dedup_validation_check
     type: uniqueness
     description: "No duplicates after dedup — matches QUALIFY PARTITION BY in query.sql"

@@ -6,7 +6,7 @@ tests:
     description: "Required columns must not be NULL"
     severity: error
     query: |
-      SELECT 
+      SELECT
         countIf(asset_id IS NULL) as null_asset_id,
         countIf(glynac_organization_id IS NULL) as null_org_id,
         countIf(glynac_organization_id = '') as empty_org_id,
@@ -18,7 +18,7 @@ tests:
       null_org_id: 0
       empty_org_id: 0
       null_processing_date: 0
-  
+
   - name: asset_id_unique_per_partition
     type: uniqueness
     description: "Asset ID should be unique per processing_date (after dedup)"
@@ -30,7 +30,7 @@ tests:
       GROUP BY asset_id, processing_date
       HAVING cnt > 1
     expect_empty: true
-  
+
   - name: all_assets_exist_in_bronze
     type: referential_integrity
     description: "All Silver assets should exist in Bronze source"
@@ -45,7 +45,7 @@ tests:
         AND b.asset_id IS NULL
     expect:
       orphaned_assets: 0
-  
+
   - name: valid_boolean_flags
     type: accepted_values
     description: "Boolean flags must be 0 or 1"
@@ -65,7 +65,7 @@ tests:
         )
     expect:
       invalid_count: 0
-  
+
   - name: price_factor_positive
     type: assertion
     description: "Price factor should be positive"
@@ -77,7 +77,7 @@ tests:
         AND price_factor <= 0
     expect:
       invalid_count: 0
-  
+
   - name: yield_non_negative
     type: assertion
     description: "Yield should not be negative"

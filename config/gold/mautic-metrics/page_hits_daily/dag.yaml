@@ -1,3 +1,4 @@
+version: "1.0"
 # Gold: Mautic Page Hits Daily
 # Auto-detects dependency from query.sql: mautic.page_hits_raw
 

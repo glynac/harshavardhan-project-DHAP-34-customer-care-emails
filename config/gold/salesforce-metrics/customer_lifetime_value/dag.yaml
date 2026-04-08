@@ -1,3 +1,4 @@
+version: "1.0"
 # Gold: Customer Lifetime Value
 # Auto-detects dependency from query.sql: silver.customer_orders
 

@@ -245,7 +245,7 @@ schema:
       description: "Flink processing timestamp when record was written to MinIO"
       example: "2025-10-18T14:30:22.123Z"
       category: metadata
-  
+
   validation:
     enabled: true
     on_mismatch: fail
@@ -286,9 +286,9 @@ validation:
       query: |
         SELECT countIf(
           campaign_status NOT IN ('Planned', 'In Progress', 'Completed', 'Aborted', 'Unknown')
-          AND campaign_status IS NOT NULL 
+          AND campaign_status IS NOT NULL
           AND campaign_status != ''
-        ) as invalid_count 
+        ) as invalid_count
         FROM {database}.{table}
       expect:
         invalid_count: 0
@@ -296,9 +296,9 @@ validation:
     - name: costs_non_negative
       description: "Costs should not be negative"
       query: |
-        SELECT 
-          countIf(budgeted_cost < 0) + 
-          countIf(actual_cost < 0) + 
+        SELECT
+          countIf(budgeted_cost < 0) +
+          countIf(actual_cost < 0) +
           countIf(expected_revenue < 0) as negative_count
         FROM {database}.{table}
       expect:
@@ -308,7 +308,7 @@ validation:
       description: "Won opportunities should not exceed total opportunities"
       query: |
         SELECT countIf(
-          number_of_won_opportunities > number_of_opportunities 
+          number_of_won_opportunities > number_of_opportunities
           AND number_of_opportunities IS NOT NULL
         ) as invalid_count
         FROM {database}.{table}
@@ -318,7 +318,7 @@ validation:
     - name: check_partition_distribution
       description: "Check data is properly distributed across partitions"
       query: |
-        SELECT 
+        SELECT
           count(DISTINCT concat(glynac_organization_id, '-', processing_date)) as partition_count
         FROM {database}.{table}
       severity: info
@@ -327,17 +327,17 @@ validation:
 metadata:
   display_name: "Salesforce Campaigns (Raw)"
   owner: data-engineering-team
-  
+
   description: |
     Raw Salesforce campaign data loaded from ORC files in MinIO.
-    
+
     No transformations applied - data exactly as produced by Flink.
     All type conversions and metric calculations happen in Silver layer.
-    
+
     Partitioning:
     - By organization (glynac_organization_id)
     - By processing date (processing_date in YYYY-MM-DD format)
-  
+
   source_system: salesforce
   source_topic: sf-stream-campaigns
   source_processor: flink
@@ -347,7 +347,7 @@ metadata:
   pii_columns:
     - owner_name
     - owner_email
-  retention_days: 730 
+  retention_days: 730
   schema_version: "1.0"
   last_schema_change: "2025-10-18"
   schema_changelog:
@@ -364,11 +364,11 @@ metadata:
     - pii
     - realtime
     - metrics
-  
+
   key_metrics:
     - campaign_roi
     - lead_conversion_rate
     - opportunity_win_rate
     - cost_per_lead
     - revenue_per_campaign
-  
+

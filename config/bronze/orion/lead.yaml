@@ -6,7 +6,7 @@ view: lead_raw
 source:
   bucket: main-data
   path: orion/lead
-  
+
 description: "Orion lead data"
 tags:
   - bronze

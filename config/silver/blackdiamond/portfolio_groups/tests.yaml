@@ -6,7 +6,7 @@ tests:
     description: "Required columns must not be NULL"
     severity: error
     query: |
-      SELECT 
+      SELECT
         countIf(id IS NULL) as null_id,
         countIf(id = '') as empty_id,
         countIf(glynac_organization_id IS NULL) as null_org_id,
@@ -20,7 +20,7 @@ tests:
       null_org_id: 0
       empty_org_id: 0
       null_processing_date: 0
-  
+
   - name: group_id_unique_per_partition
     type: uniqueness
     description: "Portfolio group ID should be unique per processing_date (after dedup)"
@@ -32,7 +32,7 @@ tests:
       GROUP BY id, processing_date
       HAVING cnt > 1
     expect_empty: true
-  
+
   - name: all_groups_exist_in_bronze
     type: referential_integrity
     description: "All Silver groups should exist in Bronze source"
@@ -47,7 +47,7 @@ tests:
         AND b.id IS NULL
     expect:
       orphaned_groups: 0
-  
+
   - name: groups_have_name
     type: assertion
     description: "Portfolio groups should have a name"

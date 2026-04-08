@@ -6,7 +6,7 @@ tests:
     description: "Required columns must not be NULL"
     severity: error
     query: |
-      SELECT 
+      SELECT
         countIf(id IS NULL) as null_id,
         countIf(glynac_organization_id IS NULL) as null_org_id,
         countIf(glynac_organization_id = '') as empty_org_id,
@@ -18,7 +18,7 @@ tests:
       null_org_id: 0
       empty_org_id: 0
       null_processing_date: 0
-  
+
   - name: user_id_unique_per_partition
     type: uniqueness
     description: "User ID should be unique per processing_date (after dedup)"
@@ -30,7 +30,7 @@ tests:
       GROUP BY id, processing_date
       HAVING cnt > 1
     expect_empty: true
-  
+
   - name: all_users_exist_in_bronze
     type: referential_integrity
     description: "All Silver users should exist in Bronze source"
@@ -45,7 +45,7 @@ tests:
         AND b.id IS NULL
     expect:
       orphaned_users: 0
-  
+
   - name: users_have_name
     type: assertion
     description: "Users should have at least first or last name"
@@ -58,7 +58,7 @@ tests:
         AND last_name = ''
     expect:
       invalid_count: 0
-  
+
   - name: valid_email_format
     type: assertion
     description: "Email addresses should contain @ symbol when present"
@@ -71,7 +71,7 @@ tests:
         AND position(email, '@') = 0
     expect:
       invalid_count: 0
-  
+
   - name: unique_email_per_org
     type: uniqueness
     description: "Email addresses should be unique per organization"

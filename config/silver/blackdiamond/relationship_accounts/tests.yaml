@@ -6,7 +6,7 @@ tests:
     description: "Required columns must not be NULL"
     severity: error
     query: |
-      SELECT 
+      SELECT
         countIf(relationship_id IS NULL) as null_relationship_id,
         countIf(relationship_id = '') as empty_relationship_id,
         countIf(account_id IS NULL) as null_account_id,
@@ -24,7 +24,7 @@ tests:
       null_org_id: 0
       empty_org_id: 0
       null_processing_date: 0
-  
+
   - name: mapping_unique_per_partition
     type: uniqueness
     description: "Each relationship-account pair should be unique per processing_date"
@@ -36,7 +36,7 @@ tests:
       GROUP BY relationship_id, account_id, processing_date
       HAVING cnt > 1
     expect_empty: true
-  
+
   - name: all_mappings_exist_in_bronze
     type: referential_integrity
     description: "All Silver mappings should exist in Bronze source"
@@ -52,7 +52,7 @@ tests:
         AND b.relationship_id IS NULL
     expect:
       orphaned_mappings: 0
-  
+
   - name: valid_boolean_flags
     type: accepted_values
     description: "Boolean flags must be 0 or 1"

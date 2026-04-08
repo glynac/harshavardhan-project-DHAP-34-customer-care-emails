@@ -8,9 +8,9 @@ metadata:
   display_name: "Black Diamond Contact Relationships (Cleaned)"
   description: |
     Cleaned and transformed Black Diamond contact relationship records from Bronze layer.
-    Contains relationship mappings between contacts including member types, roles, and 
+    Contains relationship mappings between contacts including member types, roles, and
     hierarchy indicators (primary/secondary).
-  
+
   owner: data-team
   domain: blackdiamond
   tags:
@@ -46,7 +46,7 @@ clickhouse:
     - relationship_id
   ttl: "processing_date + INTERVAL 2555 DAY"
   settings:
-    index_granularity: 8192  
+    index_granularity: 8192
   indexes:
     - name: relationship_id_idx
       expression: relationship_id
@@ -68,85 +68,85 @@ columns:
     description: "Contact identifier"
     pii: true
     example: "CNT-12345"
-    
+
   - name: relationship_id
     type: String
     nullable: false
     description: "Relationship identifier (e.g., household, family)"
     pii: true
     example: "REL-67890"
-    
+
   - name: relationship_internal_id
     type: Nullable(Int64)
     nullable: true
     description: "Internal relationship ID"
     example: 100001
-    
+
   - name: member_type_id
     type: String
     nullable: true
     description: "Member type identifier"
     example: mt_professional
-    
+
   - name: member_role_id
     type: String
     nullable: true
     description: "Member role identifier"
     example: mr_cpa
-    
+
   - name: member_role
     type: String
     nullable: false
     description: "Member role name (e.g., Spouse, Dependent, Owner)"
     example: "Spouse"
-    
+
   - name: member_role_title
     type: String
     nullable: false
     description: "Member role title"
     example: "Primary Spouse"
-    
+
   - name: is_primary
     type: Bool
     nullable: false
     description: "Primary member flag (1=yes, 0=no)"
     allowed_values: [0, 1]
     example: 1
-    
+
   - name: is_secondary
     type: Bool
     nullable: false
     description: "Secondary member flag (1=yes, 0=no)"
     allowed_values: [0, 1]
     example: 0
-    
+
   - name: glynac_organization_id
     type: LowCardinality(String)
     nullable: false
     description: "Organization identifier for data isolation"
     example: "org-abc123"
-    
+
   - name: processing_date
     type: Date
     nullable: false
     description: "Date when data was processed (partition key)"
     partition_key: true
     example: "2025-11-18"
-    
+
   - name: _loaded_at
     type: DateTime
     nullable: false
     description: "Timestamp when loaded into Silver layer"
     system_column: true
     example: "2025-11-18 15:30:45"
-    
+
   - name: _source_table
     type: String
     nullable: false
     description: "Source table name"
     system_column: true
     example: "blackdiamond.contact_relationships_raw"
-    
+
   - name: _source_timestamp
     type: Nullable(Date)
     nullable: true

@@ -1,3 +1,4 @@
+version: "1.0"
 # Gold: Mautic Engagement Summary
 # Auto-detects dependencies from query.sql: mautic.page_hits_raw, mautic.leads_raw
 

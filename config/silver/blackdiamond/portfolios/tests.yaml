@@ -6,7 +6,7 @@ tests:
     description: "Required columns must not be NULL"
     severity: error
     query: |
-      SELECT 
+      SELECT
         countIf(id IS NULL) as null_id,
         countIf(id = '') as empty_id,
         countIf(glynac_organization_id IS NULL) as null_org_id,
@@ -20,7 +20,7 @@ tests:
       null_org_id: 0
       empty_org_id: 0
       null_processing_date: 0
-  
+
   - name: portfolio_id_unique_per_partition
     type: uniqueness
     description: "Portfolio ID should be unique per processing_date (after dedup)"
@@ -32,7 +32,7 @@ tests:
       GROUP BY id, processing_date
       HAVING cnt > 1
     expect_empty: true
-  
+
   - name: all_portfolios_exist_in_bronze
     type: referential_integrity
     description: "All Silver portfolios should exist in Bronze source"
@@ -47,7 +47,7 @@ tests:
         AND b.id IS NULL
     expect:
       orphaned_portfolios: 0
-  
+
   - name: valid_boolean_flags
     type: accepted_values
     description: "Boolean flags must be 0 or 1"
@@ -66,7 +66,7 @@ tests:
         )
     expect:
       invalid_count: 0
-  
+
   - name: portfolios_have_name
     type: assertion
     description: "Portfolios should have a name"
@@ -78,7 +78,7 @@ tests:
         AND name = ''
     expect:
       invalid_count: 0
-  
+
   - name: demo_portfolios_not_client_visible
     type: assertion
     description: "Demo portfolios should not be client visible"

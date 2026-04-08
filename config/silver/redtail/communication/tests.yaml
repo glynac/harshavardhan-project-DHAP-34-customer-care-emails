@@ -9,7 +9,7 @@ tests:
     description: "Required columns must not be NULL"
     severity: error
     query: |
-      SELECT 
+      SELECT
         countIf(rec_id IS NULL) as null_rec_id,
         countIf(rec_id = 0) as zero_rec_id,
         countIf(communication_id IS NULL) as null_communication_id,
@@ -31,7 +31,7 @@ tests:
       null_processing_date: 0
       zero_contact_id: 0
       zero_from_user_id: 0
-  
+
   - name: rec_id_unique_per_partition
     type: uniqueness
     description: "rec_id should be unique per processing_date (after dedup)"
@@ -43,7 +43,7 @@ tests:
       GROUP BY rec_id, processing_date
       HAVING cnt > 1
     expect_empty: true
-  
+
   - name: communication_id_unique_per_partition
     type: uniqueness
     description: "communication_id should be unique per processing_date (after dedup)"
@@ -55,7 +55,7 @@ tests:
       GROUP BY communication_id, processing_date
       HAVING cnt > 1
     expect_empty: true
-  
+
   - name: all_communications_exist_in_bronze
     type: referential_integrity
     description: "All Silver communications should exist in Bronze source"
@@ -70,7 +70,7 @@ tests:
         AND b.rec_id IS NULL
     expect:
       orphaned_communications: 0
-  
+
   - name: valid_status_normalized
     type: accepted_values
     description: "status_normalized must be in allowed list"
@@ -82,7 +82,7 @@ tests:
         AND status_normalized NOT IN ('sent', 'delivered', 'read', 'failed', 'draft', 'unknown')
     expect:
       invalid_count: 0
-  
+
   - name: communication_date_not_future
     type: assertion
     description: "Communication date should not be in the future"
@@ -94,7 +94,7 @@ tests:
         AND communication_date > now()
     expect:
       invalid_count: 0
-  
+
   - name: communication_date_reasonable
     type: assertion
     description: "Communication date should be reasonable (within last 20 years)"
@@ -107,7 +107,7 @@ tests:
         AND communication_date < now() - INTERVAL 20 YEAR
     expect:
       invalid_count: 0
-  
+
   - name: attachments_count_non_negative
     type: assertion
     description: "Attachments count should not be negative"
@@ -119,7 +119,7 @@ tests:
         AND attachments_count < 0
     expect:
       invalid_count: 0
-  
+
   - name: attachments_count_reasonable
     type: assertion
     description: "Attachments count should be reasonable (< 100)"
@@ -131,7 +131,7 @@ tests:
         AND attachments_count > 100
     expect:
       invalid_count: 0
-  
+
   - name: subject_or_body_present
     type: assertion
     description: "At least subject or body should be present for non-draft communications"
@@ -145,7 +145,7 @@ tests:
         AND body = ''
     expect:
       invalid_count: 0
-  
+
   - name: rec_edit_after_rec_add
     type: assertion
     description: "Edit timestamp should be after or equal to add timestamp"
@@ -159,7 +159,7 @@ tests:
         AND rec_edit < rec_add
     expect:
       invalid_count: 0
-  
+
   - name: valid_communication_types
     type: accepted_values
     description: "Communication type should be valid"
@@ -172,7 +172,7 @@ tests:
         AND communication_type NOT IN ('Email', 'Note', 'Message', 'SMS', 'Letter', 'Call Log', 'Meeting Notes', 'Task', 'Reminder')
     expect:
       invalid_count: 0
-  
+
   - name: valid_directions
     type: accepted_values
     description: "Direction should be valid"
@@ -185,7 +185,7 @@ tests:
         AND direction NOT IN ('Inbound', 'Outbound', 'Internal')
     expect:
       invalid_count: 0
-  
+
   - name: read_status_consistency
     type: assertion
     description: "Read status should be true when status is 'read'"
@@ -198,7 +198,7 @@ tests:
         AND read_status = false
     expect:
       invalid_count: 0
-  
+
   - name: failed_communications_not_read
     type: assertion
     description: "Failed communications should not be marked as read"
@@ -211,7 +211,7 @@ tests:
         AND read_status = true
     expect:
       invalid_count: 0
-  
+
   - name: outbound_from_user_required
     type: assertion
     description: "Outbound communications should have a from_user_id"
@@ -224,7 +224,7 @@ tests:
         AND from_user_id = 0
     expect:
       invalid_count: 0
-  
+
   - name: inbound_to_contact_required
     type: assertion
     description: "Inbound communications should have a to_contact_id"

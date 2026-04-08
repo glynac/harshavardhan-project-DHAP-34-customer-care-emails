@@ -12,13 +12,14 @@ Every file in backfill_requests/*.yaml must:
 """
 
 import re
-import pytest
-import yaml
 from datetime import date
 from pathlib import Path
 
-REPO_ROOT  = Path(__file__).parent.parent
-BF_DIR     = REPO_ROOT / "backfill_requests"
+import pytest
+import yaml
+
+REPO_ROOT = Path(__file__).parent.parent
+BF_DIR = REPO_ROOT / "backfill_requests"
 
 # Valid layer values in backfill requests
 VALID_LAYERS = {"bronze", "silver", "gold"}
@@ -53,9 +54,9 @@ _BF_FILES = _backfill_files()
 
 # ── Basic syntax & existence ──────────────────────────────────────────────────
 
+
 @pytest.mark.backfill
 class TestBackfillBasics:
-
     def test_backfill_directory_exists(self):
         assert BF_DIR.exists(), "backfill_requests/ directory not found"
 
@@ -73,6 +74,7 @@ class TestBackfillBasics:
 
 
 # ── Required fields ───────────────────────────────────────────────────────────
+
 
 @pytest.mark.backfill
 @pytest.mark.parametrize("bf_file", _BF_FILES, ids=[_bf_id(f) for f in _BF_FILES])
@@ -95,21 +97,19 @@ def test_backfill_id_non_empty(bf_file):
 @pytest.mark.backfill
 @pytest.mark.parametrize("bf_file", _BF_FILES, ids=[_bf_id(f) for f in _BF_FILES])
 def test_metadata_fields(bf_file):
-    data    = _load_yaml(bf_file)
-    meta    = data.get("metadata", {})
+    data = _load_yaml(bf_file)
+    meta = data.get("metadata", {})
     assert isinstance(meta, dict), f"{bf_file.name}: metadata must be a dict"
     required_meta = ["requested_by", "reason"]
     missing = [f for f in required_meta if not meta.get(f)]
-    assert not missing, (
-        f"{bf_file.name}: metadata missing required field(s): {', '.join(missing)}"
-    )
+    assert not missing, f"{bf_file.name}: metadata missing required field(s): {', '.join(missing)}"
 
 
 @pytest.mark.backfill
 @pytest.mark.parametrize("bf_file", _BF_FILES, ids=[_bf_id(f) for f in _BF_FILES])
 def test_dag_fields(bf_file):
-    data     = _load_yaml(bf_file)
-    dag_cfg  = data.get("dag", {})
+    data = _load_yaml(bf_file)
+    dag_cfg = data.get("dag", {})
     assert isinstance(dag_cfg, dict), f"{bf_file.name}: dag must be a dict"
     assert dag_cfg.get("dag_id"), f"{bf_file.name}: dag.dag_id must be non-empty"
 
@@ -117,95 +117,86 @@ def test_dag_fields(bf_file):
 @pytest.mark.backfill
 @pytest.mark.parametrize("bf_file", _BF_FILES, ids=[_bf_id(f) for f in _BF_FILES])
 def test_dag_layer_valid(bf_file):
-    data    = _load_yaml(bf_file)
-    layer   = data.get("dag", {}).get("layer", "")
+    data = _load_yaml(bf_file)
+    layer = data.get("dag", {}).get("layer", "")
     if not layer:
         pytest.skip("dag.layer not specified (optional)")
-    assert layer in VALID_LAYERS, (
-        f"{bf_file.name}: dag.layer='{layer}' invalid. Valid: {sorted(VALID_LAYERS)}"
-    )
+    assert layer in VALID_LAYERS, f"{bf_file.name}: dag.layer='{layer}' invalid. Valid: {sorted(VALID_LAYERS)}"
 
 
 # ── Date range validation ─────────────────────────────────────────────────────
 
+
 @pytest.mark.backfill
 @pytest.mark.parametrize("bf_file", _BF_FILES, ids=[_bf_id(f) for f in _BF_FILES])
 def test_date_range_format(bf_file):
-    data        = _load_yaml(bf_file)
-    date_range  = data.get("date_range", {})
-    start_raw   = str(date_range.get("start", ""))
-    end_raw     = str(date_range.get("end", ""))
+    data = _load_yaml(bf_file)
+    date_range = data.get("date_range", {})
+    start_raw = str(date_range.get("start", ""))
+    end_raw = str(date_range.get("end", ""))
 
     assert start_raw, f"{bf_file.name}: date_range.start is required"
     assert end_raw, f"{bf_file.name}: date_range.end is required"
-    assert _DATE_RE.match(start_raw), (
-        f"{bf_file.name}: date_range.start='{start_raw}' must be ISO 8601 (YYYY-MM-DD)"
-    )
-    assert _DATE_RE.match(end_raw), (
-        f"{bf_file.name}: date_range.end='{end_raw}' must be ISO 8601 (YYYY-MM-DD)"
-    )
+    assert _DATE_RE.match(start_raw), f"{bf_file.name}: date_range.start='{start_raw}' must be ISO 8601 (YYYY-MM-DD)"
+    assert _DATE_RE.match(end_raw), f"{bf_file.name}: date_range.end='{end_raw}' must be ISO 8601 (YYYY-MM-DD)"
 
 
 @pytest.mark.backfill
 @pytest.mark.parametrize("bf_file", _BF_FILES, ids=[_bf_id(f) for f in _BF_FILES])
 def test_date_range_start_lte_end(bf_file):
-    data        = _load_yaml(bf_file)
-    date_range  = data.get("date_range", {})
-    start_raw   = str(date_range.get("start", ""))
-    end_raw     = str(date_range.get("end", ""))
+    data = _load_yaml(bf_file)
+    date_range = data.get("date_range", {})
+    start_raw = str(date_range.get("start", ""))
+    end_raw = str(date_range.get("end", ""))
 
     if not (_DATE_RE.match(start_raw) and _DATE_RE.match(end_raw)):
         pytest.skip("Date format invalid (covered by test_date_range_format)")
 
     start_dt = date.fromisoformat(start_raw)
-    end_dt   = date.fromisoformat(end_raw)
-    assert start_dt <= end_dt, (
-        f"{bf_file.name}: date_range.start ({start_raw}) must be <= end ({end_raw})"
-    )
+    end_dt = date.fromisoformat(end_raw)
+    assert start_dt <= end_dt, f"{bf_file.name}: date_range.start ({start_raw}) must be <= end ({end_raw})"
 
 
 @pytest.mark.backfill
 @pytest.mark.parametrize("bf_file", _BF_FILES, ids=[_bf_id(f) for f in _BF_FILES])
 def test_date_range_not_too_wide(bf_file):
     """Warn if date range exceeds 2 years — likely a mistake."""
-    data        = _load_yaml(bf_file)
-    date_range  = data.get("date_range", {})
-    start_raw   = str(date_range.get("start", ""))
-    end_raw     = str(date_range.get("end", ""))
+    data = _load_yaml(bf_file)
+    date_range = data.get("date_range", {})
+    start_raw = str(date_range.get("start", ""))
+    end_raw = str(date_range.get("end", ""))
 
     if not (_DATE_RE.match(start_raw) and _DATE_RE.match(end_raw)):
         pytest.skip("Date format invalid")
 
     start_dt = date.fromisoformat(start_raw)
-    end_dt   = date.fromisoformat(end_raw)
-    days     = (end_dt - start_dt).days
+    end_dt = date.fromisoformat(end_raw)
+    days = (end_dt - start_dt).days
     assert days <= 730, (
-        f"{bf_file.name}: date range spans {days} days (> 730 / 2 years). "
-        f"If intentional, verify resource impact."
+        f"{bf_file.name}: date range spans {days} days (> 730 / 2 years). If intentional, verify resource impact."
     )
 
 
 # ── Execution config ──────────────────────────────────────────────────────────
 
+
 @pytest.mark.backfill
 @pytest.mark.parametrize("bf_file", _BF_FILES, ids=[_bf_id(f) for f in _BF_FILES])
 def test_execution_mode_valid(bf_file):
-    data      = _load_yaml(bf_file)
-    exec_cfg  = data.get("execution", {})
-    mode      = exec_cfg.get("mode", "")
+    data = _load_yaml(bf_file)
+    exec_cfg = data.get("execution", {})
+    mode = exec_cfg.get("mode", "")
     if not mode:
         pytest.skip("execution.mode not specified (optional)")
-    assert mode in VALID_MODES, (
-        f"{bf_file.name}: execution.mode='{mode}' invalid. Valid: {sorted(VALID_MODES)}"
-    )
+    assert mode in VALID_MODES, f"{bf_file.name}: execution.mode='{mode}' invalid. Valid: {sorted(VALID_MODES)}"
 
 
 @pytest.mark.backfill
 @pytest.mark.parametrize("bf_file", _BF_FILES, ids=[_bf_id(f) for f in _BF_FILES])
 def test_clear_existing_is_boolean(bf_file):
-    data      = _load_yaml(bf_file)
-    exec_cfg  = data.get("execution", {})
-    clear     = exec_cfg.get("clear_existing")
+    data = _load_yaml(bf_file)
+    exec_cfg = data.get("execution", {})
+    clear = exec_cfg.get("clear_existing")
     if clear is None:
         pytest.skip("clear_existing not specified (optional)")
     assert isinstance(clear, bool), (
@@ -216,17 +207,17 @@ def test_clear_existing_is_boolean(bf_file):
 @pytest.mark.backfill
 @pytest.mark.parametrize("bf_file", _BF_FILES, ids=[_bf_id(f) for f in _BF_FILES])
 def test_metadata_priority_valid(bf_file):
-    data     = _load_yaml(bf_file)
+    data = _load_yaml(bf_file)
     priority = data.get("metadata", {}).get("priority")
     if not priority:
         pytest.skip("metadata.priority not specified (optional)")
     assert priority in VALID_PRIORITIES, (
-        f"{bf_file.name}: metadata.priority='{priority}' invalid. "
-        f"Valid: {sorted(VALID_PRIORITIES)}"
+        f"{bf_file.name}: metadata.priority='{priority}' invalid. Valid: {sorted(VALID_PRIORITIES)}"
     )
 
 
 # ── Uniqueness ────────────────────────────────────────────────────────────────
+
 
 @pytest.mark.backfill
 def test_backfill_ids_unique():
@@ -234,19 +225,18 @@ def test_backfill_ids_unique():
     ids: dict[str, Path] = {}
     duplicates = []
     for bf_file in _BF_FILES:
-        data  = _load_yaml(bf_file)
+        data = _load_yaml(bf_file)
         bf_id = data.get("backfill_id", "")
         if not bf_id:
             continue
         if bf_id in ids:
-            duplicates.append(
-                f"  '{bf_id}': {ids[bf_id].name} and {bf_file.name}"
-            )
+            duplicates.append(f"  '{bf_id}': {ids[bf_id].name} and {bf_file.name}")
         ids[bf_id] = bf_file
     assert not duplicates, "Duplicate backfill_id(s):\n" + "\n".join(duplicates)
 
 
 # ── No credentials ────────────────────────────────────────────────────────────
+
 
 @pytest.mark.backfill
 @pytest.mark.security
@@ -256,14 +246,15 @@ def test_no_credentials_in_backfill_request(bf_file):
     content = bf_file.read_text(encoding="utf-8", errors="replace")
     # A basic check: passwords/tokens that look real (not placeholders)
     import re
+
     bad_patterns = [
         re.compile(r'password\s*:\s*["\'][^${\s][^"\']{3,}["\']', re.I),
         re.compile(r'token\s*:\s*["\'][A-Za-z0-9+/]{20,}["\']', re.I),
     ]
     safe_patterns = [
-        re.compile(r'\$\{[A-Z_]+\}'),
-        re.compile(r'\{\{[^}]+\}\}'),
-        re.compile(r'changeme|example|test|dummy', re.I),
+        re.compile(r"\$\{[A-Z_]+\}"),
+        re.compile(r"\{\{[^}]+\}\}"),
+        re.compile(r"changeme|example|test|dummy", re.I),
     ]
     violations = []
     for line_no, line in enumerate(content.splitlines(), 1):
@@ -272,6 +263,4 @@ def test_no_credentials_in_backfill_request(bf_file):
         for bp in bad_patterns:
             if bp.search(line):
                 violations.append(f"  line {line_no}: {line.strip()[:80]}")
-    assert not violations, (
-        f"{bf_file.name}: potential hardcoded credential(s):\n" + "\n".join(violations)
-    )
+    assert not violations, f"{bf_file.name}: potential hardcoded credential(s):\n" + "\n".join(violations)

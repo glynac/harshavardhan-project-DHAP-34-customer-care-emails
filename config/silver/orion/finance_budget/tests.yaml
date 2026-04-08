@@ -9,7 +9,7 @@ tests:
     description: "Required columns must not be NULL"
     severity: error
     query: |
-      SELECT 
+      SELECT
         countIf(budget_id IS NULL) as null_budget_id,
         countIf(budget_id = '') as empty_budget_id,
         countIf(glynac_organization_id IS NULL) as null_org_id,
@@ -27,7 +27,7 @@ tests:
       null_budget_status: 0
       empty_budget_status: 0
       null_processing_date: 0
-  
+
   - name: budget_id_unique_per_org_per_partition
     type: uniqueness
     description: "budget_id should be unique per org per processing_date"
@@ -39,7 +39,7 @@ tests:
       GROUP BY budget_id, glynac_organization_id, processing_date
       HAVING cnt > 1
     expect_empty: true
-  
+
   - name: all_finance_budgets_exist_in_bronze
     type: referential_integrity
     description: "All Silver finance budgets should exist in Bronze source"
@@ -55,7 +55,7 @@ tests:
         AND b.budget_id IS NULL
     expect:
       orphaned_finance_budgets: 0
-  
+
   - name: name_not_empty
     type: assertion
     description: "Budget name should not be empty"
@@ -67,7 +67,7 @@ tests:
         AND (name IS NULL OR name = '')
     expect:
       invalid_count: 0
-  
+
   - name: amount_positive
     type: assertion
     description: "Budget amount should be positive"
@@ -79,7 +79,7 @@ tests:
         AND amount <= 0
     expect:
       invalid_count: 0
-  
+
   - name: allocated_not_exceed_amount
     type: assertion
     description: "Allocated should not exceed total amount"
@@ -91,7 +91,7 @@ tests:
         AND allocated > amount
     expect:
       invalid_count: 0
-  
+
   - name: spent_not_negative
     type: assertion
     description: "Spent should not be negative"
@@ -103,7 +103,7 @@ tests:
         AND spent < 0
     expect:
       invalid_count: 0
-  
+
   - name: remaining_calculation_reasonable
     type: assertion
     description: "Remaining should equal amount minus spent within tolerance"
@@ -115,7 +115,7 @@ tests:
         AND abs((amount - spent) - remaining) > 0.10
     expect:
       invalid_count: 0
-  
+
   - name: valid_currency_code
     type: assertion
     description: "Currency should be 3-character code when present"
@@ -128,7 +128,7 @@ tests:
         AND length(currency) != 3
     expect:
       invalid_count: 0
-  
+
   - name: created_by_not_empty
     type: assertion
     description: "Created by ID should not be empty"
@@ -140,7 +140,7 @@ tests:
         AND (created_by_id IS NULL OR created_by_id = '')
     expect:
       invalid_count: 0
-  
+
   - name: start_date_before_end_date
     type: assertion
     description: "Start date should be before or equal to end date"
@@ -154,7 +154,7 @@ tests:
         AND start_date > end_date
     expect:
       invalid_count: 0
-  
+
   - name: end_date_not_far_past
     type: assertion
     description: "End date should not be more than 5 years in the past"
@@ -167,7 +167,7 @@ tests:
         AND end_date < now() - INTERVAL 5 YEAR
     expect:
       invalid_count: 0
-  
+
   - name: created_date_not_future
     type: assertion
     description: "Created date should not be in the future"
@@ -179,7 +179,7 @@ tests:
         AND created_date > now()
     expect:
       invalid_count: 0
-  
+
   - name: modified_date_after_created
     type: assertion
     description: "Modified date should be after or equal to created date"
@@ -193,7 +193,7 @@ tests:
         AND modified_date < created_date
     expect:
       invalid_count: 0
-  
+
   - name: last_review_not_before_created
     type: assertion
     description: "Last review date should not be before created date"
@@ -207,7 +207,7 @@ tests:
         AND last_review_date < created_date
     expect:
       invalid_count: 0
-  
+
   - name: budget_type_not_empty
     type: assertion
     description: "Budget type should not be empty"

@@ -6,7 +6,7 @@ view: role_raw
 source:
   bucket: main-data
   path: orion/role
-  
+
 description: "Orion role data"
 tags:
   - bronze

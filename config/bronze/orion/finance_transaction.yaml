@@ -6,7 +6,7 @@ view: finance_transaction_raw
 source:
   bucket: main-data
   path: orion/finance_transaction
-  
+
 description: "Orion finance_transaction data"
 tags:
   - bronze

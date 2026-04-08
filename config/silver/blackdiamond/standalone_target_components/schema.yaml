@@ -7,9 +7,9 @@ metadata:
   display_name: "Black Diamond Standalone Target Components (Cleaned)"
   description: |
     Cleaned and transformed Black Diamond standalone target component records from Bronze layer.
-    Contains asset allocation targets with component classifications and tolerance bands 
+    Contains asset allocation targets with component classifications and tolerance bands
     for portfolio rebalancing and compliance monitoring.
-  
+
   owner: data-team
   domain: blackdiamond
   tags:
@@ -40,7 +40,7 @@ clickhouse:
     - id
   ttl: "processing_date + INTERVAL 2555 DAY"
   settings:
-    index_granularity: 8192  
+    index_granularity: 8192
   indexes:
     - name: target_id_idx
       expression: target_id
@@ -62,82 +62,82 @@ columns:
     description: "Target component ID (primary key)"
     primary_key: true
     example: "3724004"
-    
+
   - name: target_id
     type: String
     nullable: false
     description: "Target allocation identifier"
     example: "TARGET-12345"
-    
+
   - name: asset_id
     type: Float64
     nullable: false
     description: "Asset identifier"
     example: 5001.0
-    
+
   - name: component_name
     type: String
     nullable: false
     description: "Component name/description"
     example: "US Large Cap Equity"
-    
+
   - name: class
     type: String
     nullable: false
     description: "Asset class (e.g., Equity, Fixed Income, Cash)"
     example: "Equity"
-    
+
   - name: segment
     type: String
     nullable: false
     description: "Asset segment (e.g., Large Cap, Small Cap, International)"
     example: "Large Cap"
-    
+
   - name: allocation
     type: Float64
     nullable: false
     description: "Target allocation percentage (0-100)"
     example: 45.5
-    
+
   - name: tolerance_lower
     type: Float64
     nullable: false
     description: "Lower tolerance band (percentage points)"
     example: -5.0
-    
+
   - name: tolerance_upper
     type: Float64
     nullable: false
     description: "Upper tolerance band (percentage points)"
     example: 5.0
-    
+
   - name: glynac_organization_id
     type: LowCardinality(String)
     nullable: false
     description: "Organization identifier for data isolation"
     example: "org-abc123"
-    
+
   - name: processing_date
     type: Date
     nullable: false
     description: "Date when data was processed (partition key)"
     partition_key: true
     example: "2025-11-18"
-    
+
   - name: _loaded_at
     type: DateTime
     nullable: false
     description: "Timestamp when loaded into Silver layer"
     system_column: true
     example: "2025-11-18 15:30:45"
-    
+
   - name: _source_table
     type: String
     nullable: false
     description: "Source table name"
     system_column: true
     example: "blackdiamond.standalone_target_components_raw"
-    
+
   - name: _source_timestamp
     type: Nullable(Date)
     nullable: true

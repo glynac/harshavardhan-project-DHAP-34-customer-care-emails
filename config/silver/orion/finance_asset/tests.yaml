@@ -9,7 +9,7 @@ tests:
     description: "Required columns must not be NULL"
     severity: error
     query: |
-      SELECT 
+      SELECT
         countIf(asset_record_id IS NULL) as null_asset_record_id,
         countIf(asset_record_id = '') as empty_asset_record_id,
         countIf(glynac_organization_id IS NULL) as null_org_id,
@@ -27,7 +27,7 @@ tests:
       null_asset_id: 0
       empty_asset_id: 0
       null_processing_date: 0
-  
+
   - name: asset_record_id_unique_per_org_per_partition
     type: uniqueness
     description: "asset_record_id should be unique per org per processing_date (after dedup)"
@@ -39,7 +39,7 @@ tests:
       GROUP BY asset_record_id, glynac_organization_id, processing_date
       HAVING cnt > 1
     expect_empty: true
-  
+
   - name: all_finance_assets_exist_in_bronze
     type: referential_integrity
     description: "All Silver finance assets should exist in Bronze source"
@@ -55,7 +55,7 @@ tests:
         AND b.asset_record_id IS NULL
     expect:
       orphaned_finance_assets: 0
-  
+
   - name: symbol_not_empty
     type: assertion
     description: "Symbol/ticker should not be empty"
@@ -67,7 +67,7 @@ tests:
         AND (symbol IS NULL OR symbol = '')
     expect:
       invalid_count: 0
-  
+
   - name: name_not_empty
     type: assertion
     description: "Asset name should not be empty"
@@ -79,7 +79,7 @@ tests:
         AND (name IS NULL OR name = '')
     expect:
       invalid_count: 0
-  
+
   - name: asset_class_not_empty
     type: assertion
     description: "Asset class should not be empty"
@@ -91,7 +91,7 @@ tests:
         AND (asset_class IS NULL OR asset_class = '')
     expect:
       invalid_count: 0
-  
+
   - name: current_price_positive
     type: assertion
     description: "Current price should be positive when present"
@@ -103,7 +103,7 @@ tests:
         AND current_price < 0
     expect:
       invalid_count: 0
-  
+
   - name: valid_price_currency
     type: assertion
     description: "Price currency should be 3-character code when present"
@@ -116,7 +116,7 @@ tests:
         AND length(price_currency) != 3
     expect:
       invalid_count: 0
-  
+
   - name: market_cap_non_negative
     type: assertion
     description: "Market cap should not be negative"
@@ -128,7 +128,7 @@ tests:
         AND market_cap < 0
     expect:
       invalid_count: 0
-  
+
   - name: pe_ratio_reasonable
     type: assertion
     description: "P/E ratio should be reasonable (between -1000 and 1000)"
@@ -141,7 +141,7 @@ tests:
         AND (pe_ratio < -1000 OR pe_ratio > 1000)
     expect:
       invalid_count: 0
-  
+
   - name: dividend_yield_valid_range
     type: assertion
     description: "Dividend yield should be between 0 and 100%"
@@ -154,7 +154,7 @@ tests:
         AND (dividend_yield < 0 OR dividend_yield > 100)
     expect:
       invalid_count: 0
-  
+
   - name: beta_reasonable_range
     type: assertion
     description: "Beta should be in reasonable range (-5 to 5)"
@@ -167,7 +167,7 @@ tests:
         AND (beta < -5 OR beta > 5)
     expect:
       invalid_count: 0
-  
+
   - name: fifty_two_week_high_greater_than_low
     type: assertion
     description: "52-week high should be greater than or equal to 52-week low"
@@ -181,7 +181,7 @@ tests:
         AND fifty_two_week_high < fifty_two_week_low
     expect:
       invalid_count: 0
-  
+
   - name: coupon_rate_valid_range
     type: assertion
     description: "Coupon rate should be between 0 and 100% when present"
@@ -194,7 +194,7 @@ tests:
         AND (coupon_rate < 0 OR coupon_rate > 100)
     expect:
       invalid_count: 0
-  
+
   - name: maturity_date_not_past_for_active_bonds
     type: assertion
     description: "Maturity date should not be in the past for bonds"
@@ -207,7 +207,7 @@ tests:
         AND maturity_date < now()
     expect:
       invalid_count: 0
-  
+
   - name: created_date_not_future
     type: assertion
     description: "Created date should not be in the future"
@@ -219,7 +219,7 @@ tests:
         AND created_date > now()
     expect:
       invalid_count: 0
-  
+
   - name: modified_date_after_created
     type: assertion
     description: "Modified date should be after or equal to created date"

@@ -6,7 +6,7 @@ view: finance_invoice_raw
 source:
   bucket: main-data
   path: orion/finance_invoice
-  
+
 description: "Orion finance_invoice data"
 tags:
   - bronze

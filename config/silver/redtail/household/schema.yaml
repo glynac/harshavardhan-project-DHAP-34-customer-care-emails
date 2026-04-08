@@ -10,7 +10,7 @@ metadata:
     Cleaned and transformed Redtail household data from Bronze layer.
     Represents household groupings with primary contact, type, status,
     financial metrics (net worth, income), and address information.
-  
+
   owner: data-team
   domain: redtail
   tags:
@@ -51,7 +51,7 @@ clickhouse:
     - rec_id
   ttl: "processing_date + INTERVAL 2555 DAY"
   settings:
-    index_granularity: 8192  
+    index_granularity: 8192
   indexes:
     - name: household_id_idx
       expression: household_id
@@ -81,60 +81,60 @@ columns:
     description: "Redtail internal record ID (primary key)"
     primary_key: true
     example: 12345
-    
+
   - name: glynac_organization_id
     type: String
     nullable: false
     description: "Organization identifier for data isolation"
     example: "org-abc123"
-    
+
   # Household identifiers
   - name: household_id
     type: Int32
     nullable: false
     description: "Unique household identifier"
     example: 98765
-    
+
   - name: household_name
     type: String
     nullable: false
     description: "Household name"
     pii: true
     example: "The Johnson Household"
-    
+
   - name: household_number
     type: String
     nullable: false
     description: "Household reference number"
     pii: true
     example: "HH-2025-001"
-    
+
   - name: primary_contact_id
     type: Int32
     nullable: false
     description: "Foreign key to primary contact record for this household"
     example: 42
-    
+
   # Household classification
   - name: household_type
     type: String
     nullable: false
     description: "Type of household (Single, Married, Family, Multi-generational)"
     example: "Family"
-    
+
   - name: household_status
     type: String
     nullable: false
     description: "Current status of household"
     example: "Active"
-    
+
   - name: status_normalized
     type: LowCardinality(String)
     nullable: false
     description: "Normalized status (active/inactive/archived)"
     allowed_values: [active, inactive, archived]
     example: "active"
-    
+
   # Financial data
   - name: total_net_worth
     type: Decimal64(2)
@@ -142,14 +142,14 @@ columns:
     description: "Total household net worth"
     pii: true
     example: 3500000.00
-    
+
   - name: total_income
     type: Decimal64(2)
     nullable: false
     description: "Total household annual income"
     pii: true
     example: 250000.00
-    
+
   # Address information
   - name: address_line1
     type: String
@@ -157,41 +157,41 @@ columns:
     description: "Primary address line"
     pii: true
     example: "123 Main Street"
-    
+
   - name: address_line2
     type: String
     nullable: false
     description: "Secondary address line"
     pii: true
     example: "Apt 4B"
-    
+
   - name: city
     type: String
     nullable: false
     description: "City"
     pii: true
     example: "San Francisco"
-    
+
   - name: state
     type: String
     nullable: false
     description: "State/province"
     pii: true
     example: "CA"
-    
+
   - name: zip_code
     type: String
     nullable: false
     description: "Postal/ZIP code"
     pii: true
     example: "94102"
-    
+
   - name: country
     type: String
     nullable: false
     description: "Country"
     example: "USA"
-    
+
   # Notes
   - name: notes
     type: String
@@ -199,58 +199,58 @@ columns:
     description: "Additional notes about the household"
     pii: true
     example: "Prefers annual reviews, interested in estate planning"
-    
+
   # Audit fields
   - name: rec_add
     type: Nullable(DateTime64(3))
     nullable: true
     description: "Timestamp when record was added in Redtail"
     example: "2020-01-15 10:30:00.000"
-    
+
   - name: rec_edit
     type: Nullable(DateTime64(3))
     nullable: true
     description: "Timestamp when record was last edited in Redtail"
     example: "2025-11-28 14:20:00.000"
-    
+
   - name: rec_add_user
     type: Int32
     nullable: false
     description: "User ID who created the record"
     example: 7
-    
+
   - name: rec_edit_user
     type: Int32
     nullable: false
     description: "User ID who last edited the record"
     example: 7
-    
+
   # Batch metadata
   - name: scan_id
     type: String
     nullable: false
     description: "Unique identifier for the batch run"
     example: "scan_20251128_143022"
-    
+
   - name: batch_number
     type: Int32
     nullable: false
     description: "Sequential batch number in the scan"
     example: 1
-    
+
   - name: processing_date
     type: Date
     nullable: false
     description: "Date when data was processed (partition key)"
     partition_key: true
     example: "2025-11-28"
-    
+
   - name: processing_timestamp
     type: Nullable(DateTime64(3))
     nullable: true
     description: "Timestamp when Flink processed this record"
     example: "2025-11-28 14:30:22.123"
-    
+
   # System columns
   - name: _loaded_at
     type: DateTime
@@ -258,14 +258,14 @@ columns:
     description: "Timestamp when loaded into Silver layer"
     system_column: true
     example: "2025-11-28 15:30:45"
-    
+
   - name: _source_table
     type: String
     nullable: false
     description: "Source table name"
     system_column: true
     example: "redtail.household_raw"
-    
+
   - name: _source_timestamp
     type: Nullable(DateTime64(3))
     nullable: true

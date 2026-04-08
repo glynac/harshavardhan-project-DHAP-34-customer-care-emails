@@ -6,7 +6,7 @@ view: opportunity_raw
 source:
   bucket: main-data
   path: orion/opportunity
-  
+
 description: "Orion opportunity data"
 tags:
   - bronze

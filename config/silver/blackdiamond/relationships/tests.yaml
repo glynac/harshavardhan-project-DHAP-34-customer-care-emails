@@ -6,7 +6,7 @@ tests:
     description: "Required columns must not be NULL"
     severity: error
     query: |
-      SELECT 
+      SELECT
         countIf(id IS NULL) as null_id,
         countIf(id = '') as empty_id,
         countIf(glynac_organization_id IS NULL) as null_org_id,
@@ -20,7 +20,7 @@ tests:
       null_org_id: 0
       empty_org_id: 0
       null_processing_date: 0
-  
+
   - name: relationship_id_unique_per_partition
     type: uniqueness
     description: "Relationship ID should be unique per processing_date (after dedup)"
@@ -32,7 +32,7 @@ tests:
       GROUP BY id, processing_date
       HAVING cnt > 1
     expect_empty: true
-  
+
   - name: all_relationships_exist_in_bronze
     type: referential_integrity
     description: "All Silver relationships should exist in Bronze source"
@@ -47,7 +47,7 @@ tests:
         AND b.id IS NULL
     expect:
       orphaned_relationships: 0
-  
+
   - name: relationships_have_name
     type: assertion
     description: "Relationships should have a name"
@@ -59,7 +59,7 @@ tests:
         AND name = ''
     expect:
       invalid_count: 0
-  
+
   - name: inception_date_not_future
     type: assertion
     description: "Inception date should not be in the future"
@@ -71,7 +71,7 @@ tests:
         AND inception_date > now()
     expect:
       invalid_count: 0
-  
+
   - name: termination_after_inception
     type: assertion
     description: "Termination date should be after inception date when both present"

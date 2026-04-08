@@ -1,3 +1,4 @@
+version: "1.0"
 # Gold: Salesforce User Daily Metrics
 # Auto-detects dependency from query.sql: silver.salesforce_user
 

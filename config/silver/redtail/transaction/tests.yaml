@@ -9,7 +9,7 @@ tests:
     description: "Required columns must not be NULL"
     severity: error
     query: |
-      SELECT 
+      SELECT
         countIf(rec_id IS NULL) as null_rec_id,
         countIf(rec_id = 0) as zero_rec_id,
         countIf(account_id IS NULL) as null_account_id,
@@ -29,7 +29,7 @@ tests:
       empty_org_id: 0
       empty_transaction_number: 0
       null_processing_date: 0
-  
+
   - name: rec_id_unique_per_partition
     type: uniqueness
     description: "rec_id should be unique per processing_date (after dedup)"
@@ -41,7 +41,7 @@ tests:
       GROUP BY rec_id, processing_date
       HAVING cnt > 1
     expect_empty: true
-  
+
   - name: transaction_number_unique_per_partition
     type: uniqueness
     description: "transaction_number should be unique per processing_date"
@@ -54,7 +54,7 @@ tests:
       GROUP BY transaction_number, processing_date
       HAVING cnt > 1
     expect_empty: true
-  
+
   - name: all_transactions_exist_in_bronze
     type: referential_integrity
     description: "All Silver transactions should exist in Bronze source"
@@ -69,7 +69,7 @@ tests:
         AND b.rec_id IS NULL
     expect:
       orphaned_transactions: 0
-  
+
   - name: valid_is_active_values
     type: accepted_values
     description: "is_active must be 0 or 1"
@@ -81,7 +81,7 @@ tests:
         AND is_active NOT IN (0, 1)
     expect:
       invalid_count: 0
-  
+
   - name: valid_status_normalized
     type: accepted_values
     description: "status_normalized must be in allowed list"
@@ -93,7 +93,7 @@ tests:
         AND status_normalized NOT IN ('completed', 'pending', 'failed', 'cancelled')
     expect:
       invalid_count: 0
-  
+
   - name: amount_non_zero
     type: assertion
     description: "Transaction amount should not be zero"
@@ -105,7 +105,7 @@ tests:
         AND amount = 0
     expect:
       invalid_count: 0
-  
+
   - name: fees_non_negative
     type: assertion
     description: "Fees should not be negative"
@@ -117,7 +117,7 @@ tests:
         AND fees < 0
     expect:
       invalid_count: 0
-  
+
   - name: quantity_positive_for_trades
     type: assertion
     description: "Quantity should be positive for buy/sell transactions"
@@ -130,7 +130,7 @@ tests:
         AND quantity <= 0
     expect:
       invalid_count: 0
-  
+
   - name: price_per_unit_positive_for_trades
     type: assertion
     description: "Price per unit should be positive for buy/sell transactions"
@@ -143,7 +143,7 @@ tests:
         AND price_per_unit <= 0
     expect:
       invalid_count: 0
-  
+
   - name: settlement_date_after_transaction_date
     type: assertion
     description: "Settlement date should be on or after transaction date"
@@ -157,7 +157,7 @@ tests:
         AND settlement_date < transaction_date
     expect:
       invalid_count: 0
-  
+
   - name: transaction_date_not_future
     type: assertion
     description: "Transaction date should not be in the future"
@@ -169,7 +169,7 @@ tests:
         AND transaction_date > now()
     expect:
       invalid_count: 0
-  
+
   - name: rec_edit_after_rec_add
     type: assertion
     description: "Edit timestamp should be after or equal to add timestamp"
@@ -183,7 +183,7 @@ tests:
         AND rec_edit < rec_add
     expect:
       invalid_count: 0
-  
+
   - name: valid_currency_codes
     type: accepted_values
     description: "Currency codes should be valid 3-letter codes"

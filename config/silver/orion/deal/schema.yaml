@@ -10,7 +10,7 @@ metadata:
     Cleaned and transformed Orion deal/opportunity data from Bronze layer.
     Represents sales deals and opportunities with pipeline information,
     financial details, and deal progression tracking.
-  
+
   owner: data-team
   domain: orion
   tags:
@@ -50,7 +50,7 @@ clickhouse:
     - glynac_organization_id
   ttl: "processing_date + INTERVAL 2555 DAY"
   settings:
-    index_granularity: 8192  
+    index_granularity: 8192
   indexes:
     - name: deal_status_idx
       expression: deal_status
@@ -76,39 +76,39 @@ columns:
     description: "Unique deal identifier (primary key)"
     primary_key: true
     example: "deal-abc123"
-    
+
   - name: glynac_organization_id
     type: String
     nullable: false
     description: "Organization identifier for data isolation"
     example: "org-xyz789"
-    
+
   # Deal classification
   - name: deal_type
     type: String
     nullable: false
     description: "Type of deal"
     example: "new_business"
-    
+
   - name: deal_name
     type: String
     nullable: false
     description: "Name/title of the deal"
     pii: true
     example: "Enterprise Software License - Acme Corp"
-    
+
   - name: stage
     type: String
     nullable: false
     description: "Current pipeline stage"
     example: "negotiation"
-    
+
   - name: deal_status
     type: String
     nullable: false
     description: "Current deal status"
     example: "open"
-    
+
   # Financial details (PII)
   - name: amount
     type: Decimal(15, 2)
@@ -116,69 +116,69 @@ columns:
     description: "Deal amount/value"
     pii: true
     example: 150000.00
-    
+
   - name: currency
     type: String
     nullable: false
     description: "Currency code"
     example: "USD"
-    
+
   - name: probability
     type: Decimal(5, 2)
     nullable: false
     description: "Win probability as percentage"
     example: 75.00
-    
+
   # Dates
   - name: expected_close_date
     type: Nullable(DateTime64(3))
     nullable: true
     description: "Expected deal close date"
     example: "2025-03-31 00:00:00.000"
-    
+
   - name: actual_close_date
     type: Nullable(DateTime64(3))
     nullable: true
     description: "Actual deal close date"
     example: "2025-03-28 00:00:00.000"
-    
+
   - name: created_date
     type: Nullable(DateTime64(3))
     nullable: true
     description: "Deal creation date"
     example: "2025-01-15 10:30:00.000"
-    
+
   - name: modified_date
     type: Nullable(DateTime64(3))
     nullable: true
     description: "Last modification date"
     example: "2025-01-12 14:20:00.000"
-    
+
   # Relationships
   - name: customer_id
     type: String
     nullable: false
     description: "Foreign key to customer"
     example: "cust-def456"
-    
+
   - name: opportunity_id
     type: String
     nullable: false
     description: "Associated opportunity identifier"
     example: "opp-ghi789"
-    
+
   - name: contact_id
     type: String
     nullable: false
     description: "Primary contact for the deal"
     example: "cnt-jkl012"
-    
+
   - name: owner_id
     type: String
     nullable: false
     description: "Deal owner/sales rep identifier"
     example: "usr-mno345"
-    
+
   # Deal details (PII)
   - name: description
     type: String
@@ -186,21 +186,21 @@ columns:
     description: "Deal description"
     pii: true
     example: "Multi-year enterprise software licensing agreement"
-    
+
   - name: terms
     type: String
     nullable: false
     description: "Deal terms and conditions"
     pii: true
     example: "Net 30, 3-year commitment, annual billing"
-    
+
   - name: products
     type: String
     nullable: false
     description: "Products included in deal"
     pii: true
     example: '["Enterprise License","Premium Support","Training"]'
-    
+
   # Batch metadata
   - name: processing_date
     type: Date
@@ -208,13 +208,13 @@ columns:
     description: "Date when data was processed (partition key)"
     partition_key: true
     example: "2025-01-12"
-    
+
   - name: processing_timestamp
     type: Nullable(DateTime64(3))
     nullable: true
     description: "Timestamp when data was processed"
     example: "2025-01-12 14:30:22.123"
-    
+
   # System columns
   - name: _loaded_at
     type: DateTime
@@ -222,14 +222,14 @@ columns:
     description: "Timestamp when loaded into Silver layer"
     system_column: true
     example: "2025-01-12 15:30:45"
-    
+
   - name: _source_table
     type: String
     nullable: false
     description: "Source table name"
     system_column: true
     example: "orion.deal_raw"
-    
+
   - name: _source_timestamp
     type: Nullable(DateTime64(3))
     nullable: true

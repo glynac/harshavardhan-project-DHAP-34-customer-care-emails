@@ -10,7 +10,7 @@ metadata:
     Cleaned and transformed Orion customer data from Bronze layer.
     Represents business customers/clients with company information,
     contact details, and relationship management data.
-  
+
   owner: data-team
   domain: orion
   tags:
@@ -47,7 +47,7 @@ clickhouse:
     - glynac_organization_id
   ttl: "processing_date + INTERVAL 2555 DAY"
   settings:
-    index_granularity: 8192  
+    index_granularity: 8192
   indexes:
     - name: customer_status_idx
       expression: customer_status
@@ -73,32 +73,32 @@ columns:
     description: "Unique customer identifier (primary key)"
     primary_key: true
     example: "cust-abc123"
-    
+
   - name: glynac_organization_id
     type: String
     nullable: false
     description: "Organization identifier for data isolation"
     example: "org-xyz789"
-    
+
   # Customer classification
   - name: customer_type
     type: String
     nullable: false
     description: "Type of customer (enterprise, SMB, etc.)"
     example: "enterprise"
-    
+
   - name: customer_segment
     type: String
     nullable: false
     description: "Customer segment classification"
     example: "strategic"
-    
+
   - name: customer_status
     type: String
     nullable: false
     description: "Current customer status"
     example: "active"
-    
+
   # Company information (PII)
   - name: company_name
     type: String
@@ -106,79 +106,79 @@ columns:
     description: "Company name"
     pii: true
     example: "Acme Corporation"
-    
+
   - name: industry
     type: String
     nullable: false
     description: "Industry classification"
     example: "Technology"
-    
+
   - name: company_size
     type: String
     nullable: false
     description: "Company size category"
     example: "51-200"
-    
+
   - name: annual_revenue
     type: Int64
     nullable: false
     description: "Annual revenue amount"
     pii: true
     example: 5000000
-    
+
   # Contact information (PII)
   - name: website
     type: String
     nullable: false
     description: "Company website URL"
     example: "https://www.acme.com"
-    
+
   - name: phone
     type: String
     nullable: false
     description: "Primary phone number"
     pii: true
     example: "+1-555-0100"
-    
+
   - name: email
     type: String
     nullable: false
     description: "Primary email address"
     pii: true
     example: "contact@acme.com"
-    
+
   # Relationship management
   - name: customer_since
     type: Nullable(DateTime64(3))
     nullable: true
     description: "Date when customer relationship started"
     example: "2023-06-15 00:00:00.000"
-    
+
   - name: account_manager_id
     type: String
     nullable: false
     description: "ID of assigned account manager"
     example: "usr-def456"
-    
+
   - name: source
     type: String
     nullable: false
     description: "Customer acquisition source"
     example: "direct_sales"
-    
+
   # Dates
   - name: created_date
     type: Nullable(DateTime64(3))
     nullable: true
     description: "Record creation date"
     example: "2023-06-15 10:30:00.000"
-    
+
   - name: modified_date
     type: Nullable(DateTime64(3))
     nullable: true
     description: "Last modification date"
     example: "2025-01-05 14:20:00.000"
-    
+
   # Batch metadata
   - name: processing_date
     type: Date
@@ -186,13 +186,13 @@ columns:
     description: "Date when data was processed (partition key)"
     partition_key: true
     example: "2025-01-05"
-    
+
   - name: processing_timestamp
     type: Nullable(DateTime64(3))
     nullable: true
     description: "Timestamp when data was processed"
     example: "2025-01-05 14:30:22.123"
-    
+
   # System columns
   - name: _loaded_at
     type: DateTime
@@ -200,14 +200,14 @@ columns:
     description: "Timestamp when loaded into Silver layer"
     system_column: true
     example: "2025-01-05 15:30:45"
-    
+
   - name: _source_table
     type: String
     nullable: false
     description: "Source table name"
     system_column: true
     example: "orion.customer_raw"
-    
+
   - name: _source_timestamp
     type: Nullable(DateTime64(3))
     nullable: true

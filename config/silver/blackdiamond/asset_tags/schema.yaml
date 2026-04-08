@@ -98,7 +98,7 @@ columns:
     description: "Source table name"
     system_column: true
     example: "blackdiamond.asset_tags_raw"
-  
+
   - name: _source_timestamp
     type: Nullable(Date)
     nullable: true

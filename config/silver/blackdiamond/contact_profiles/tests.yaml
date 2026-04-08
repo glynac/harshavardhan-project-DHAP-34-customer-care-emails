@@ -7,7 +7,7 @@ tests:
     description: "Required columns must not be NULL"
     severity: error
     query: |
-      SELECT 
+      SELECT
         countIf(id IS NULL) as null_id,
         countIf(id = '') as empty_id,
         countIf(glynac_organization_id IS NULL) as null_org_id,
@@ -21,7 +21,7 @@ tests:
       null_org_id: 0
       empty_org_id: 0
       null_processing_date: 0
-  
+
   - name: contact_profile_unique_per_partition
     type: uniqueness
     description: "Contact profile ID should be unique per processing_date (after dedup)"
@@ -33,7 +33,7 @@ tests:
       GROUP BY glynac_organization_id, id, processing_date
       HAVING cnt > 1
     expect_empty: true
-  
+
   - name: all_contact_profiles_exist_in_bronze
     type: referential_integrity
     description: "All Silver contact profiles should exist in Bronze source"
@@ -49,7 +49,7 @@ tests:
         AND b.id IS NULL
     expect:
       orphaned_records: 0
-  
+
   - name: valid_boolean_flags
     type: accepted_values
     description: "Boolean flags must be 0 or 1"
@@ -61,7 +61,7 @@ tests:
         AND is_disabled NOT IN (0, 1)
     expect:
       invalid_count: 0
-  
+
   - name: date_of_birth_before_death
     type: assertion
     description: "Date of birth should be before date of death"
@@ -75,7 +75,7 @@ tests:
         AND date_of_birth > date_of_death
     expect:
       invalid_count: 0
-  
+
   - name: date_of_birth_not_future
     type: assertion
     description: "Date of birth should not be in the future"
@@ -87,7 +87,7 @@ tests:
         AND date_of_birth > now()
     expect:
       invalid_count: 0
-  
+
   - name: valid_retirement_age
     type: assertion
     description: "Retirement age should be reasonable (18-100)"
@@ -100,7 +100,7 @@ tests:
         AND (retirement_age < 18 OR retirement_age > 100)
     expect:
       invalid_count: 0
-  
+
   - name: has_name_information
     type: assertion
     description: "Contact should have at least first or last name"

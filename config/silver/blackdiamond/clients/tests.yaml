@@ -6,7 +6,7 @@ tests:
     description: "Required columns must not be NULL"
     severity: error
     query: |
-      SELECT 
+      SELECT
         countIf(user_id IS NULL) as null_user_id,
         countIf(glynac_organization_id IS NULL) as null_org_id,
         countIf(glynac_organization_id = '') as empty_org_id,
@@ -18,7 +18,7 @@ tests:
       null_org_id: 0
       empty_org_id: 0
       null_processing_date: 0
-  
+
   - name: client_unique_per_partition
     type: uniqueness
     description: "Client user_id should be unique per processing_date (after dedup)"
@@ -30,7 +30,7 @@ tests:
       GROUP BY glynac_organization_id, user_id, processing_date
       HAVING cnt > 1
     expect_empty: true
-  
+
   - name: all_clients_exist_in_bronze
     type: referential_integrity
     description: "All Silver clients should exist in Bronze source"
@@ -46,7 +46,7 @@ tests:
         AND b.user_id IS NULL
     expect:
       orphaned_records: 0
-  
+
   - name: valid_user_ids
     type: assertion
     description: "User IDs should be positive integers"
@@ -59,7 +59,7 @@ tests:
         AND user_id <= 0
     expect:
       invalid_count: 0
-  
+
   - name: valid_email_format
     type: assertion
     description: "Email addresses should contain @ symbol"
@@ -72,7 +72,7 @@ tests:
         AND position(email, '@') = 0
     expect:
       invalid_count: 0
-  
+
   - name: valid_accounts_assigned
     type: assertion
     description: "Accounts assigned should be non-negative"
@@ -85,7 +85,7 @@ tests:
         AND accounts_assigned < 0
     expect:
       invalid_count: 0
-  
+
   - name: valid_logins_count
     type: assertion
     description: "Logins count should be non-negative"
@@ -98,7 +98,7 @@ tests:
         AND logins_count < 0
     expect:
       invalid_count: 0
-  
+
   - name: username_email_consistency
     type: assertion
     description: "Clients should have either username or email"

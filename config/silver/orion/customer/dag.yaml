@@ -3,7 +3,7 @@ version: "1.0"
 dag:
   # dag_id derived from folder path: silver_orion_customer
   description: "Transform and clean Orion customer data from Bronze to Silver layer"
-  schedule_interval: "dataset" 
+  schedule_interval: "dataset"
   start_date: "2025-01-01"
   catchup: false
   max_active_runs: 1
@@ -21,7 +21,7 @@ dag:
     execution_timeout_minutes: 30
     email_on_failure: false
     email_on_retry: false
-  
+
   sla:
     enabled: true
     duration_minutes: 120
@@ -44,7 +44,7 @@ task:
 
 dependencies:
   auto_detect: true
-  
+
   # Dependency checks before running
   check_strategy:
     - type: table_exists
@@ -54,9 +54,9 @@ dependencies:
       description: "Check if Bronze table has data for this partition"
       fail_on_empty: true
       partition_column: processing_date
-    
+
     - type: freshness
       description: "Check Bronze data is fresh (< 2 hours old)"
       max_age_hours: 2
-      fail_on_stale: false  
+      fail_on_stale: false
   mode: dataset_aware

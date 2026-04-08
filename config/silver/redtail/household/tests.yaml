@@ -9,7 +9,7 @@ tests:
     description: "Required columns must not be NULL"
     severity: error
     query: |
-      SELECT 
+      SELECT
         countIf(rec_id IS NULL) as null_rec_id,
         countIf(rec_id = 0) as zero_rec_id,
         countIf(household_id IS NULL) as null_household_id,
@@ -29,7 +29,7 @@ tests:
       null_org_id: 0
       empty_org_id: 0
       null_processing_date: 0
-  
+
   - name: rec_id_unique_per_partition
     type: uniqueness
     description: "rec_id should be unique per processing_date (after dedup)"
@@ -41,7 +41,7 @@ tests:
       GROUP BY rec_id, processing_date
       HAVING cnt > 1
     expect_empty: true
-  
+
   - name: household_id_unique_per_partition
     type: uniqueness
     description: "household_id should be unique per processing_date (after dedup)"
@@ -53,7 +53,7 @@ tests:
       GROUP BY household_id, processing_date
       HAVING cnt > 1
     expect_empty: true
-  
+
   - name: all_households_exist_in_bronze
     type: referential_integrity
     description: "All Silver households should exist in Bronze source"
@@ -68,7 +68,7 @@ tests:
         AND b.rec_id IS NULL
     expect:
       orphaned_households: 0
-  
+
   - name: valid_status_normalized
     type: accepted_values
     description: "status_normalized must be in allowed list"
@@ -80,7 +80,7 @@ tests:
         AND status_normalized NOT IN ('active', 'inactive', 'archived')
     expect:
       invalid_count: 0
-  
+
   - name: total_net_worth_non_negative
     type: assertion
     description: "Total net worth should not be negative"
@@ -92,7 +92,7 @@ tests:
         AND total_net_worth < 0
     expect:
       invalid_count: 0
-  
+
   - name: total_income_non_negative
     type: assertion
     description: "Total income should not be negative"
@@ -104,7 +104,7 @@ tests:
         AND total_income < 0
     expect:
       invalid_count: 0
-  
+
   - name: total_net_worth_reasonable_range
     type: assertion
     description: "Total net worth should be in reasonable range (< $100 billion per household)"
@@ -116,7 +116,7 @@ tests:
         AND total_net_worth > 100000000000
     expect:
       invalid_count: 0
-  
+
   - name: total_income_reasonable_range
     type: assertion
     description: "Total income should be in reasonable range (< $100 million per year)"
@@ -128,7 +128,7 @@ tests:
         AND total_income > 100000000
     expect:
       invalid_count: 0
-  
+
   - name: household_name_present
     type: assertion
     description: "Household name should be present for active households"
@@ -141,7 +141,7 @@ tests:
         AND household_name = ''
     expect:
       invalid_count: 0
-  
+
   - name: zip_code_format_valid
     type: assertion
     description: "US ZIP codes should be 5 or 9 digits when present"
@@ -155,7 +155,7 @@ tests:
         AND length(replaceAll(zip_code, '-', '')) NOT IN (5, 9)
     expect:
       invalid_count: 0
-  
+
   - name: address_line1_present
     type: assertion
     description: "Address line 1 should be present for active households with other address info"
@@ -169,7 +169,7 @@ tests:
         AND (city != '' OR state != '' OR zip_code != '')
     expect:
       invalid_count: 0
-  
+
   - name: rec_edit_after_rec_add
     type: assertion
     description: "Edit timestamp should be after or equal to add timestamp"
@@ -183,7 +183,7 @@ tests:
         AND rec_edit < rec_add
     expect:
       invalid_count: 0
-  
+
   - name: valid_household_types
     type: accepted_values
     description: "Household type should be valid"
@@ -196,7 +196,7 @@ tests:
         AND household_type NOT IN ('Single', 'Married', 'Family', 'Multi-generational', 'Couple', 'Partnership', 'Extended Family')
     expect:
       invalid_count: 0
-  
+
   - name: active_households_have_net_worth
     type: assertion
     description: "Active households should typically have total_net_worth > 0"
@@ -209,7 +209,7 @@ tests:
         AND total_net_worth = 0
     expect:
       invalid_count: 0
-  
+
   - name: rec_add_reasonable
     type: assertion
     description: "Record add date should be reasonable (within last 50 years)"
@@ -222,7 +222,7 @@ tests:
         AND rec_add < now() - INTERVAL 50 YEAR
     expect:
       invalid_count: 0
-  
+
   - name: rec_add_not_future
     type: assertion
     description: "Record add date should not be in the future"

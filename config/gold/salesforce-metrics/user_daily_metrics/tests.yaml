@@ -5,7 +5,7 @@ tests:
     query: "SELECT COUNT(*) > 0 FROM {database}.{table}"
     expected: true
     severity: critical
-  
+
   # Metric validity
   - name: total_users_positive
     description: "Total users should be positive"

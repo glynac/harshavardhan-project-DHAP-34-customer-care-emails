@@ -6,7 +6,7 @@ tests:
     description: "Required columns must not be NULL"
     severity: error
     query: |
-      SELECT 
+      SELECT
         countIf(relationship_id IS NULL) as null_relationship_id,
         countIf(relationship_id = '') as empty_relationship_id,
         countIf(portfolio_id IS NULL) as null_portfolio_id,
@@ -24,7 +24,7 @@ tests:
       null_org_id: 0
       empty_org_id: 0
       null_processing_date: 0
-  
+
   - name: relationship_portfolio_unique_per_partition
     type: uniqueness
     description: "Relationship-Portfolio pair should be unique per processing_date (after dedup)"
@@ -36,7 +36,7 @@ tests:
       GROUP BY relationship_id, portfolio_id, processing_date
       HAVING cnt > 1
     expect_empty: true
-  
+
   - name: relationships_exist
     type: referential_integrity
     description: "All relationship_ids must exist in relationships table"
@@ -52,7 +52,7 @@ tests:
         AND r.id IS NULL
     expect:
       orphaned_relationships: 0
-  
+
   - name: portfolios_exist
     type: referential_integrity
     description: "All portfolio_ids must exist in portfolios table"
@@ -68,7 +68,7 @@ tests:
         AND p.id IS NULL
     expect:
       orphaned_portfolios: 0
-  
+
   - name: primary_portfolio_uniqueness
     type: assertion
     description: "Each relationship should have at most one primary portfolio"
@@ -85,7 +85,7 @@ tests:
       )
     expect:
       invalid_count: 0
-  
+
   - name: all_mappings_exist_in_bronze
     type: referential_integrity
     description: "All Silver mappings should exist in Bronze source"
@@ -101,7 +101,7 @@ tests:
         AND b.relationship_id IS NULL
     expect:
       orphaned_mappings: 0
-  
+
   - name: visible_portfolios_are_primary_or_secondary
     type: assertion
     description: "Client visible portfolios should have some designation"

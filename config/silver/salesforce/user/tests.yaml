@@ -9,7 +9,7 @@ tests:
     description: "Required columns must not be NULL"
     severity: error
     query: |
-      SELECT 
+      SELECT
         countIf(user_id IS NULL) as null_user_id,
         countIf(username IS NULL) as null_username,
         countIf(email IS NULL) as null_email,
@@ -21,7 +21,7 @@ tests:
       null_username: 0
       null_email: 0
       null_processing_date: 0
-  
+
   - name: user_id_unique_per_partition
     type: uniqueness
     description: "user_id should be unique per processing_date (after dedup)"
@@ -33,7 +33,7 @@ tests:
       GROUP BY user_id, processing_date
       HAVING cnt > 1
     expect_empty: true
-  
+
   - name: all_users_exist_in_bronze
     type: referential_integrity
     description: "All Silver users should exist in Bronze source"
@@ -48,7 +48,7 @@ tests:
         AND b.user_id IS NULL
     expect:
       orphaned_users: 0
-  
+
 
   - name: valid_status_values
     type: accepted_values
@@ -61,7 +61,7 @@ tests:
         AND status NOT IN ('active', 'inactive', 'unknown')
     expect:
       invalid_count: 0
-  
+
   - name: valid_is_active_values
     type: accepted_values
     description: "is_active must be 0 or 1"
@@ -73,7 +73,7 @@ tests:
         AND is_active NOT IN (0, 1)
     expect:
       invalid_count: 0
-  
+
   - name: email_format_valid
     type: assertion
     description: "Email should contain @ symbol"
@@ -98,4 +98,4 @@ tests:
         AND (user_age_days < 0 OR user_age_days > 10000)
     expect:
       invalid_count: 0
-  
+

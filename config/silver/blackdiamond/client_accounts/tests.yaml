@@ -6,7 +6,7 @@ tests:
     description: "Required columns must not be NULL"
     severity: error
     query: |
-      SELECT 
+      SELECT
         countIf(user_id IS NULL) as null_user_id,
         countIf(account_number IS NULL) as null_account_number,
         countIf(account_number = '') as empty_account_number,
@@ -22,7 +22,7 @@ tests:
       null_org_id: 0
       empty_org_id: 0
       null_processing_date: 0
-  
+
   - name: client_account_unique_per_partition
     type: uniqueness
     description: "Client-account relationship should be unique per processing_date (after dedup)"
@@ -34,7 +34,7 @@ tests:
       GROUP BY glynac_organization_id, user_id, account_number, processing_date
       HAVING cnt > 1
     expect_empty: true
-  
+
   - name: all_client_accounts_exist_in_bronze
     type: referential_integrity
     description: "All Silver client accounts should exist in Bronze source"
@@ -51,7 +51,7 @@ tests:
         AND b.user_id IS NULL
     expect:
       orphaned_records: 0
-  
+
   - name: valid_user_ids
     type: assertion
     description: "User IDs should be positive integers"

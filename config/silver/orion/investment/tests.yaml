@@ -9,7 +9,7 @@ tests:
     description: "Required columns must not be NULL"
     severity: error
     query: |
-      SELECT 
+      SELECT
         countIf(investment_id IS NULL) as null_investment_id,
         countIf(investment_id = '') as empty_investment_id,
         countIf(glynac_organization_id IS NULL) as null_org_id,
@@ -27,7 +27,7 @@ tests:
       null_investment_status: 0
       empty_investment_status: 0
       null_processing_date: 0
-  
+
   - name: investment_id_unique_per_org_per_partition
     type: uniqueness
     description: "investment_id should be unique per org per processing_date"
@@ -39,7 +39,7 @@ tests:
       GROUP BY investment_id, glynac_organization_id, processing_date
       HAVING cnt > 1
     expect_empty: true
-  
+
   - name: all_investments_exist_in_bronze
     type: referential_integrity
     description: "All Silver investments should exist in Bronze source"
@@ -55,7 +55,7 @@ tests:
         AND b.investment_id IS NULL
     expect:
       orphaned_investments: 0
-  
+
   - name: valid_is_tax_advantaged_values
     type: accepted_values
     description: "is_tax_advantaged must be 0 or 1"
@@ -67,7 +67,7 @@ tests:
         AND is_tax_advantaged NOT IN (0, 1)
     expect:
       invalid_count: 0
-  
+
   - name: account_id_not_empty
     type: assertion
     description: "Account ID should not be empty"
@@ -79,7 +79,7 @@ tests:
         AND (account_id IS NULL OR account_id = '')
     expect:
       invalid_count: 0
-  
+
   - name: portfolio_id_not_empty
     type: assertion
     description: "Portfolio ID should not be empty"
@@ -91,7 +91,7 @@ tests:
         AND (portfolio_id IS NULL OR portfolio_id = '')
     expect:
       invalid_count: 0
-  
+
   - name: asset_id_not_empty
     type: assertion
     description: "Asset ID should not be empty"
@@ -103,7 +103,7 @@ tests:
         AND (asset_id IS NULL OR asset_id = '')
     expect:
       invalid_count: 0
-  
+
   - name: amount_positive
     type: assertion
     description: "Investment amount should be positive"
@@ -115,7 +115,7 @@ tests:
         AND amount <= 0
     expect:
       invalid_count: 0
-  
+
   - name: quantity_positive
     type: assertion
     description: "Quantity should be positive"
@@ -127,7 +127,7 @@ tests:
         AND quantity <= 0
     expect:
       invalid_count: 0
-  
+
   - name: purchase_price_positive
     type: assertion
     description: "Purchase price should be positive"
@@ -139,7 +139,7 @@ tests:
         AND purchase_price <= 0
     expect:
       invalid_count: 0
-  
+
   - name: current_price_non_negative
     type: assertion
     description: "Current price should not be negative"
@@ -151,7 +151,7 @@ tests:
         AND current_price < 0
     expect:
       invalid_count: 0
-  
+
   - name: current_value_non_negative
     type: assertion
     description: "Current value should not be negative"
@@ -163,7 +163,7 @@ tests:
         AND current_value < 0
     expect:
       invalid_count: 0
-  
+
   - name: amount_calculation_reasonable
     type: assertion
     description: "Amount should equal quantity times purchase price"
@@ -177,7 +177,7 @@ tests:
         AND abs((quantity * purchase_price) - amount) > 0.10
     expect:
       invalid_count: 0
-  
+
   - name: current_value_calculation_reasonable
     type: assertion
     description: "Current value should equal quantity times current price"
@@ -191,7 +191,7 @@ tests:
         AND abs((quantity * current_price) - current_value) > 0.10
     expect:
       invalid_count: 0
-  
+
   - name: gain_loss_calculation_reasonable
     type: assertion
     description: "Gain/loss should equal current value minus amount"
@@ -203,7 +203,7 @@ tests:
         AND abs((current_value - amount) - gain_loss) > 0.10
     expect:
       invalid_count: 0
-  
+
   - name: gain_loss_percentage_calculation
     type: assertion
     description: "Gain/loss percentage should match calculation"
@@ -216,7 +216,7 @@ tests:
         AND abs(((gain_loss / amount) * 100) - gain_loss_percentage) > 0.10
     expect:
       invalid_count: 0
-  
+
   - name: yield_rate_valid_range
     type: assertion
     description: "Yield rate should be between -100 and 100%"
@@ -229,7 +229,7 @@ tests:
         AND (yield_rate < -100 OR yield_rate > 100)
     expect:
       invalid_count: 0
-  
+
   - name: valid_currency_code
     type: assertion
     description: "Currency should be 3-character code when present"
@@ -242,7 +242,7 @@ tests:
         AND length(currency) != 3
     expect:
       invalid_count: 0
-  
+
   - name: purchase_date_not_future
     type: assertion
     description: "Purchase date should not be in the future"
@@ -254,7 +254,7 @@ tests:
         AND purchase_date > now()
     expect:
       invalid_count: 0
-  
+
   - name: maturity_after_purchase
     type: assertion
     description: "Maturity date should be after purchase date"
@@ -268,7 +268,7 @@ tests:
         AND maturity_date <= purchase_date
     expect:
       invalid_count: 0
-  
+
   - name: created_date_not_future
     type: assertion
     description: "Created date should not be in the future"
@@ -280,7 +280,7 @@ tests:
         AND created_date > now()
     expect:
       invalid_count: 0
-  
+
   - name: modified_date_after_created
     type: assertion
     description: "Modified date should be after or equal to created date"
@@ -294,7 +294,7 @@ tests:
         AND modified_date < created_date
     expect:
       invalid_count: 0
-  
+
   - name: investment_type_not_empty
     type: assertion
     description: "Investment type should not be empty"

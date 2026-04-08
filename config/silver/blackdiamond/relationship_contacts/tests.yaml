@@ -6,7 +6,7 @@ tests:
     description: "Required columns must not be NULL"
     severity: error
     query: |
-      SELECT 
+      SELECT
         countIf(relationship_id IS NULL) as null_relationship_id,
         countIf(relationship_id = '') as empty_relationship_id,
         countIf(contact_id IS NULL) as null_contact_id,
@@ -24,7 +24,7 @@ tests:
       null_org_id: 0
       empty_org_id: 0
       null_processing_date: 0
-  
+
   - name: relationship_contact_unique_per_partition
     type: uniqueness
     description: "Relationship-Contact pair should be unique per processing_date (after dedup)"
@@ -36,7 +36,7 @@ tests:
       GROUP BY relationship_id, contact_id, processing_date
       HAVING cnt > 1
     expect_empty: true
-  
+
   - name: relationships_exist
     type: referential_integrity
     description: "All relationship_ids must exist in relationships table"
@@ -52,7 +52,7 @@ tests:
         AND r.id IS NULL
     expect:
       orphaned_relationships: 0
-  
+
   - name: contacts_exist
     type: referential_integrity
     description: "All contact_ids must exist in contacts table"
@@ -68,7 +68,7 @@ tests:
         AND c.id IS NULL
     expect:
       orphaned_contacts: 0
-  
+
   - name: primary_contact_uniqueness
     type: assertion
     description: "Each relationship should have at most one primary contact"
@@ -85,7 +85,7 @@ tests:
       )
     expect:
       invalid_count: 0
-  
+
   - name: contact_role_exclusivity
     type: assertion
     description: "Contact cannot be both primary and secondary"
@@ -98,7 +98,7 @@ tests:
         AND is_secondary = true
     expect:
       invalid_count: 0
-  
+
   - name: at_least_one_role_assigned
     type: assertion
     description: "Contact should have at least one role (primary or secondary)"
@@ -111,7 +111,7 @@ tests:
         AND is_secondary = false
     expect:
       invalid_count: 0
-  
+
   - name: all_mappings_exist_in_bronze
     type: referential_integrity
     description: "All Silver mappings should exist in Bronze source"

@@ -9,7 +9,7 @@ tests:
     description: "Required columns must not be NULL"
     severity: error
     query: |
-      SELECT 
+      SELECT
         countIf(transaction_id IS NULL) as null_transaction_id,
         countIf(transaction_id = '') as empty_transaction_id,
         countIf(glynac_organization_id IS NULL) as null_org_id,
@@ -27,7 +27,7 @@ tests:
       null_transaction_status: 0
       empty_transaction_status: 0
       null_processing_date: 0
-  
+
   - name: transaction_id_unique_per_org_per_partition
     type: uniqueness
     description: "transaction_id should be unique per org per processing_date"
@@ -39,7 +39,7 @@ tests:
       GROUP BY transaction_id, glynac_organization_id, processing_date
       HAVING cnt > 1
     expect_empty: true
-  
+
   - name: all_finance_transactions_exist_in_bronze
     type: referential_integrity
     description: "All Silver finance transactions should exist in Bronze source"
@@ -55,7 +55,7 @@ tests:
         AND b.transaction_id IS NULL
     expect:
       orphaned_finance_transactions: 0
-  
+
   - name: reference_not_empty
     type: assertion
     description: "Transaction reference should not be empty"
@@ -67,7 +67,7 @@ tests:
         AND (reference IS NULL OR reference = '')
     expect:
       invalid_count: 0
-  
+
   - name: amount_non_zero
     type: assertion
     description: "Transaction amount should not be zero"
@@ -79,7 +79,7 @@ tests:
         AND amount = 0
     expect:
       invalid_count: 0
-  
+
   - name: valid_currency_code
     type: assertion
     description: "Currency should be 3-character code when present"
@@ -92,7 +92,7 @@ tests:
         AND length(currency) != 3
     expect:
       invalid_count: 0
-  
+
   - name: created_by_not_empty
     type: assertion
     description: "Created by ID should not be empty"
@@ -104,7 +104,7 @@ tests:
         AND (created_by_id IS NULL OR created_by_id = '')
     expect:
       invalid_count: 0
-  
+
   - name: source_or_destination_account_present
     type: assertion
     description: "Either source or destination account should be present"
@@ -117,7 +117,7 @@ tests:
         AND (destination_account_id IS NULL OR destination_account_id = '')
     expect:
       invalid_count: 0
-  
+
   - name: transfer_has_both_accounts
     type: assertion
     description: "Transfer transactions should have both source and destination accounts"
@@ -131,7 +131,7 @@ tests:
              OR (destination_account_id IS NULL OR destination_account_id = ''))
     expect:
       invalid_count: 0
-  
+
   - name: transaction_date_not_future
     type: assertion
     description: "Transaction date should not be in the future"
@@ -143,7 +143,7 @@ tests:
         AND transaction_date > now()
     expect:
       invalid_count: 0
-  
+
   - name: cleared_date_after_transaction
     type: assertion
     description: "Cleared date should be after or equal to transaction date"
@@ -157,7 +157,7 @@ tests:
         AND cleared_date < transaction_date
     expect:
       invalid_count: 0
-  
+
   - name: completed_transactions_have_transaction_date
     type: assertion
     description: "Completed transactions should have transaction date"
@@ -170,7 +170,7 @@ tests:
         AND transaction_date IS NULL
     expect:
       invalid_count: 0
-  
+
   - name: cleared_transactions_have_cleared_date
     type: assertion
     description: "Cleared transactions should have cleared date"
@@ -183,7 +183,7 @@ tests:
         AND cleared_date IS NULL
     expect:
       invalid_count: 0
-  
+
   - name: created_date_not_future
     type: assertion
     description: "Created date should not be in the future"
@@ -195,7 +195,7 @@ tests:
         AND created_date > now()
     expect:
       invalid_count: 0
-  
+
   - name: modified_date_after_created
     type: assertion
     description: "Modified date should be after or equal to created date"
@@ -209,7 +209,7 @@ tests:
         AND modified_date < created_date
     expect:
       invalid_count: 0
-  
+
   - name: transaction_type_not_empty
     type: assertion
     description: "Transaction type should not be empty"
@@ -221,7 +221,7 @@ tests:
         AND (transaction_type IS NULL OR transaction_type = '')
     expect:
       invalid_count: 0
-  
+
   - name: category_not_empty
     type: assertion
     description: "Category should not be empty"

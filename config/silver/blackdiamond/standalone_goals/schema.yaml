@@ -8,7 +8,7 @@ metadata:
   description: |
     Cleaned and transformed Black Diamond standalone goal records from Bronze layer.
     Contains financial goals with associated benchmarks for performance tracking.
-  
+
   owner: data-team
   domain: blackdiamond
   tags:
@@ -38,7 +38,7 @@ clickhouse:
     - goal_id
   ttl: "processing_date + INTERVAL 2555 DAY"
   settings:
-    index_granularity: 8192  
+    index_granularity: 8192
   indexes:
     - name: goal_external_id_idx
       expression: goal_external_id
@@ -60,70 +60,70 @@ columns:
     description: "Financial goal identifier (primary key)"
     primary_key: true
     example: 5001
-    
+
   - name: goal_external_id
     type: String
     nullable: false
     description: "External goal identifier"
     example: "GOAL-EXT-12345"
-    
+
   - name: goal_name
     type: String
     nullable: false
     description: "Goal name/description"
     example: "Retirement Savings"
-    
+
   - name: goal_ordinal
     type: Nullable(Int64)
     nullable: true
     description: "Goal priority/order"
     example: 1
-    
+
   - name: benchmark_external_id
     type: String
     nullable: false
     description: "External benchmark identifier"
     example: "BENCH-SP500"
-    
+
   - name: benchmark_long_name
     type: String
     nullable: false
     description: "Benchmark full name"
     example: "S&P 500 Total Return Index"
-    
+
   - name: benchmark_short_name
     type: String
     nullable: false
     description: "Benchmark short name"
     example: "S&P 500"
-    
+
   - name: glynac_organization_id
     type: LowCardinality(String)
     nullable: false
     description: "Organization identifier for data isolation"
     example: "org-abc123"
-    
+
   - name: processing_date
     type: Date
     nullable: false
     description: "Date when data was processed (partition key)"
     partition_key: true
     example: "2025-11-18"
-    
+
   - name: _loaded_at
     type: DateTime
     nullable: false
     description: "Timestamp when loaded into Silver layer"
     system_column: true
     example: "2025-11-18 15:30:45"
-    
+
   - name: _source_table
     type: String
     nullable: false
     description: "Source table name"
     system_column: true
     example: "blackdiamond.standalone_goals_raw"
-    
+
   - name: _source_timestamp
     type: Nullable(Date)
     nullable: true

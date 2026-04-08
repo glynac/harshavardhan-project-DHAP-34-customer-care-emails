@@ -9,7 +9,7 @@ tests:
     description: "Required columns must not be NULL"
     severity: error
     query: |
-      SELECT 
+      SELECT
         countIf(rec_id IS NULL) as null_rec_id,
         countIf(rec_id = 0) as zero_rec_id,
         countIf(glynac_organization_id IS NULL) as null_org_id,
@@ -27,7 +27,7 @@ tests:
       empty_portfolio_name: 0
       empty_portfolio_code: 0
       null_processing_date: 0
-  
+
   - name: rec_id_unique_per_partition
     type: uniqueness
     description: "rec_id should be unique per processing_date (after dedup)"
@@ -39,7 +39,7 @@ tests:
       GROUP BY rec_id, processing_date
       HAVING cnt > 1
     expect_empty: true
-  
+
   - name: portfolio_code_unique_per_partition
     type: uniqueness
     description: "portfolio_code should be unique per processing_date"
@@ -52,7 +52,7 @@ tests:
       GROUP BY portfolio_code, processing_date
       HAVING cnt > 1
     expect_empty: true
-  
+
   - name: all_portfolios_exist_in_bronze
     type: referential_integrity
     description: "All Silver portfolios should exist in Bronze source"
@@ -67,7 +67,7 @@ tests:
         AND b.rec_id IS NULL
     expect:
       orphaned_portfolios: 0
-  
+
   - name: valid_is_active_values
     type: accepted_values
     description: "is_active must be 0 or 1"
@@ -79,7 +79,7 @@ tests:
         AND is_active NOT IN (0, 1)
     expect:
       invalid_count: 0
-  
+
   - name: valid_is_model_values
     type: accepted_values
     description: "is_model must be 0 or 1"
@@ -91,7 +91,7 @@ tests:
         AND is_model NOT IN (0, 1)
     expect:
       invalid_count: 0
-  
+
   - name: return_percentages_reasonable
     type: assertion
     description: "Return percentages should be reasonable (-100% to +200%)"
@@ -110,7 +110,7 @@ tests:
         )
     expect:
       invalid_count: 0
-  
+
   - name: inception_date_not_future
     type: assertion
     description: "Inception date should not be in the future"
@@ -122,7 +122,7 @@ tests:
         AND inception_date > now()
     expect:
       invalid_count: 0
-  
+
   - name: rec_edit_after_rec_add
     type: assertion
     description: "Edit timestamp should be after or equal to add timestamp"
@@ -136,7 +136,7 @@ tests:
         AND rec_edit < rec_add
     expect:
       invalid_count: 0
-  
+
   - name: valid_risk_levels
     type: accepted_values
     description: "Risk level should be valid"

@@ -10,7 +10,7 @@ metadata:
     Cleaned and transformed Redtail communication data from Bronze layer.
     Represents all communication activities including emails, messages, notes,
     and other correspondence with contacts, tracking direction, status, content, and attachments.
-  
+
   owner: data-team
   domain: redtail
   tags:
@@ -45,7 +45,7 @@ clickhouse:
     - rec_id
   ttl: "processing_date + INTERVAL 2555 DAY"
   settings:
-    index_granularity: 8192  
+    index_granularity: 8192
   indexes:
     - name: communication_type_idx
       expression: communication_type
@@ -79,100 +79,100 @@ columns:
     description: "Redtail internal record ID (primary key)"
     primary_key: true
     example: 12345
-    
+
   - name: glynac_organization_id
     type: String
     nullable: false
     description: "Organization identifier for data isolation"
     example: "org-abc123"
-    
+
   # Communication identifiers
   - name: communication_id
     type: Int32
     nullable: false
     description: "Unique communication identifier"
     example: 98765
-    
+
   # Communication details
   - name: communication_type
     type: String
     nullable: false
     description: "Type of communication (Email, Note, Message, SMS)"
     example: "Email"
-    
+
   - name: direction
     type: String
     nullable: false
     description: "Direction of communication (Inbound, Outbound, Internal)"
     example: "Outbound"
-    
+
   - name: subject
     type: String
     nullable: false
     description: "Communication subject line"
     pii: true
     example: "Q4 Portfolio Review Meeting"
-    
+
   - name: body
     type: String
     nullable: false
     description: "Communication body/content"
     pii: true
     example: "Dear Client, I wanted to schedule our quarterly review..."
-    
+
   # Relationships
   - name: contact_id
     type: Int32
     nullable: false
     description: "Foreign key to contact record (primary recipient)"
     example: 42
-    
+
   - name: from_user_id
     type: Int32
     nullable: false
     description: "User ID who sent/created the communication"
     example: 7
-    
+
   - name: to_contact_id
     type: Int32
     nullable: false
     description: "Recipient contact ID"
     example: 43
-    
+
   # Status
   - name: comm_status
     type: String
     nullable: false
     description: "Communication status (Sent, Delivered, Read, Failed, Draft)"
     example: "Delivered"
-    
+
   - name: status_normalized
     type: LowCardinality(String)
     nullable: false
     description: "Normalized status (sent/delivered/read/failed/draft/unknown)"
     allowed_values: [sent, delivered, read, failed, draft, unknown]
     example: "delivered"
-    
+
   - name: read_status
     type: Bool
     nullable: false
     description: "Whether communication has been read"
     example: true
-    
+
   # Communication timing
   - name: communication_date
     type: Nullable(DateTime64(3))
     nullable: true
     description: "Date and time when communication occurred"
     example: "2025-11-28 14:30:00.000"
-    
+
   # Attachments
   - name: attachments_count
     type: Int32
     nullable: false
     description: "Number of attachments included"
     example: 2
-    
+
   # Notes
   - name: notes
     type: String
@@ -180,46 +180,46 @@ columns:
     description: "Additional notes about the communication"
     pii: true
     example: "Follow-up scheduled for next week"
-    
+
   # Audit fields
   - name: rec_add
     type: Nullable(DateTime64(3))
     nullable: true
     description: "Timestamp when record was added in Redtail"
     example: "2025-11-28 14:30:00.000"
-    
+
   - name: rec_edit
     type: Nullable(DateTime64(3))
     nullable: true
     description: "Timestamp when record was last edited in Redtail"
     example: "2025-11-28 15:20:00.000"
-    
+
   # Batch metadata
   - name: scan_id
     type: String
     nullable: false
     description: "Unique identifier for the batch run"
     example: "scan_20251128_143022"
-    
+
   - name: batch_number
     type: Int32
     nullable: false
     description: "Sequential batch number in the scan"
     example: 1
-    
+
   - name: processing_date
     type: Date
     nullable: false
     description: "Date when data was processed (partition key)"
     partition_key: true
     example: "2025-11-28"
-    
+
   - name: processing_timestamp
     type: Nullable(DateTime64(3))
     nullable: true
     description: "Timestamp when Flink processed this record"
     example: "2025-11-28 14:30:22.123"
-    
+
   # System columns
   - name: _loaded_at
     type: DateTime
@@ -227,14 +227,14 @@ columns:
     description: "Timestamp when loaded into Silver layer"
     system_column: true
     example: "2025-11-28 15:30:45"
-    
+
   - name: _source_table
     type: String
     nullable: false
     description: "Source table name"
     system_column: true
     example: "redtail.communication_raw"
-    
+
   - name: _source_timestamp
     type: Nullable(DateTime64(3))
     nullable: true

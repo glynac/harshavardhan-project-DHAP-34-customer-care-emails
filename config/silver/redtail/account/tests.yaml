@@ -9,7 +9,7 @@ tests:
     description: "Required columns must not be NULL"
     severity: error
     query: |
-      SELECT 
+      SELECT
         countIf(rec_id IS NULL) as null_rec_id,
         countIf(rec_id = 0) as zero_rec_id,
         countIf(glynac_organization_id IS NULL) as null_org_id,
@@ -23,7 +23,7 @@ tests:
       null_org_id: 0
       empty_org_id: 0
       null_processing_date: 0
-  
+
   - name: rec_id_unique_per_partition
     type: uniqueness
     description: "rec_id should be unique per processing_date (after dedup)"
@@ -35,7 +35,7 @@ tests:
       GROUP BY rec_id, processing_date
       HAVING cnt > 1
     expect_empty: true
-  
+
   - name: all_accounts_exist_in_bronze
     type: referential_integrity
     description: "All Silver accounts should exist in Bronze source"
@@ -50,7 +50,7 @@ tests:
         AND b.rec_id IS NULL
     expect:
       orphaned_accounts: 0
-  
+
   - name: valid_is_active_values
     type: accepted_values
     description: "is_active must be 0 or 1"
@@ -62,7 +62,7 @@ tests:
         AND is_active NOT IN (0, 1)
     expect:
       invalid_count: 0
-  
+
   - name: valid_status_normalized
     type: accepted_values
     description: "status_normalized must be in allowed list"
@@ -74,7 +74,7 @@ tests:
         AND status_normalized NOT IN ('active', 'closed', 'pending', 'unknown')
     expect:
       invalid_count: 0
-  
+
   - name: balances_non_negative
     type: assertion
     description: "Balances should not be negative"
@@ -86,7 +86,7 @@ tests:
         AND (current_balance < 0 OR available_balance < 0)
     expect:
       invalid_count: 0
-  
+
   - name: available_balance_lte_current
     type: assertion
     description: "Available balance should not exceed current balance"
@@ -98,7 +98,7 @@ tests:
         AND available_balance > current_balance
     expect:
       invalid_count: 0
-  
+
   - name: valid_currency_codes
     type: accepted_values
     description: "Currency codes should be valid 3-letter codes"
@@ -111,7 +111,7 @@ tests:
         AND length(currency) != 3
     expect:
       invalid_count: 0
-  
+
   - name: open_date_not_future
     type: assertion
     description: "Account open date should not be in the future"
@@ -123,7 +123,7 @@ tests:
         AND open_date > now()
     expect:
       invalid_count: 0
-  
+
   - name: rec_edit_after_rec_add
     type: assertion
     description: "Edit timestamp should be after or equal to add timestamp"

@@ -6,7 +6,7 @@ tests:
     description: "Required columns must not be NULL"
     severity: error
     query: |
-      SELECT 
+      SELECT
         countIf(user_id IS NULL) as null_user_id,
         countIf(glynac_organization_id IS NULL) as null_org_id,
         countIf(glynac_organization_id = '') as empty_org_id,
@@ -18,7 +18,7 @@ tests:
       null_org_id: 0
       empty_org_id: 0
       null_processing_date: 0
-  
+
   - name: login_unique_per_partition
     type: uniqueness
     description: "Login records should be unique per user, login_date, and processing_date (after dedup)"
@@ -30,7 +30,7 @@ tests:
       GROUP BY glynac_organization_id, user_id, login_date, processing_date
       HAVING cnt > 1
     expect_empty: true
-  
+
   - name: all_logins_exist_in_bronze
     type: referential_integrity
     description: "All Silver login records should exist in Bronze source"
@@ -46,7 +46,7 @@ tests:
         AND b.user_id IS NULL
     expect:
       orphaned_records: 0
-  
+
   - name: valid_user_ids
     type: assertion
     description: "User IDs should be positive integers"
@@ -59,7 +59,7 @@ tests:
         AND user_id <= 0
     expect:
       invalid_count: 0
-  
+
   - name: login_date_not_future
     type: assertion
     description: "Login date should not be in the future"

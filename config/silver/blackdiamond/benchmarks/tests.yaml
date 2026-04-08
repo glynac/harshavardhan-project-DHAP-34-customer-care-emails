@@ -6,7 +6,7 @@ tests:
     description: "Required columns must not be NULL"
     severity: error
     query: |
-      SELECT 
+      SELECT
         countIf(benchmark_id IS NULL) as null_benchmark_id,
         countIf(benchmark_id = '') as empty_benchmark_id,
         countIf(glynac_organization_id IS NULL) as null_org_id,
@@ -20,7 +20,7 @@ tests:
       null_org_id: 0
       empty_org_id: 0
       null_processing_date: 0
-  
+
   - name: benchmark_id_unique_per_partition
     type: uniqueness
     description: "Benchmark ID should be unique per processing_date (after dedup)"
@@ -32,7 +32,7 @@ tests:
       GROUP BY benchmark_id, processing_date
       HAVING cnt > 1
     expect_empty: true
-  
+
   - name: all_benchmarks_exist_in_bronze
     type: referential_integrity
     description: "All Silver benchmarks should exist in Bronze source"
@@ -47,7 +47,7 @@ tests:
         AND b.benchmark_id IS NULL
     expect:
       orphaned_benchmarks: 0
-  
+
   - name: no_empty_names
     type: assertion
     description: "Benchmark names should not be empty"

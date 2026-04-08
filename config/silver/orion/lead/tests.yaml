@@ -9,7 +9,7 @@ tests:
     description: "Required columns must not be NULL"
     severity: error
     query: |
-      SELECT 
+      SELECT
         countIf(lead_id IS NULL) as null_lead_id,
         countIf(lead_id = '') as empty_lead_id,
         countIf(glynac_organization_id IS NULL) as null_org_id,
@@ -27,7 +27,7 @@ tests:
       null_lead_status: 0
       empty_lead_status: 0
       null_processing_date: 0
-  
+
   - name: lead_id_unique_per_org_per_partition
     type: uniqueness
     description: "lead_id should be unique per org per processing_date"
@@ -39,7 +39,7 @@ tests:
       GROUP BY lead_id, glynac_organization_id, processing_date
       HAVING cnt > 1
     expect_empty: true
-  
+
   - name: all_leads_exist_in_bronze
     type: referential_integrity
     description: "All Silver leads should exist in Bronze source"
@@ -55,7 +55,7 @@ tests:
         AND b.lead_id IS NULL
     expect:
       orphaned_leads: 0
-  
+
   - name: first_or_last_name_present
     type: assertion
     description: "Lead should have at least first name or last name"
@@ -68,7 +68,7 @@ tests:
         AND last_name = ''
     expect:
       invalid_count: 0
-  
+
   - name: email_or_phone_present
     type: assertion
     description: "Lead should have at least email or phone"
@@ -81,7 +81,7 @@ tests:
         AND phone = ''
     expect:
       invalid_count: 0
-  
+
   - name: valid_email_format
     type: assertion
     description: "Email should contain @ and . when present"
@@ -94,7 +94,7 @@ tests:
         AND (email NOT LIKE '%@%.%')
     expect:
       invalid_count: 0
-  
+
   - name: valid_phone_format
     type: assertion
     description: "Phone should have minimum length when present"
@@ -107,7 +107,7 @@ tests:
         AND length(phone) < 7
     expect:
       invalid_count: 0
-  
+
   - name: owner_id_not_empty
     type: assertion
     description: "Owner ID should not be empty"
@@ -119,7 +119,7 @@ tests:
         AND (owner_id IS NULL OR owner_id = '')
     expect:
       invalid_count: 0
-  
+
   - name: lead_score_valid_range
     type: assertion
     description: "Lead score should be between 0 and 100"
@@ -132,7 +132,7 @@ tests:
         AND (lead_score < 0 OR lead_score > 100)
     expect:
       invalid_count: 0
-  
+
   - name: estimated_value_non_negative
     type: assertion
     description: "Estimated value should not be negative"
@@ -144,7 +144,7 @@ tests:
         AND estimated_value < 0
     expect:
       invalid_count: 0
-  
+
   - name: created_date_not_future
     type: assertion
     description: "Created date should not be in the future"
@@ -156,7 +156,7 @@ tests:
         AND created_date > now()
     expect:
       invalid_count: 0
-  
+
   - name: modified_date_after_created
     type: assertion
     description: "Modified date should be after or equal to created date"

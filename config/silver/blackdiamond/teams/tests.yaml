@@ -6,7 +6,7 @@ tests:
     description: "Required columns must not be NULL"
     severity: error
     query: |
-      SELECT 
+      SELECT
         countIf(id IS NULL) as null_id,
         countIf(id = '') as empty_id,
         countIf(glynac_organization_id IS NULL) as null_org_id,
@@ -20,7 +20,7 @@ tests:
       null_org_id: 0
       empty_org_id: 0
       null_processing_date: 0
-  
+
   - name: team_id_unique_per_partition
     type: uniqueness
     description: "Team ID should be unique per processing_date (after dedup)"
@@ -32,7 +32,7 @@ tests:
       GROUP BY id, processing_date
       HAVING cnt > 1
     expect_empty: true
-  
+
   - name: all_teams_exist_in_bronze
     type: referential_integrity
     description: "All Silver teams should exist in Bronze source"
@@ -47,7 +47,7 @@ tests:
         AND b.id IS NULL
     expect:
       orphaned_teams: 0
-  
+
   - name: teams_have_name
     type: assertion
     description: "Teams should have a name"
@@ -59,7 +59,7 @@ tests:
         AND name = ''
     expect:
       invalid_count: 0
-  
+
   - name: team_name_uniqueness
     type: assertion
     description: "Team names should be unique within organization"
@@ -76,7 +76,7 @@ tests:
       )
     expect:
       duplicate_names: 0
-  
+
   - name: team_count_summary
     type: assertion
     description: "Summary of teams by organization"

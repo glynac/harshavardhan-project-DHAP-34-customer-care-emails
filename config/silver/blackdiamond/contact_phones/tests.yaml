@@ -8,7 +8,7 @@ metadata:
   description: |
     Cleaned and transformed Black Diamond contact phone records from Bronze layer.
     Contains phone numbers for contacts with labels and deduplication.
-  
+
   owner: data-team
   domain: blackdiamond
   tags:
@@ -43,7 +43,7 @@ clickhouse:
     - contact_id
   ttl: "processing_date + INTERVAL 2555 DAY"
   settings:
-    index_granularity: 8192  
+    index_granularity: 8192
   indexes:
     - name: number_idx
       expression: number
@@ -57,47 +57,47 @@ columns:
     description: "Contact identifier"
     pii: true
     example: "CNT-12345"
-    
+
   - name: label
     type: String
     nullable: false
     description: "Phone label/type (e.g., Mobile, Home, Work, Fax)"
     example: "Mobile"
-    
+
   - name: number
     type: String
     nullable: false
     description: "Phone number"
     pii: true
     example: "+1-415-555-0123"
-    
+
   - name: glynac_organization_id
     type: LowCardinality(String)
     nullable: false
     description: "Organization identifier for data isolation"
     example: "org-abc123"
-    
+
   - name: processing_date
     type: Date
     nullable: false
     description: "Date when data was processed (partition key)"
     partition_key: true
     example: "2025-11-18"
-    
+
   - name: _loaded_at
     type: DateTime
     nullable: false
     description: "Timestamp when loaded into Silver layer"
     system_column: true
     example: "2025-11-18 15:30:45"
-    
+
   - name: _source_table
     type: String
     nullable: false
     description: "Source table name"
     system_column: true
     example: "blackdiamond.contact_phones_raw"
-    
+
   - name: _source_timestamp
     type: Nullable(Date)
     nullable: true

@@ -9,7 +9,7 @@ metadata:
     Cleaned and transformed Black Diamond portfolio records from Bronze layer.
     Contains portfolio definitions with configuration flags, visibility settings,
     and relationship associations.
-  
+
   owner: data-team
   domain: blackdiamond
   tags:
@@ -40,7 +40,7 @@ clickhouse:
     - id
   ttl: "processing_date + INTERVAL 2555 DAY"
   settings:
-    index_granularity: 8192  
+    index_granularity: 8192
   indexes:
     - name: portfolio_name_idx
       expression: name
@@ -58,100 +58,100 @@ columns:
     description: "Black Diamond portfolio ID (primary key)"
     primary_key: true
     example: "2000001"
-    
+
   - name: name
     type: String
     nullable: false
     description: "Portfolio name"
     example: "Marcus Bennett Personal"
-    
+
   - name: display_name
     type: String
     nullable: false
     description: "Portfolio display name"
     example: ""
-    
+
   - name: relationship_id
     type: String
     nullable: true
     description: "Client relationship ID (foreign key)"
     example: y2540001
-    
+
   - name: external_relationship_id
     type: String
     nullable: false
     description: "External relationship identifier"
     example: "z0150001"
-    
+
   - name: is_master_portfolio
     type: Bool
     nullable: false
     description: "Is master portfolio (1=yes, 0=no)"
     allowed_values: [0, 1]
     example: 1
-    
+
   - name: exclude_from_rebalancing
     type: Bool
     nullable: false
     description: "Exclude from rebalancing (1=yes, 0=no)"
     allowed_values: [0, 1]
     example: 0
-    
+
   - name: admin_only
     type: Bool
     nullable: false
     description: "Admin only visibility (1=yes, 0=no)"
     allowed_values: [0, 1]
     example: 0
-    
+
   - name: demo_portfolio
     type: Bool
     nullable: false
     description: "Is demo portfolio (1=yes, 0=no)"
     allowed_values: [0, 1]
     example: 0
-    
+
   - name: history_loaded
     type: Bool
     nullable: false
     description: "Historical data loaded (1=yes, 0=no)"
     allowed_values: [0, 1]
     example: 1
-    
+
   - name: client_visibility
     type: Bool
     nullable: false
     description: "Visible to client (1=yes, 0=no)"
     allowed_values: [0, 1]
     example: 1
-    
+
   - name: glynac_organization_id
     type: LowCardinality(String)
     nullable: false
     description: "Organization identifier for data isolation"
     example: "org-abc123"
-    
+
   - name: processing_date
     type: Date
     nullable: false
     description: "Date when data was processed (partition key)"
     partition_key: true
     example: "2025-11-18"
-    
+
   - name: _loaded_at
     type: DateTime
     nullable: false
     description: "Timestamp when loaded into Silver layer"
     system_column: true
     example: "2025-11-18 15:30:45"
-    
+
   - name: _source_table
     type: String
     nullable: false
     description: "Source table name"
     system_column: true
     example: "blackdiamond.portfolios_raw"
-    
+
   - name: _source_timestamp
     type: Nullable(Date)
     nullable: true

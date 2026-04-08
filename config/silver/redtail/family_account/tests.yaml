@@ -9,7 +9,7 @@ tests:
     description: "Required columns must not be NULL"
     severity: error
     query: |
-      SELECT 
+      SELECT
         countIf(rec_id IS NULL) as null_rec_id,
         countIf(rec_id = 0) as zero_rec_id,
         countIf(family_id IS NULL) as null_family_id,
@@ -27,7 +27,7 @@ tests:
       null_org_id: 0
       empty_org_id: 0
       null_processing_date: 0
-  
+
   - name: rec_id_unique_per_partition
     type: uniqueness
     description: "rec_id should be unique per processing_date (after dedup)"
@@ -39,7 +39,7 @@ tests:
       GROUP BY rec_id, processing_date
       HAVING cnt > 1
     expect_empty: true
-  
+
   - name: family_id_unique_per_partition
     type: uniqueness
     description: "family_id should be unique per processing_date (after dedup)"
@@ -51,7 +51,7 @@ tests:
       GROUP BY family_id, processing_date
       HAVING cnt > 1
     expect_empty: true
-  
+
   - name: all_family_accounts_exist_in_bronze
     type: referential_integrity
     description: "All Silver family accounts should exist in Bronze source"
@@ -66,7 +66,7 @@ tests:
         AND b.rec_id IS NULL
     expect:
       orphaned_family_accounts: 0
-  
+
   - name: valid_status_normalized
     type: accepted_values
     description: "status_normalized must be in allowed list"
@@ -78,7 +78,7 @@ tests:
         AND status_normalized NOT IN ('active', 'inactive', 'closed', 'suspended')
     expect:
       invalid_count: 0
-  
+
   - name: total_value_non_negative
     type: assertion
     description: "Total value should not be negative"
@@ -90,7 +90,7 @@ tests:
         AND total_value < 0
     expect:
       invalid_count: 0
-  
+
   - name: total_value_reasonable_range
     type: assertion
     description: "Total value should be in reasonable range (< $10 billion per family)"
@@ -102,7 +102,7 @@ tests:
         AND total_value > 10000000000
     expect:
       invalid_count: 0
-  
+
   - name: family_name_present
     type: assertion
     description: "Family name should be present for active accounts"
@@ -115,7 +115,7 @@ tests:
         AND family_name = ''
     expect:
       invalid_count: 0
-  
+
   - name: account_number_present
     type: assertion
     description: "Account number should be present for active accounts"
@@ -128,7 +128,7 @@ tests:
         AND account_number = ''
     expect:
       invalid_count: 0
-  
+
   - name: rec_edit_after_rec_add
     type: assertion
     description: "Edit timestamp should be after or equal to add timestamp"
@@ -142,7 +142,7 @@ tests:
         AND rec_edit < rec_add
     expect:
       invalid_count: 0
-  
+
   - name: active_accounts_have_value
     type: assertion
     description: "Active family accounts should typically have total_value > 0"
@@ -155,7 +155,7 @@ tests:
         AND total_value = 0
     expect:
       invalid_count: 0
-  
+
   - name: closed_accounts_reasonable_value
     type: assertion
     description: "Closed accounts should typically have zero or minimal value"
@@ -168,7 +168,7 @@ tests:
         AND total_value > 1000
     expect:
       invalid_count: 0
-  
+
   - name: rec_add_reasonable
     type: assertion
     description: "Record add date should be reasonable (within last 50 years)"
@@ -181,7 +181,7 @@ tests:
         AND rec_add < now() - INTERVAL 50 YEAR
     expect:
       invalid_count: 0
-  
+
   - name: rec_add_not_future
     type: assertion
     description: "Record add date should not be in the future"

@@ -6,7 +6,7 @@ tests:
     description: "Required columns must not be NULL"
     severity: error
     query: |
-      SELECT 
+      SELECT
         countIf(id IS NULL) as null_id,
         countIf(glynac_organization_id IS NULL) as null_org_id,
         countIf(glynac_organization_id = '') as empty_org_id,
@@ -18,7 +18,7 @@ tests:
       null_org_id: 0
       empty_org_id: 0
       null_processing_date: 0
-  
+
   - name: target_component_unique_per_partition
     type: uniqueness
     description: "Target component ID should be unique per processing_date (after dedup)"
@@ -30,7 +30,7 @@ tests:
       GROUP BY glynac_organization_id, id, processing_date
       HAVING cnt > 1
     expect_empty: true
-  
+
   - name: all_target_components_exist_in_bronze
     type: referential_integrity
     description: "All Silver target components should exist in Bronze source"
@@ -46,7 +46,7 @@ tests:
         AND b.id IS NULL
     expect:
       orphaned_records: 0
-  
+
   - name: valid_component_ids
     type: assertion
     description: "Component IDs should be positive integers"
@@ -59,7 +59,7 @@ tests:
         AND id <= 0
     expect:
       invalid_count: 0
-  
+
   - name: valid_allocation_range
     type: assertion
     description: "Allocations should be between 0 and 100 percent"
@@ -72,7 +72,7 @@ tests:
         AND (allocation < 0 OR allocation > 100)
     expect:
       invalid_count: 0
-  
+
   - name: tolerance_bounds_logical
     type: assertion
     description: "Lower tolerance should be less than or equal to upper tolerance"
@@ -86,7 +86,7 @@ tests:
         AND tolerance_lower > tolerance_upper
     expect:
       invalid_count: 0
-  
+
   - name: allocations_sum_to_100_per_target
     type: assertion
     description: "Total allocation per target should sum to approximately 100%"

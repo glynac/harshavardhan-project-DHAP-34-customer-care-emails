@@ -9,7 +9,7 @@ tests:
     description: "Required columns must not be NULL"
     severity: error
     query: |
-      SELECT 
+      SELECT
         countIf(contact_id IS NULL) as null_contact_id,
         countIf(contact_id = '') as empty_contact_id,
         countIf(glynac_organization_id IS NULL) as null_org_id,
@@ -27,7 +27,7 @@ tests:
       null_contact_status: 0
       empty_contact_status: 0
       null_processing_date: 0
-  
+
   - name: contact_id_unique_per_org_per_partition
     type: uniqueness
     description: "contact_id should be unique per org per processing_date (after dedup)"
@@ -39,7 +39,7 @@ tests:
       GROUP BY contact_id, glynac_organization_id, processing_date
       HAVING cnt > 1
     expect_empty: true
-  
+
   - name: all_contacts_exist_in_bronze
     type: referential_integrity
     description: "All Silver contacts should exist in Bronze source"
@@ -55,7 +55,7 @@ tests:
         AND b.contact_id IS NULL
     expect:
       orphaned_contacts: 0
-  
+
   - name: valid_is_primary_contact_values
     type: accepted_values
     description: "is_primary_contact must be 0 or 1"
@@ -67,7 +67,7 @@ tests:
         AND is_primary_contact NOT IN (0, 1)
     expect:
       invalid_count: 0
-  
+
   - name: valid_email_format
     type: assertion
     description: "Email should contain @ and . when present"
@@ -80,7 +80,7 @@ tests:
         AND (email NOT LIKE '%@%.%')
     expect:
       invalid_count: 0
-  
+
   - name: first_or_last_name_present
     type: assertion
     description: "Contact should have at least first name or last name"
@@ -93,7 +93,7 @@ tests:
         AND last_name = ''
     expect:
       invalid_count: 0
-  
+
   - name: customer_id_not_empty
     type: assertion
     description: "Customer ID should not be empty"
@@ -105,7 +105,7 @@ tests:
         AND (customer_id IS NULL OR customer_id = '')
     expect:
       invalid_count: 0
-  
+
   - name: owner_id_not_empty
     type: assertion
     description: "Owner ID should not be empty"
@@ -117,7 +117,7 @@ tests:
         AND (owner_id IS NULL OR owner_id = '')
     expect:
       invalid_count: 0
-  
+
   - name: created_date_not_future
     type: assertion
     description: "Created date should not be in the future"
@@ -129,7 +129,7 @@ tests:
         AND created_date > now()
     expect:
       invalid_count: 0
-  
+
   - name: modified_date_after_created
     type: assertion
     description: "Modified date should be after or equal to created date"
@@ -143,7 +143,7 @@ tests:
         AND modified_date < created_date
     expect:
       invalid_count: 0
-  
+
   - name: contact_status_not_empty
     type: assertion
     description: "Contact status should not be empty"
@@ -155,7 +155,7 @@ tests:
         AND (contact_status IS NULL OR contact_status = '')
     expect:
       invalid_count: 0
-  
+
   - name: valid_phone_format
     type: assertion
     description: "Phone should have minimum length when present"
@@ -168,7 +168,7 @@ tests:
         AND length(phone) < 7
     expect:
       invalid_count: 0
-  
+
   - name: valid_mobile_format
     type: assertion
     description: "Mobile should have minimum length when present"

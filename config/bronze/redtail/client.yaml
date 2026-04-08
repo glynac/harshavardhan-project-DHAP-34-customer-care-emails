@@ -88,7 +88,7 @@ schema:
       type: String
     - name: processing_date
       type: Date
-      
+
 validation:
   enabled: true
   checks:

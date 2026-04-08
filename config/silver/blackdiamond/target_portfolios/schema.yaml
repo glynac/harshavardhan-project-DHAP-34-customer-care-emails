@@ -9,7 +9,7 @@ metadata:
   description: |
     Cleaned and transformed Black Diamond target portfolio assignment records from Bronze layer.
     Links allocation targets to portfolios for portfolio-level rebalancing and compliance monitoring.
-  
+
   owner: data-team
   domain: blackdiamond
   tags:
@@ -41,7 +41,7 @@ clickhouse:
     - portfolio_id
   ttl: "processing_date + INTERVAL 2555 DAY"
   settings:
-    index_granularity: 8192  
+    index_granularity: 8192
   indexes:
     - name: target_id_idx
       expression: target_id
@@ -58,40 +58,40 @@ columns:
     nullable: false
     description: "Target allocation identifier"
     example: "TARGET-12345"
-    
+
   - name: portfolio_id
     type: String
     nullable: false
     description: "Portfolio identifier assigned to target"
     example: "PORT-67890"
-    
+
   - name: glynac_organization_id
     type: LowCardinality(String)
     nullable: false
     description: "Organization identifier for data isolation"
     example: "org-abc123"
-    
+
   - name: processing_date
     type: Date
     nullable: false
     description: "Date when data was processed (partition key)"
     partition_key: true
     example: "2025-11-18"
-    
+
   - name: _loaded_at
     type: DateTime
     nullable: false
     description: "Timestamp when loaded into Silver layer"
     system_column: true
     example: "2025-11-18 15:30:45"
-    
+
   - name: _source_table
     type: String
     nullable: false
     description: "Source table name"
     system_column: true
     example: "blackdiamond.target_portfolios_raw"
-    
+
   - name: _source_timestamp
     type: Nullable(Date)
     nullable: true

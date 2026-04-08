@@ -6,7 +6,7 @@ tests:
     description: "Required columns must not be NULL"
     severity: error
     query: |
-      SELECT 
+      SELECT
         countIf(entity_id IS NULL) as null_entity_id,
         countIf(entity_id = '') as empty_entity_id,
         countIf(value IS NULL) as null_value,
@@ -24,7 +24,7 @@ tests:
       null_org_id: 0
       empty_org_id: 0
       null_processing_date: 0
-  
+
   - name: outside_identifier_unique_per_partition
     type: uniqueness
     description: "Outside identifier should be unique per entity_id, label, value, and processing_date (after dedup)"
@@ -36,7 +36,7 @@ tests:
       GROUP BY glynac_organization_id, entity_id, label, value, processing_date
       HAVING cnt > 1
     expect_empty: true
-  
+
   - name: all_outside_identifiers_exist_in_bronze
     type: referential_integrity
     description: "All Silver outside identifiers should exist in Bronze source"
@@ -54,7 +54,7 @@ tests:
         AND b.entity_id IS NULL
     expect:
       orphaned_records: 0
-  
+
   - name: valid_entity_types
     type: accepted_values
     description: "Entity types should be from known set"

@@ -8,7 +8,7 @@ metadata:
   description: |
     Cleaned and transformed Black Diamond portfolio group members mapping from Bronze layer.
     Links portfolios to portfolio groups for organizational grouping and reporting.
-  
+
   owner: data-team
   domain: blackdiamond
   tags:
@@ -38,7 +38,7 @@ clickhouse:
     - portfolio_id
   ttl: "processing_date + INTERVAL 2555 DAY"
   settings:
-    index_granularity: 8192  
+    index_granularity: 8192
   indexes:
     - name: portfolio_id_idx
       expression: portfolio_id
@@ -52,41 +52,41 @@ columns:
     description: "Portfolio group ID (foreign key)"
     primary_key: true
     example: "150001"
-    
+
   - name: portfolio_id
     type: String
     nullable: false
     description: "Portfolio ID (foreign key)"
     primary_key: true
     example: "2000001"
-    
+
   - name: glynac_organization_id
     type: LowCardinality(String)
     nullable: false
     description: "Organization identifier for data isolation"
     example: "org-abc123"
-    
+
   - name: processing_date
     type: Date
     nullable: false
     description: "Date when data was processed (partition key)"
     partition_key: true
     example: "2025-11-18"
-    
+
   - name: _loaded_at
     type: DateTime
     nullable: false
     description: "Timestamp when loaded into Silver layer"
     system_column: true
     example: "2025-11-18 15:30:45"
-    
+
   - name: _source_table
     type: String
     nullable: false
     description: "Source table name"
     system_column: true
     example: "blackdiamond.portfolio_group_members_raw"
-    
+
   - name: _source_timestamp
     type: Nullable(Date)
     nullable: true

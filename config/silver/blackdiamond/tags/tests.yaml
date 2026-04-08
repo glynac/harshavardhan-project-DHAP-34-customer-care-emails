@@ -6,7 +6,7 @@ tests:
     description: "Required columns must not be NULL"
     severity: error
     query: |
-      SELECT 
+      SELECT
         countIf(entity_type IS NULL) as null_entity_type,
         countIf(entity_type = '') as empty_entity_type,
         countIf(entity_id IS NULL) as null_entity_id,
@@ -28,7 +28,7 @@ tests:
       null_org_id: 0
       empty_org_id: 0
       null_processing_date: 0
-  
+
   - name: tag_unique_per_partition
     type: uniqueness
     description: "Entity-Type-ID-Name combination should be unique per processing_date (after dedup)"
@@ -40,7 +40,7 @@ tests:
       GROUP BY entity_type, entity_id, name, processing_date
       HAVING cnt > 1
     expect_empty: true
-  
+
   - name: all_tags_exist_in_bronze
     type: referential_integrity
     description: "All Silver tags should exist in Bronze source"
@@ -57,7 +57,7 @@ tests:
         AND b.entity_type IS NULL
     expect:
       orphaned_tags: 0
-  
+
   - name: entity_type_valid_values
     type: assertion
     description: "Entity types should be from expected domain"
@@ -67,12 +67,12 @@ tests:
       FROM blackdiamond_silver.tags
       WHERE processing_date = toDate('{{ ds }}')
         AND entity_type NOT IN (
-          'Account', 'Portfolio', 'Relationship', 'Contact', 
+          'Account', 'Portfolio', 'Relationship', 'Contact',
           'PortfolioGroup', 'Team', 'User', 'Holding', 'Transaction'
         )
       GROUP BY entity_type
     expect_empty: true
-  
+
   - name: tag_value_populated
     type: assertion
     description: "Tags should have non-empty values when name is present"
@@ -85,13 +85,13 @@ tests:
         AND value = ''
     expect:
       invalid_count: 0
-  
+
   - name: tag_distribution_by_entity_type
     type: assertion
     description: "Monitor tag usage across entity types"
     severity: info
     query: |
-      SELECT 
+      SELECT
         entity_type,
         count() as tag_count,
         count(DISTINCT entity_id) as tagged_entities,
@@ -102,13 +102,13 @@ tests:
       ORDER BY tag_count DESC
     expect_greater_than:
       tag_count: 0
-  
+
   - name: common_tag_names
     type: assertion
     description: "Track most commonly used tag names"
     severity: info
     query: |
-      SELECT 
+      SELECT
         name,
         count() as usage_count,
         count(DISTINCT entity_type) as entity_types_using
@@ -119,7 +119,7 @@ tests:
       LIMIT 20
     expect_greater_than:
       usage_count: 0
-  
+
   - name: account_tags_referential_integrity
     type: referential_integrity
     description: "Account entity IDs should exist in accounts table"
@@ -136,7 +136,7 @@ tests:
         AND a.id IS NULL
     expect:
       orphaned_account_tags: 0
-  
+
   - name: portfolio_tags_referential_integrity
     type: referential_integrity
     description: "Portfolio entity IDs should exist in portfolios table"
@@ -153,7 +153,7 @@ tests:
         AND p.id IS NULL
     expect:
       orphaned_portfolio_tags: 0
-  
+
   - name: relationship_tags_referential_integrity
     type: referential_integrity
     description: "Relationship entity IDs should exist in relationships table"

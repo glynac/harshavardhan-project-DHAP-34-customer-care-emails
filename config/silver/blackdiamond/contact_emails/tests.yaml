@@ -6,7 +6,7 @@ tests:
     description: "Required columns must not be NULL"
     severity: error
     query: |
-      SELECT 
+      SELECT
         countIf(contact_id IS NULL) as null_contact_id,
         countIf(contact_id = '') as empty_contact_id,
         countIf(email IS NULL) as null_email,
@@ -24,7 +24,7 @@ tests:
       null_org_id: 0
       empty_org_id: 0
       null_processing_date: 0
-  
+
   - name: contact_email_unique_per_partition
     type: uniqueness
     description: "Contact email should be unique per contact_id, email, and processing_date (after dedup)"
@@ -36,7 +36,7 @@ tests:
       GROUP BY glynac_organization_id, contact_id, email, processing_date
       HAVING cnt > 1
     expect_empty: true
-  
+
   - name: all_contact_emails_exist_in_bronze
     type: referential_integrity
     description: "All Silver contact emails should exist in Bronze source"
@@ -53,7 +53,7 @@ tests:
         AND b.contact_id IS NULL
     expect:
       orphaned_records: 0
-  
+
   - name: valid_email_format
     type: assertion
     description: "Email addresses should contain @ symbol"

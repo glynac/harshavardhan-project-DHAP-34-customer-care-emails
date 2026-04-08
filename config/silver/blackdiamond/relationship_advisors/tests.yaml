@@ -6,7 +6,7 @@ tests:
     description: "Required columns must not be NULL"
     severity: error
     query: |
-      SELECT 
+      SELECT
         countIf(relationship_id IS NULL) as null_relationship_id,
         countIf(relationship_id = '') as empty_relationship_id,
         countIf(firm_user_id IS NULL) as null_firm_user_id,
@@ -22,7 +22,7 @@ tests:
       null_org_id: 0
       empty_org_id: 0
       null_processing_date: 0
-  
+
   - name: relationship_advisor_unique_per_partition
     type: uniqueness
     description: "Relationship-Advisor pair should be unique per processing_date (after dedup)"
@@ -34,7 +34,7 @@ tests:
       GROUP BY relationship_id, firm_user_id, processing_date
       HAVING cnt > 1
     expect_empty: true
-  
+
   - name: relationships_exist
     type: referential_integrity
     description: "All relationship_ids must exist in relationships table"
@@ -50,7 +50,7 @@ tests:
         AND r.id IS NULL
     expect:
       orphaned_relationships: 0
-  
+
   - name: advisors_exist
     type: referential_integrity
     description: "All firm_user_ids must exist in users table"
@@ -66,7 +66,7 @@ tests:
         AND u.id IS NULL
     expect:
       orphaned_advisors: 0
-  
+
   - name: primary_advisor_uniqueness
     type: assertion
     description: "Each relationship should have at most one primary advisor"
@@ -83,7 +83,7 @@ tests:
       )
     expect:
       invalid_count: 0
-  
+
   - name: all_mappings_exist_in_bronze
     type: referential_integrity
     description: "All Silver mappings should exist in Bronze source"
@@ -99,7 +99,7 @@ tests:
         AND b.relationship_id IS NULL
     expect:
       orphaned_mappings: 0
-  
+
   - name: all_relationships_have_advisor
     type: assertion
     description: "All relationships should have at least one advisor assigned"

@@ -9,7 +9,7 @@ tests:
     description: "Required columns must not be NULL"
     severity: error
     query: |
-      SELECT 
+      SELECT
         countIf(rec_id IS NULL) as null_rec_id,
         countIf(rec_id = 0) as zero_rec_id,
         countIf(prospect_id IS NULL) as null_prospect_id,
@@ -29,7 +29,7 @@ tests:
       null_org_id: 0
       empty_org_id: 0
       null_processing_date: 0
-  
+
   - name: rec_id_unique_per_partition
     type: uniqueness
     description: "rec_id should be unique per processing_date (after dedup)"
@@ -41,7 +41,7 @@ tests:
       GROUP BY rec_id, processing_date
       HAVING cnt > 1
     expect_empty: true
-  
+
   - name: prospect_id_unique_per_partition
     type: uniqueness
     description: "prospect_id should be unique per processing_date (after dedup)"
@@ -53,7 +53,7 @@ tests:
       GROUP BY prospect_id, processing_date
       HAVING cnt > 1
     expect_empty: true
-  
+
   - name: all_prospects_exist_in_bronze
     type: referential_integrity
     description: "All Silver prospects should exist in Bronze source"
@@ -68,7 +68,7 @@ tests:
         AND b.rec_id IS NULL
     expect:
       orphaned_prospects: 0
-  
+
   - name: valid_status_normalized
     type: accepted_values
     description: "status_normalized must be in allowed list"
@@ -80,7 +80,7 @@ tests:
         AND status_normalized NOT IN ('qualified', 'active', 'converted', 'closed', 'inactive', 'lost')
     expect:
       invalid_count: 0
-  
+
   - name: valid_stage_normalized
     type: accepted_values
     description: "stage_normalized must be in allowed list"
@@ -92,7 +92,7 @@ tests:
         AND stage_normalized NOT IN ('discovery', 'qualification', 'proposal', 'negotiation', 'closed_won', 'closed_lost', 'contract')
     expect:
       invalid_count: 0
-  
+
   - name: expected_revenue_non_negative
     type: assertion
     description: "Expected revenue should not be negative"
@@ -104,7 +104,7 @@ tests:
         AND expected_revenue < 0
     expect:
       invalid_count: 0
-  
+
   - name: expected_revenue_reasonable_range
     type: assertion
     description: "Expected revenue should be in reasonable range (< $100 million)"
@@ -116,7 +116,7 @@ tests:
         AND expected_revenue > 100000000
     expect:
       invalid_count: 0
-  
+
   - name: probability_valid_range
     type: assertion
     description: "Probability should be between 0 and 100"
@@ -128,7 +128,7 @@ tests:
         AND (probability < 0 OR probability > 100)
     expect:
       invalid_count: 0
-  
+
   - name: expected_close_date_reasonable_future
     type: assertion
     description: "Expected close date should not be too far in future (< 5 years)"
@@ -141,7 +141,7 @@ tests:
         AND expected_close_date > now() + INTERVAL 5 YEAR
     expect:
       invalid_count: 0
-  
+
   - name: expected_close_date_after_rec_add
     type: assertion
     description: "Expected close date should be after record creation"
@@ -155,7 +155,7 @@ tests:
         AND expected_close_date < rec_add
     expect:
       invalid_count: 0
-  
+
   - name: closed_won_stage_consistency
     type: assertion
     description: "Closed won stage should have status as converted or closed"
@@ -168,7 +168,7 @@ tests:
         AND status_normalized NOT IN ('converted', 'closed')
     expect:
       invalid_count: 0
-  
+
   - name: closed_lost_stage_consistency
     type: assertion
     description: "Closed lost stage should have status as lost or closed"
@@ -181,7 +181,7 @@ tests:
         AND status_normalized NOT IN ('lost', 'closed', 'inactive')
     expect:
       invalid_count: 0
-  
+
   - name: closed_won_probability_high
     type: assertion
     description: "Closed won prospects should have probability of 100"
@@ -194,7 +194,7 @@ tests:
         AND probability != 100
     expect:
       invalid_count: 0
-  
+
   - name: closed_lost_probability_low
     type: assertion
     description: "Closed lost prospects should have probability of 0"
@@ -207,7 +207,7 @@ tests:
         AND probability != 0
     expect:
       invalid_count: 0
-  
+
   - name: active_prospects_have_revenue
     type: assertion
     description: "Active prospects should typically have expected_revenue > 0"
@@ -220,7 +220,7 @@ tests:
         AND expected_revenue = 0
     expect:
       invalid_count: 0
-  
+
   - name: active_prospects_have_close_date
     type: assertion
     description: "Active prospects should have expected close date"
@@ -233,7 +233,7 @@ tests:
         AND expected_close_date IS NULL
     expect:
       invalid_count: 0
-  
+
   - name: rec_edit_after_rec_add
     type: assertion
     description: "Edit timestamp should be after or equal to add timestamp"
@@ -247,7 +247,7 @@ tests:
         AND rec_edit < rec_add
     expect:
       invalid_count: 0
-  
+
   - name: rec_add_not_future
     type: assertion
     description: "Record add date should not be in the future"
@@ -259,7 +259,7 @@ tests:
         AND rec_add > now()
     expect:
       invalid_count: 0
-  
+
   - name: rec_add_reasonable
     type: assertion
     description: "Record add date should be reasonable (within last 20 years)"
@@ -272,7 +272,7 @@ tests:
         AND rec_add < now() - INTERVAL 20 YEAR
     expect:
       invalid_count: 0
-  
+
   - name: valid_sources
     type: accepted_values
     description: "Prospect source should be valid"

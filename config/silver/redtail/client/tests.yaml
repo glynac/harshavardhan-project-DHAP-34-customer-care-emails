@@ -9,7 +9,7 @@ tests:
     description: "Required columns must not be NULL"
     severity: error
     query: |
-      SELECT 
+      SELECT
         countIf(rec_id IS NULL) as null_rec_id,
         countIf(rec_id = 0) as zero_rec_id,
         countIf(client_id IS NULL) as null_client_id,
@@ -29,7 +29,7 @@ tests:
       null_org_id: 0
       empty_org_id: 0
       null_processing_date: 0
-  
+
   - name: rec_id_unique_per_partition
     type: uniqueness
     description: "rec_id should be unique per processing_date (after dedup)"
@@ -41,7 +41,7 @@ tests:
       GROUP BY rec_id, processing_date
       HAVING cnt > 1
     expect_empty: true
-  
+
   - name: client_id_unique_per_partition
     type: uniqueness
     description: "client_id should be unique per processing_date (after dedup)"
@@ -53,7 +53,7 @@ tests:
       GROUP BY client_id, processing_date
       HAVING cnt > 1
     expect_empty: true
-  
+
   - name: all_clients_exist_in_bronze
     type: referential_integrity
     description: "All Silver clients should exist in Bronze source"
@@ -68,7 +68,7 @@ tests:
         AND b.rec_id IS NULL
     expect:
       orphaned_clients: 0
-  
+
   - name: valid_status_normalized
     type: accepted_values
     description: "status_normalized must be in allowed list"
@@ -80,7 +80,7 @@ tests:
         AND status_normalized NOT IN ('active', 'inactive', 'archived', 'prospect')
     expect:
       invalid_count: 0
-  
+
   - name: valid_client_types
     type: accepted_values
     description: "Client type should be valid"
@@ -93,7 +93,7 @@ tests:
         AND client_type NOT IN ('Individual', 'Corporate', 'Trust', 'Partnership', 'Foundation', 'Estate', 'Joint')
     expect:
       invalid_count: 0
-  
+
   - name: assets_under_management_non_negative
     type: assertion
     description: "Assets under management should not be negative"
@@ -105,7 +105,7 @@ tests:
         AND assets_under_management < 0
     expect:
       invalid_count: 0
-  
+
   - name: assets_under_management_reasonable_range
     type: assertion
     description: "AUM should be in reasonable range (< $1 billion per client)"
@@ -117,7 +117,7 @@ tests:
         AND assets_under_management > 1000000000
     expect:
       invalid_count: 0
-  
+
   - name: onboarding_date_not_future
     type: assertion
     description: "Onboarding date should not be in the future"
@@ -129,7 +129,7 @@ tests:
         AND onboarding_date > now()
     expect:
       invalid_count: 0
-  
+
   - name: onboarding_date_reasonable
     type: assertion
     description: "Onboarding date should be reasonable (within last 50 years)"
@@ -142,7 +142,7 @@ tests:
         AND onboarding_date < now() - INTERVAL 50 YEAR
     expect:
       invalid_count: 0
-  
+
   - name: review_date_after_onboarding
     type: assertion
     description: "Review date should be after onboarding date"
@@ -156,7 +156,7 @@ tests:
         AND review_date < onboarding_date
     expect:
       invalid_count: 0
-  
+
   - name: review_date_reasonable_future
     type: assertion
     description: "Review date should not be more than 5 years in future"
@@ -169,7 +169,7 @@ tests:
         AND review_date > now() + INTERVAL 5 YEAR
     expect:
       invalid_count: 0
-  
+
   - name: rec_edit_after_rec_add
     type: assertion
     description: "Edit timestamp should be after or equal to add timestamp"
@@ -183,7 +183,7 @@ tests:
         AND rec_edit < rec_add
     expect:
       invalid_count: 0
-  
+
   - name: valid_service_levels
     type: accepted_values
     description: "Service level should be valid"
@@ -196,7 +196,7 @@ tests:
         AND service_level NOT IN ('Premium', 'Standard', 'Basic', 'VIP', 'Executive', 'Elite')
     expect:
       invalid_count: 0
-  
+
   - name: valid_risk_profile
     type: accepted_values
     description: "Risk profile should be valid"
@@ -209,7 +209,7 @@ tests:
         AND risk_profile NOT IN ('Conservative', 'Moderate', 'Aggressive', 'Moderately Conservative', 'Moderately Aggressive')
     expect:
       invalid_count: 0
-  
+
   - name: active_clients_have_aum
     type: assertion
     description: "Active clients should typically have AUM > 0"
@@ -222,7 +222,7 @@ tests:
         AND assets_under_management = 0
     expect:
       invalid_count: 0
-  
+
   - name: client_number_format_valid
     type: assertion
     description: "Client number should not be empty for active clients"

@@ -10,7 +10,7 @@ metadata:
     Cleaned and transformed Redtail prospect data from Bronze layer.
     Represents sales prospects with status, stage, source, expected revenue,
     probability, and expected close dates for pipeline management.
-  
+
   owner: data-team
   domain: redtail
   tags:
@@ -46,7 +46,7 @@ clickhouse:
     - rec_id
   ttl: "processing_date + INTERVAL 2555 DAY"
   settings:
-    index_granularity: 8192  
+    index_granularity: 8192
   indexes:
     - name: prospect_id_idx
       expression: prospect_id
@@ -76,66 +76,66 @@ columns:
     description: "Redtail internal record ID (primary key)"
     primary_key: true
     example: 12345
-    
+
   - name: glynac_organization_id
     type: String
     nullable: false
     description: "Organization identifier for data isolation"
     example: "org-abc123"
-    
+
   # Prospect identifiers
   - name: prospect_id
     type: Int32
     nullable: false
     description: "Unique prospect identifier"
     example: 98765
-    
+
   - name: contact_id
     type: Int32
     nullable: false
     description: "Foreign key to contact record"
     example: 42
-    
+
   - name: prospect_number
     type: String
     nullable: false
     description: "Prospect reference number"
     pii: true
     example: "PROS-2025-001"
-    
+
   # Prospect management
   - name: prospect_status
     type: String
     nullable: false
     description: "Current status of prospect (Qualified, Active, Converted, Closed, Inactive, Lost)"
     example: "Qualified"
-    
+
   - name: status_normalized
     type: LowCardinality(String)
     nullable: false
     description: "Normalized status (qualified/active/converted/closed/inactive/lost)"
     allowed_values: [qualified, active, converted, closed, inactive, lost]
     example: "qualified"
-    
+
   - name: stage
     type: String
     nullable: false
     description: "Sales stage (Discovery, Qualification, Proposal, Negotiation, Closed Won, Closed Lost, Contract)"
     example: "Proposal"
-    
+
   - name: stage_normalized
     type: LowCardinality(String)
     nullable: false
     description: "Normalized stage (discovery/qualification/proposal/negotiation/closed_won/closed_lost/contract)"
     allowed_values: [discovery, qualification, proposal, negotiation, closed_won, closed_lost, contract]
     example: "proposal"
-    
+
   - name: source
     type: String
     nullable: false
     description: "Prospect source/origin (Website, Referral, Event, etc.)"
     example: "Referral"
-    
+
   # Financial data
   - name: expected_revenue
     type: Decimal64(2)
@@ -143,20 +143,20 @@ columns:
     description: "Expected revenue from this prospect"
     pii: true
     example: 150000.00
-    
+
   - name: probability
     type: Int32
     nullable: false
     description: "Probability of closing as percentage (0-100)"
     example: 75
-    
+
   # Important dates
   - name: expected_close_date
     type: Nullable(DateTime64(3))
     nullable: true
     description: "Expected date to close this prospect"
     example: "2026-01-15 00:00:00.000"
-    
+
   # Notes
   - name: notes
     type: String
@@ -164,58 +164,58 @@ columns:
     description: "Additional notes about the prospect"
     pii: true
     example: "High potential client, interested in comprehensive wealth management"
-    
+
   # Audit fields
   - name: rec_add
     type: Nullable(DateTime64(3))
     nullable: true
     description: "Timestamp when record was added in Redtail"
     example: "2025-10-28 10:30:00.000"
-    
+
   - name: rec_edit
     type: Nullable(DateTime64(3))
     nullable: true
     description: "Timestamp when record was last edited in Redtail"
     example: "2025-11-28 14:20:00.000"
-    
+
   - name: rec_add_user
     type: Int32
     nullable: false
     description: "User ID who created the record"
     example: 7
-    
+
   - name: rec_edit_user
     type: Int32
     nullable: false
     description: "User ID who last edited the record"
     example: 7
-    
+
   # Batch metadata
   - name: scan_id
     type: String
     nullable: false
     description: "Unique identifier for the batch run"
     example: "scan_20251128_143022"
-    
+
   - name: batch_number
     type: Int32
     nullable: false
     description: "Sequential batch number in the scan"
     example: 1
-    
+
   - name: processing_date
     type: Date
     nullable: false
     description: "Date when data was processed (partition key)"
     partition_key: true
     example: "2025-11-28"
-    
+
   - name: processing_timestamp
     type: Nullable(DateTime64(3))
     nullable: true
     description: "Timestamp when Flink processed this record"
     example: "2025-11-28 14:30:22.123"
-    
+
   # System columns
   - name: _loaded_at
     type: DateTime
@@ -223,14 +223,14 @@ columns:
     description: "Timestamp when loaded into Silver layer"
     system_column: true
     example: "2025-11-28 15:30:45"
-    
+
   - name: _source_table
     type: String
     nullable: false
     description: "Source table name"
     system_column: true
     example: "redtail.prospect_raw"
-    
+
   - name: _source_timestamp
     type: Nullable(DateTime64(3))
     nullable: true

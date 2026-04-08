@@ -8,7 +8,7 @@ metadata:
   description: |
     Cleaned and transformed Black Diamond contact employment records from Bronze layer.
     Contains employment history including employer, title, occupation, and employment dates.
-  
+
   owner: data-team
   domain: blackdiamond
   tags:
@@ -45,7 +45,7 @@ clickhouse:
     - contact_id
   ttl: "processing_date + INTERVAL 2555 DAY"
   settings:
-    index_granularity: 8192  
+    index_granularity: 8192
   indexes:
     - name: occupation_idx
       expression: occupation
@@ -63,74 +63,74 @@ columns:
     description: "Contact identifier"
     pii: true
     example: "CNT-12345"
-    
+
   - name: employer_name
     type: String
     nullable: true
     description: "Employer name"
     pii: true
     example: Ashley Larson⟦P:879a2175⟧
-    
+
   - name: title
     type: String
     nullable: true
     description: "Job title"
     pii: true
     example: Teacher
-    
+
   - name: occupation
     type: String
     nullable: false
     description: "Occupation description"
     pii: true
     example: "Financial Advisor"
-    
+
   - name: start_date
     type: Nullable(DateTime64(3))
     nullable: true
     description: "Employment start date"
     example: "2020-01-15 00:00:00.000"
-    
+
   - name: end_date
     type: Nullable(DateTime64(3))
     nullable: true
     description: "Employment end date"
     example: null
-    
+
   - name: is_current
     type: Bool
     nullable: false
     description: "Current employment flag (1=yes, 0=no)"
     allowed_values: [0, 1]
     example: 1
-    
+
   - name: glynac_organization_id
     type: LowCardinality(String)
     nullable: false
     description: "Organization identifier for data isolation"
     example: "org-abc123"
-    
+
   - name: processing_date
     type: Date
     nullable: false
     description: "Date when data was processed (partition key)"
     partition_key: true
     example: "2025-11-18"
-    
+
   - name: _loaded_at
     type: DateTime
     nullable: false
     description: "Timestamp when loaded into Silver layer"
     system_column: true
     example: "2025-11-18 15:30:45"
-    
+
   - name: _source_table
     type: String
     nullable: false
     description: "Source table name"
     system_column: true
     example: "blackdiamond.contact_employments_raw"
-    
+
   - name: _source_timestamp
     type: Nullable(Date)
     nullable: true

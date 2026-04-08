@@ -8,7 +8,7 @@ metadata:
   description: |
     Cleaned and transformed Black Diamond client login records from Bronze layer.
     Tracks user login activity including timestamps, IP addresses, and device information.
-  
+
   owner: data-team
   domain: blackdiamond
   tags:
@@ -43,7 +43,7 @@ clickhouse:
     - user_id
   ttl: "processing_date + INTERVAL 2555 DAY"
   settings:
-    index_granularity: 8192  
+    index_granularity: 8192
   indexes:
     - name: login_date_idx
       expression: login_date
@@ -61,53 +61,53 @@ columns:
     description: "Black Diamond user/client ID"
     pii: true
     example: 12345
-    
+
   - name: login_date
     type: Nullable(DateTime64(3))
     nullable: true
     description: "Login timestamp"
     example: "2025-01-15 14:23:45.000"
-    
+
   - name: ip_address
     type: String
     nullable: true
     description: "IP address of login (encoded as integer)"
     pii: true
     example: MASKED_IP⟦IP:a9218468⟧
-    
+
   - name: device
     type: String
     nullable: true
     description: "Device identifier or type code"
     example: Iphone 17
-    
+
   - name: glynac_organization_id
     type: LowCardinality(String)
     nullable: false
     description: "Organization identifier for data isolation"
     example: "org-abc123"
-    
+
   - name: processing_date
     type: Date
     nullable: false
     description: "Date when data was processed (partition key)"
     partition_key: true
     example: "2025-11-18"
-    
+
   - name: _loaded_at
     type: DateTime
     nullable: false
     description: "Timestamp when loaded into Silver layer"
     system_column: true
     example: "2025-11-18 15:30:45"
-    
+
   - name: _source_table
     type: String
     nullable: false
     description: "Source table name"
     system_column: true
     example: "blackdiamond.client_logins_raw"
-    
+
   - name: _source_timestamp
     type: Nullable(Date)
     nullable: true

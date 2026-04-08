@@ -10,7 +10,7 @@ metadata:
     Cleaned and transformed Redtail net worth data from Bronze layer.
     Represents detailed financial position statements with assets, liabilities,
     and net worth calculations for contacts at specific points in time.
-  
+
   owner: data-team
   domain: redtail
   tags:
@@ -59,7 +59,7 @@ clickhouse:
     - rec_id
   ttl: "processing_date + INTERVAL 2555 DAY"
   settings:
-    index_granularity: 8192  
+    index_granularity: 8192
   indexes:
     - name: record_id_idx
       expression: record_id
@@ -81,26 +81,26 @@ columns:
     description: "Redtail internal record ID (primary key)"
     primary_key: true
     example: 12345
-    
+
   - name: glynac_organization_id
     type: String
     nullable: false
     description: "Organization identifier for data isolation"
     example: "org-abc123"
-    
+
   - name: contact_id
     type: Int32
     nullable: false
     description: "Foreign key to contact record"
     example: 42
-    
+
   # As of date
   - name: as_of_date
     type: Nullable(DateTime64(3))
     nullable: true
     description: "Date this net worth statement is effective as of"
     example: "2025-11-30 00:00:00.000"
-    
+
   # Assets
   - name: cash_and_equivalents
     type: Decimal64(2)
@@ -108,56 +108,56 @@ columns:
     description: "Cash and cash equivalent assets"
     pii: true
     example: 250000.00
-    
+
   - name: investments
     type: Decimal64(2)
     nullable: false
     description: "Investment portfolio value"
     pii: true
     example: 1500000.00
-    
+
   - name: retirement_accounts
     type: Decimal64(2)
     nullable: false
     description: "Retirement account balances (IRA, 401k, etc.)"
     pii: true
     example: 800000.00
-    
+
   - name: real_estate
     type: Decimal64(2)
     nullable: false
     description: "Real estate property values"
     pii: true
     example: 1200000.00
-    
+
   - name: business_interests
     type: Decimal64(2)
     nullable: false
     description: "Business ownership and interests value"
     pii: true
     example: 500000.00
-    
+
   - name: personal_property
     type: Decimal64(2)
     nullable: false
     description: "Personal property value (vehicles, jewelry, etc.)"
     pii: true
     example: 150000.00
-    
+
   - name: other_assets
     type: Decimal64(2)
     nullable: false
     description: "Other miscellaneous assets"
     pii: true
     example: 50000.00
-    
+
   - name: total_assets
     type: Decimal64(2)
     nullable: false
     description: "Total of all assets"
     pii: true
     example: 4450000.00
-    
+
   # Liabilities
   - name: short_term_liabilities
     type: Decimal64(2)
@@ -165,35 +165,35 @@ columns:
     description: "Short-term debts and liabilities"
     pii: true
     example: 25000.00
-    
+
   - name: mortgages
     type: Decimal64(2)
     nullable: false
     description: "Mortgage loan balances"
     pii: true
     example: 600000.00
-    
+
   - name: loans
     type: Decimal64(2)
     nullable: false
     description: "Other loan balances"
     pii: true
     example: 100000.00
-    
+
   - name: other_liabilities
     type: Decimal64(2)
     nullable: false
     description: "Other miscellaneous liabilities"
     pii: true
     example: 25000.00
-    
+
   - name: total_liabilities
     type: Decimal64(2)
     nullable: false
     description: "Total of all liabilities"
     pii: true
     example: 750000.00
-    
+
   # Net worth
   - name: net_worth_amount
     type: Decimal64(2)
@@ -201,7 +201,7 @@ columns:
     description: "Net worth (total_assets - total_liabilities)"
     pii: true
     example: 3700000.00
-    
+
   # Notes
   - name: notes
     type: String
@@ -209,58 +209,58 @@ columns:
     description: "Additional notes about the net worth statement"
     pii: true
     example: "Annual review, real estate values updated based on recent appraisal"
-    
+
   # Audit fields
   - name: rec_add
     type: Nullable(DateTime64(3))
     nullable: true
     description: "Timestamp when record was added in Redtail"
     example: "2025-11-30 10:30:00.000"
-    
+
   - name: rec_edit
     type: Nullable(DateTime64(3))
     nullable: true
     description: "Timestamp when record was last edited in Redtail"
     example: "2025-11-30 14:20:00.000"
-    
+
   - name: rec_add_user
     type: Int32
     nullable: false
     description: "User ID who created the record"
     example: 7
-    
+
   - name: rec_edit_user
     type: Int32
     nullable: false
     description: "User ID who last edited the record"
     example: 7
-    
+
   # Batch metadata
   - name: scan_id
     type: String
     nullable: false
     description: "Unique identifier for the batch run"
     example: "scan_20251128_143022"
-    
+
   - name: batch_number
     type: Int32
     nullable: false
     description: "Sequential batch number in the scan"
     example: 1
-    
+
   - name: processing_date
     type: Date
     nullable: false
     description: "Date when data was processed (partition key)"
     partition_key: true
     example: "2025-11-28"
-    
+
   - name: processing_timestamp
     type: Nullable(DateTime64(3))
     nullable: true
     description: "Timestamp when Flink processed this record"
     example: "2025-11-28 14:30:22.123"
-    
+
   # System columns
   - name: _loaded_at
     type: DateTime
@@ -268,14 +268,14 @@ columns:
     description: "Timestamp when loaded into Silver layer"
     system_column: true
     example: "2025-11-28 15:30:45"
-    
+
   - name: _source_table
     type: String
     nullable: false
     description: "Source table name"
     system_column: true
     example: "redtail.net_worth_raw"
-    
+
   - name: _source_timestamp
     type: Nullable(DateTime64(3))
     nullable: true

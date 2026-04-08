@@ -9,7 +9,7 @@ tests:
     description: "Required columns must not be NULL or empty"
     severity: error
     query: |
-      SELECT 
+      SELECT
         countIf(investment_id IS NULL) as null_investment_id,
         countIf(investment_id = '') as empty_investment_id,
         countIf(glynac_organization_id IS NULL) as null_org_id,

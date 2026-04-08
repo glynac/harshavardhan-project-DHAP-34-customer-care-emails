@@ -10,7 +10,7 @@ metadata:
     Cleaned and transformed Orion lead data from Bronze layer.
     Represents sales leads with contact information, scoring,
     and qualification tracking.
-  
+
   owner: data-team
   domain: orion
   tags:
@@ -50,7 +50,7 @@ clickhouse:
     - glynac_organization_id
   ttl: "processing_date + INTERVAL 2555 DAY"
   settings:
-    index_granularity: 8192  
+    index_granularity: 8192
   indexes:
     - name: lead_status_idx
       expression: lead_status
@@ -76,38 +76,38 @@ columns:
     description: "Unique lead identifier (primary key)"
     primary_key: true
     example: "lead-abc123"
-    
+
   - name: glynac_organization_id
     type: String
     nullable: false
     description: "Organization identifier for data isolation (primary key)"
     example: "org-xyz789"
-    
+
   # Lead classification
   - name: lead_type
     type: String
     nullable: false
     description: "Type of lead"
     example: "inbound"
-    
+
   - name: lead_status
     type: String
     nullable: false
     description: "Current lead status"
     example: "qualified"
-    
+
   - name: lead_source
     type: String
     nullable: false
     description: "Source where lead originated"
     example: "website"
-    
+
   - name: lead_score
     type: Int32
     nullable: false
     description: "Lead qualification score"
     example: 85
-    
+
   # Personal information (PII)
   - name: first_name
     type: String
@@ -115,28 +115,28 @@ columns:
     description: "Lead's first name"
     pii: true
     example: "John"
-    
+
   - name: last_name
     type: String
     nullable: false
     description: "Lead's last name"
     pii: true
     example: "Doe"
-    
+
   - name: email
     type: String
     nullable: false
     description: "Contact email address"
     pii: true
     example: "john.doe@example.com"
-    
+
   - name: phone
     type: String
     nullable: false
     description: "Contact phone number"
     pii: true
     example: "+1-555-0100"
-    
+
   # Company information (PII)
   - name: company
     type: String
@@ -144,52 +144,52 @@ columns:
     description: "Company name"
     pii: true
     example: "Acme Corporation"
-    
+
   - name: job_title
     type: String
     nullable: false
     description: "Job title"
     example: "VP of Sales"
-    
+
   - name: industry
     type: String
     nullable: false
     description: "Industry classification"
     example: "Technology"
-    
+
   # Lead management
   - name: owner_id
     type: String
     nullable: false
     description: "Sales rep who owns the lead"
     example: "usr-def456"
-    
+
   - name: estimated_value
     type: Decimal(15, 2)
     nullable: false
     description: "Estimated deal value"
     pii: true
     example: 50000.00
-    
+
   # Dates
   - name: created_date
     type: Nullable(DateTime64(3))
     nullable: true
     description: "Lead creation date"
     example: "2025-01-10 10:30:00.000"
-    
+
   - name: modified_date
     type: Nullable(DateTime64(3))
     nullable: true
     description: "Last modification date"
     example: "2025-01-13 14:20:00.000"
-    
+
   - name: last_activity_date
     type: Nullable(DateTime64(3))
     nullable: true
     description: "Last activity date"
     example: "2025-01-13 09:15:00.000"
-    
+
   # Batch metadata
   - name: processing_date
     type: Date
@@ -197,13 +197,13 @@ columns:
     description: "Date when data was processed (partition key)"
     partition_key: true
     example: "2025-01-13"
-    
+
   - name: processing_timestamp
     type: Nullable(DateTime64(3))
     nullable: true
     description: "Timestamp when data was processed"
     example: "2025-01-13 14:30:22.123"
-    
+
   # System columns
   - name: _loaded_at
     type: DateTime
@@ -211,14 +211,14 @@ columns:
     description: "Timestamp when loaded into Silver layer"
     system_column: true
     example: "2025-01-13 15:30:45"
-    
+
   - name: _source_table
     type: String
     nullable: false
     description: "Source table name"
     system_column: true
     example: "orion.lead_raw"
-    
+
   - name: _source_timestamp
     type: Nullable(DateTime64(3))
     nullable: true

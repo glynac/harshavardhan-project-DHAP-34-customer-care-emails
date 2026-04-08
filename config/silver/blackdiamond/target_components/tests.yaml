@@ -6,7 +6,7 @@ tests:
     description: "Required columns must not be NULL"
     severity: error
     query: |
-      SELECT 
+      SELECT
         countIf(target_id IS NULL) as null_target_id,
         countIf(target_id = '') as empty_target_id,
         countIf(composition IS NULL) as null_composition,
@@ -24,7 +24,7 @@ tests:
       null_org_id: 0
       empty_org_id: 0
       null_processing_date: 0
-  
+
   - name: target_component_unique_per_partition
     type: uniqueness
     description: "Target-Composition combination should be unique per processing_date (after dedup)"
@@ -36,7 +36,7 @@ tests:
       GROUP BY target_id, composition, processing_date
       HAVING cnt > 1
     expect_empty: true
-  
+
   - name: all_components_exist_in_bronze
     type: referential_integrity
     description: "All Silver components should exist in Bronze source"
@@ -52,7 +52,7 @@ tests:
         AND b.target_id IS NULL
     expect:
       orphaned_components: 0
-  
+
   - name: allocation_range_valid
     type: assertion
     description: "Allocation percentages should be between 0 and 100"
@@ -64,7 +64,7 @@ tests:
         AND (allocation < 0 OR allocation > 100)
     expect:
       invalid_count: 0
-  
+
   - name: allocation_sum_per_target
     type: assertion
     description: "Total allocation per target should sum to approximately 100%"
@@ -72,7 +72,7 @@ tests:
     query: |
       SELECT count() as invalid_count
       FROM (
-        SELECT 
+        SELECT
           target_id,
           sum(allocation) as total_allocation
         FROM blackdiamond_silver.target_components
@@ -82,7 +82,7 @@ tests:
       )
     expect:
       invalid_count: 0
-  
+
   - name: non_negative_allocations
     type: assertion
     description: "Allocations should be non-negative"
@@ -94,7 +94,7 @@ tests:
         AND allocation < 0
     expect:
       invalid_count: 0
-  
+
   - name: zero_allocation_components
     type: assertion
     description: "Monitor components with zero allocation"
@@ -106,13 +106,13 @@ tests:
         AND allocation = 0
     expect_greater_than_or_equal:
       zero_allocation_count: 0
-  
+
   - name: target_composition_diversity
     type: assertion
     description: "Track number of components per target model"
     severity: info
     query: |
-      SELECT 
+      SELECT
         target_id,
         count() as component_count,
         sum(allocation) as total_allocation,
@@ -125,13 +125,13 @@ tests:
       ORDER BY component_count DESC
     expect_greater_than:
       component_count: 0
-  
+
   - name: common_composition_names
     type: assertion
     description: "Track most common composition names across targets"
     severity: info
     query: |
-      SELECT 
+      SELECT
         composition,
         count(DISTINCT target_id) as target_count,
         avg(allocation) as avg_allocation,

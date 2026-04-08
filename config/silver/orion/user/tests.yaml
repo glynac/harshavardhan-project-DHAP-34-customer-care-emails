@@ -9,7 +9,7 @@ tests:
     description: "Required columns must not be NULL"
     severity: error
     query: |
-      SELECT 
+      SELECT
         countIf(user_id IS NULL) as null_user_id,
         countIf(user_id = '') as empty_user_id,
         countIf(glynac_organization_id IS NULL) as null_org_id,

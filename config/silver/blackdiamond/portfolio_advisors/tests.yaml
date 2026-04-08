@@ -6,7 +6,7 @@ tests:
     description: "Required columns must not be NULL"
     severity: error
     query: |
-      SELECT 
+      SELECT
         countIf(portfolio_id IS NULL) as null_portfolio_id,
         countIf(portfolio_id = '') as empty_portfolio_id,
         countIf(advisor_id IS NULL) as null_advisor_id,
@@ -24,7 +24,7 @@ tests:
       null_org_id: 0
       empty_org_id: 0
       null_processing_date: 0
-  
+
   - name: mapping_unique_per_partition
     type: uniqueness
     description: "Each portfolio-advisor pair should be unique per processing_date"
@@ -36,7 +36,7 @@ tests:
       GROUP BY portfolio_id, advisor_id, processing_date
       HAVING cnt > 1
     expect_empty: true
-  
+
   - name: all_mappings_exist_in_bronze
     type: referential_integrity
     description: "All Silver mappings should exist in Bronze source"
@@ -52,7 +52,7 @@ tests:
         AND b.portfolio_id IS NULL
     expect:
       orphaned_mappings: 0
-  
+
   - name: advisors_have_name
     type: assertion
     description: "Advisors should have at least first or last name"

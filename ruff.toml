@@ -47,6 +47,7 @@ ignore = [
     "T201",      # print in checklist test
     "PTH123",    # open() in tests
     "S105",      # hardcoded password — test fixtures
+    "RUF012",    # mutable class attributes — OK for test constants
 ]
 "utils/**" = [
     "E402",
@@ -55,6 +56,8 @@ ignore = [
     "PTH",
     "ERA001",
     "PL",
+    "RUF012",    # mutable class attributes — OK for validator constants
+    "SIM102",    # nested if — intentional guard pattern in validators
 ]
 
 [lint.isort]

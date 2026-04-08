@@ -43,7 +43,7 @@ airflow:
   # NOTE: Use ${VAR_NAME} to reference Airflow Variables
   email_recipients:
     - "${EMAIL_RECIPIENTS}"
-  
+
   pools:
     bronze_pool:
       slots: 5

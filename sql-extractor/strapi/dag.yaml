@@ -1,3 +1,4 @@
+version: "1.0"
 # Strapi Database Extraction - DAG Configuration
 # Tasks are defined in separate task_*.yaml files
 

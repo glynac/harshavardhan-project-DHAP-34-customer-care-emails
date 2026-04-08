@@ -9,7 +9,7 @@ tests:
     description: "Required columns must not be NULL"
     severity: error
     query: |
-      SELECT 
+      SELECT
         countIf(revenue_id IS NULL) as null_revenue_id,
         countIf(revenue_id = '') as empty_revenue_id,
         countIf(glynac_organization_id IS NULL) as null_org_id,
@@ -27,7 +27,7 @@ tests:
       null_revenue_status: 0
       empty_revenue_status: 0
       null_processing_date: 0
-  
+
   - name: revenue_id_unique_per_org_per_partition
     type: uniqueness
     description: "revenue_id should be unique per org per processing_date"
@@ -39,7 +39,7 @@ tests:
       GROUP BY revenue_id, glynac_organization_id, processing_date
       HAVING cnt > 1
     expect_empty: true
-  
+
   - name: all_finance_revenue_exist_in_bronze
     type: referential_integrity
     description: "All Silver finance revenue should exist in Bronze source"
@@ -55,7 +55,7 @@ tests:
         AND b.revenue_id IS NULL
     expect:
       orphaned_finance_revenue: 0
-  
+
   - name: reference_not_empty
     type: assertion
     description: "Revenue reference should not be empty"
@@ -67,7 +67,7 @@ tests:
         AND (reference IS NULL OR reference = '')
     expect:
       invalid_count: 0
-  
+
   - name: customer_id_not_empty
     type: assertion
     description: "Customer ID should not be empty"
@@ -79,7 +79,7 @@ tests:
         AND (customer_id IS NULL OR customer_id = '')
     expect:
       invalid_count: 0
-  
+
   - name: amount_positive
     type: assertion
     description: "Revenue amount should be positive"
@@ -91,7 +91,7 @@ tests:
         AND amount <= 0
     expect:
       invalid_count: 0
-  
+
   - name: tax_non_negative
     type: assertion
     description: "Tax should not be negative"
@@ -103,7 +103,7 @@ tests:
         AND tax < 0
     expect:
       invalid_count: 0
-  
+
   - name: cost_of_sales_non_negative
     type: assertion
     description: "Cost of sales should not be negative"
@@ -115,7 +115,7 @@ tests:
         AND cost_of_sales < 0
     expect:
       invalid_count: 0
-  
+
   - name: margin_calculation_reasonable
     type: assertion
     description: "Margin should equal amount minus cost of sales within tolerance"
@@ -127,7 +127,7 @@ tests:
         AND abs((amount - cost_of_sales) - margin) > 0.10
     expect:
       invalid_count: 0
-  
+
   - name: margin_not_exceed_amount
     type: assertion
     description: "Margin should not exceed revenue amount"
@@ -139,7 +139,7 @@ tests:
         AND margin > amount
     expect:
       invalid_count: 0
-  
+
   - name: valid_currency_code
     type: assertion
     description: "Currency should be 3-character code when present"
@@ -152,7 +152,7 @@ tests:
         AND length(currency) != 3
     expect:
       invalid_count: 0
-  
+
   - name: created_by_not_empty
     type: assertion
     description: "Created by ID should not be empty"
@@ -164,7 +164,7 @@ tests:
         AND (created_by_id IS NULL OR created_by_id = '')
     expect:
       invalid_count: 0
-  
+
   - name: recognition_date_not_future
     type: assertion
     description: "Recognition date should not be in the future"
@@ -176,7 +176,7 @@ tests:
         AND recognition_date > now()
     expect:
       invalid_count: 0
-  
+
   - name: recognized_revenue_has_recognition_date
     type: assertion
     description: "Recognized revenue should have recognition date"
@@ -189,7 +189,7 @@ tests:
         AND recognition_date IS NULL
     expect:
       invalid_count: 0
-  
+
   - name: created_date_not_future
     type: assertion
     description: "Created date should not be in the future"
@@ -201,7 +201,7 @@ tests:
         AND created_date > now()
     expect:
       invalid_count: 0
-  
+
   - name: modified_date_after_created
     type: assertion
     description: "Modified date should be after or equal to created date"
@@ -215,7 +215,7 @@ tests:
         AND modified_date < created_date
     expect:
       invalid_count: 0
-  
+
   - name: revenue_type_not_empty
     type: assertion
     description: "Revenue type should not be empty"
@@ -227,7 +227,7 @@ tests:
         AND (revenue_type IS NULL OR revenue_type = '')
     expect:
       invalid_count: 0
-  
+
   - name: category_not_empty
     type: assertion
     description: "Category should not be empty"
@@ -239,7 +239,7 @@ tests:
         AND (category IS NULL OR category = '')
     expect:
       invalid_count: 0
-  
+
   - name: recognition_model_not_empty
     type: assertion
     description: "Recognition model should not be empty"

@@ -12,9 +12,9 @@ metadata:
 
 # Target DAG
 dag:
-  dag_id: bronze_mautic 
+  dag_id: bronze_mautic
   layer: bronze
-  target_table: leads 
+  target_table: leads
 
 # Date range to backfill
 date_range:

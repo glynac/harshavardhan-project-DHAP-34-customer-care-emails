@@ -61,7 +61,7 @@ schema:
       nullable: false
       description: "Source table name from Salesforce"
       example: "salesforce_contacts"
-      category: metadata    
+      category: metadata
     - name: contact_id
       type: String
       nullable: false
@@ -89,7 +89,7 @@ schema:
       description: "Contact's full name (first + last)"
       example: "John Doe"
       category: data
-      pii: true    
+      pii: true
     - name: email
       type: String
       nullable: true
@@ -148,7 +148,7 @@ schema:
       description: "Associated account name"
       example: "Acme Corporation"
       category: data
-    
+
     - name: mailing_street
       type: String
       nullable: true
@@ -156,7 +156,7 @@ schema:
       example: "123 Main Street, Suite 100"
       category: data
       pii: true
-      
+
     - name: mailing_city
       type: String
       nullable: true
@@ -164,7 +164,7 @@ schema:
       example: "San Francisco"
       category: data
       pii: true
-      
+
     - name: mailing_state
       type: String
       nullable: true
@@ -172,7 +172,7 @@ schema:
       example: "CA"
       category: data
       pii: true
-      
+
     - name: mailing_postal_code
       type: String
       nullable: true
@@ -180,7 +180,7 @@ schema:
       example: "94105"
       category: data
       pii: true
-      
+
     - name: mailing_country
       type: String
       nullable: true
@@ -188,55 +188,55 @@ schema:
       example: "United States"
       category: data
       pii: true
-    
+
     - name: owner_id
       type: String
       nullable: true
       description: "Salesforce user ID of contact owner"
       example: "005XX000001AbCdEFG"
       category: data
-      
+
     - name: created_date
       type: String
       nullable: true
       description: "Contact creation timestamp (ISO 8601 string format from Salesforce)"
       example: "2023-01-15T10:30:00.000Z"
       category: data
-      
+
     - name: last_modified_date
       type: String
       nullable: true
       description: "Last modification timestamp (ISO 8601 string format from Salesforce)"
       example: "2025-10-18T14:20:00.000Z"
-      category: data    
+      category: data
     - name: extracted_at
       type: String
       nullable: true
       description: "Timestamp when data was extracted from Salesforce API"
       example: "2025-10-18T14:30:00.000Z"
       category: metadata
-      
+
     - name: source_service
       type: String
       nullable: false
       description: "Source system identifier"
       example: "salesforce"
       category: metadata
-      
+
     - name: processing_timestamp
       type: String
       nullable: false
       description: "Flink processing timestamp when record was written to MinIO"
       example: "2025-10-18T14:30:22.123Z"
       category: metadata
-  
+
   # Schema validation rules
   validation:
     enabled: true
     on_mismatch: fail
-    allow_extra_columns: true     
-    allow_missing_columns: false   
-    
+    allow_extra_columns: true
+    allow_missing_columns: false
+
     required_columns:
       - scan_id
       - contact_id
@@ -246,49 +246,49 @@ schema:
 
 validation:
   enabled: true
-  
+
   checks:
     - name: table_not_empty
       description: "Table should have at least one row"
       query: "SELECT count() > 0 FROM {database}.{table}"
       severity: warning
-      
+
     - name: has_recent_data
       description: "Should have data from last 7 days"
       query: "SELECT max(processing_date) >= today() - 7 FROM {database}.{table}"
       severity: warning
-      
+
     - name: no_null_contact_ids
       description: "contact_id should never be null"
       query: "SELECT countIf(contact_id IS NULL OR contact_id = '') as null_count FROM {database}.{table}"
       expect:
         null_count: 0
       severity: error
-      
+
     - name: valid_email_format
       description: "Emails should contain @ symbol (basic validation)"
       query: |
-        SELECT countIf(email != '' AND position(email, '@') = 0) as invalid_emails 
+        SELECT countIf(email != '' AND position(email, '@') = 0) as invalid_emails
         FROM {database}.{table}
       expect:
         invalid_emails: 0
       severity: warning
-      
+
     - name: check_partition_distribution
       description: "Check data is properly distributed across partitions"
       query: |
-        SELECT 
+        SELECT
           count(DISTINCT concat(glynac_organization_id, '-', processing_date)) as partition_count
         FROM {database}.{table}
       severity: info
-      
+
     - name: check_name_completeness
       description: "At least one name field (first, last, or full) should be present"
       query: |
-        SELECT 
+        SELECT
           countIf(
-            (first_name IS NULL OR first_name = '') AND 
-            (last_name IS NULL OR last_name = '') AND 
+            (first_name IS NULL OR first_name = '') AND
+            (last_name IS NULL OR last_name = '') AND
             (full_name IS NULL OR full_name = '')
           ) as no_name_count
         FROM {database}.{table}
@@ -300,23 +300,23 @@ validation:
 metadata:
   display_name: "Salesforce Contacts (Raw)"
   owner: data-engineering-team
-  
+
   description: |
     Raw Salesforce contact data loaded from ORC files in MinIO.
-    
+
     No transformations applied - data exactly as produced by Flink.
     All type conversions and cleaning happen in Silver layer.
-    
+
     Partitioning:
     - By organization (glynac_organization_id)
     - By processing date (processing_date in YYYY-MM-DD format)
 
-  
+
   source_system: salesforce
   source_topic: sf-stream-contacts
   source_processor: flink
   update_frequency: realtime
-  
+
   data_classification: confidential
   contains_pii: true
   pii_columns:
@@ -332,9 +332,9 @@ metadata:
     - mailing_state
     - mailing_postal_code
     - mailing_country
-  
+
   retention_days: 730  # 2 years
-  
+
   # Schema versioning
   schema_version: "1.0"
   last_schema_change: "2025-10-18"
@@ -343,7 +343,7 @@ metadata:
       date: "2025-10-18"
       changes: "Initial schema based on Flink ORC output for contact data"
       author: "data-engineering-team"
-  
+
   tags:
     - salesforce
     - contacts
@@ -353,4 +353,4 @@ metadata:
     - pii
     - sensitive
     - realtime
-  
+

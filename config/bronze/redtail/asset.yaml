@@ -49,7 +49,7 @@ schema:
       nullable: false
     - name: glynac_organization_id
       type: String
-      nullable: false      
+      nullable: false
     - name: processing_date
       type: Date
       nullable: false

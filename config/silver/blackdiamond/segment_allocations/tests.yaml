@@ -6,7 +6,7 @@ tests:
     description: "Required columns must not be NULL"
     severity: error
     query: |
-      SELECT 
+      SELECT
         countIf(account_id IS NULL) as null_account_id,
         countIf(account_id = '') as empty_account_id,
         countIf(class_id IS NULL) as null_class_id,
@@ -26,7 +26,7 @@ tests:
       null_org_id: 0
       empty_org_id: 0
       null_processing_date: 0
-  
+
   - name: segment_allocation_unique_per_partition
     type: uniqueness
     description: "Account-Class-Segment-Date combination should be unique per processing_date (after dedup)"
@@ -38,7 +38,7 @@ tests:
       GROUP BY account_id, class_id, segment_id, as_of_date, processing_date
       HAVING cnt > 1
     expect_empty: true
-  
+
   - name: accounts_exist
     type: referential_integrity
     description: "All account_ids must exist in accounts table"
@@ -54,7 +54,7 @@ tests:
         AND a.id IS NULL
     expect:
       orphaned_accounts: 0
-  
+
   - name: all_allocations_exist_in_bronze
     type: referential_integrity
     description: "All Silver allocations should exist in Bronze source"
@@ -72,7 +72,7 @@ tests:
         AND b.account_id IS NULL
     expect:
       orphaned_allocations: 0
-  
+
   - name: market_value_consistency
     type: assertion
     description: "Total EMV should equal supervised + unsupervised EMV"
@@ -84,7 +84,7 @@ tests:
         AND abs(total_emv - (supervised_emv + unsupervised_emv)) > 0.01
     expect:
       invalid_count: 0
-  
+
   - name: non_negative_values
     type: assertion
     description: "Market values should be non-negative"
@@ -96,7 +96,7 @@ tests:
         AND (total_emv < 0 OR supervised_emv < 0 OR unsupervised_emv < 0)
     expect:
       invalid_count: 0
-  
+
   - name: as_of_date_not_future
     type: assertion
     description: "As-of date should not be in the future"
@@ -108,7 +108,7 @@ tests:
         AND as_of_date > today()
     expect:
       invalid_count: 0
-  
+
   - name: as_of_date_reasonable_range
     type: assertion
     description: "As-of date should be within reasonable range (not older than 10 years)"
@@ -120,7 +120,7 @@ tests:
         AND as_of_date < today() - INTERVAL 10 YEAR
     expect:
       invalid_count: 0
-  
+
   - name: class_segment_names_populated
     type: assertion
     description: "Class and segment names should be populated when IDs exist"
@@ -135,7 +135,7 @@ tests:
         )
     expect:
       invalid_count: 0
-  
+
   - name: allocation_coverage_by_account
     type: assertion
     description: "Monitor accounts with allocation data"

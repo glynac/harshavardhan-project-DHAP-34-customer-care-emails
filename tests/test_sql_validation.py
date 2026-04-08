@@ -15,10 +15,11 @@ Covers every .sql file under config/ for:
 """
 
 import re
-import pytest
 from pathlib import Path
 
-REPO_ROOT  = Path(__file__).parent.parent
+import pytest
+
+REPO_ROOT = Path(__file__).parent.parent
 CONFIG_DIR = REPO_ROOT / "config"
 
 
@@ -53,13 +54,14 @@ def _file_id(p: Path) -> str:
     return str(p.relative_to(REPO_ROOT))
 
 
-_ALL_SQL  = _all_sql_files()
+_ALL_SQL = _all_sql_files()
 _SILVER_SQL = _silver_sql_files()
-_GOLD_SQL   = _gold_sql_files()
-_FLINK_SQL  = _flink_sql_files()
+_GOLD_SQL = _gold_sql_files()
+_FLINK_SQL = _flink_sql_files()
 
 
 # ── Basic SQL checks (all files) ──────────────────────────────────────────────
+
 
 @pytest.mark.parametrize("sql_file", _ALL_SQL, ids=[_file_id(f) for f in _ALL_SQL])
 def test_sql_non_empty(sql_file: Path):
@@ -88,9 +90,9 @@ def test_sql_line_count_reasonable(sql_file: Path):
 # ── Dangerous SQL patterns ────────────────────────────────────────────────────
 
 # Pattern: DROP TABLE or TRUNCATE TABLE on non-temp tables (allow CREATE ... AS or temp)
-_DROP_RE     = re.compile(r'\bDROP\s+TABLE\b(?!\s+IF\s+EXISTS\s+tmp)', re.I)
-_TRUNCATE_RE = re.compile(r'\bTRUNCATE\s+TABLE\b', re.I)
-_DELETE_RE   = re.compile(r'\bDELETE\s+FROM\b(?!.*\bWHERE\b)', re.I | re.DOTALL)
+_DROP_RE = re.compile(r"\bDROP\s+TABLE\b(?!\s+IF\s+EXISTS\s+tmp)", re.I)
+_TRUNCATE_RE = re.compile(r"\bTRUNCATE\s+TABLE\b", re.I)
+_DELETE_RE = re.compile(r"\bDELETE\s+FROM\b(?!.*\bWHERE\b)", re.I | re.DOTALL)
 
 
 @pytest.mark.security
@@ -116,37 +118,32 @@ def test_no_truncate(sql_file: Path):
     """TRUNCATE TABLE not allowed in transformation configs."""
     content = sql_file.read_text(encoding="utf-8", errors="replace")
     if _TRUNCATE_RE.search(content):
-        pytest.fail(
-            f"{_file_id(sql_file)}: TRUNCATE TABLE found — use INSERT OVERWRITE "
-            f"or partition-pruning instead"
-        )
+        pytest.fail(f"{_file_id(sql_file)}: TRUNCATE TABLE found — use INSERT OVERWRITE or partition-pruning instead")
 
 
 # ── Jinja2 template syntax ────────────────────────────────────────────────────
 
-_JINJA_VAR_OPEN  = re.compile(r'\{\{')
-_JINJA_VAR_CLOSE = re.compile(r'\}\}')
-_JINJA_BLK_OPEN  = re.compile(r'\{%')
-_JINJA_BLK_CLOSE = re.compile(r'%\}')
+_JINJA_VAR_OPEN = re.compile(r"\{\{")
+_JINJA_VAR_CLOSE = re.compile(r"\}\}")
+_JINJA_BLK_OPEN = re.compile(r"\{%")
+_JINJA_BLK_CLOSE = re.compile(r"%\}")
 
 
 @pytest.mark.parametrize("sql_file", _ALL_SQL, ids=[_file_id(f) for f in _ALL_SQL])
 def test_jinja2_braces_balanced(sql_file: Path):
     content = sql_file.read_text(encoding="utf-8", errors="replace")
     # Strip SQL line comments (-- ...) to avoid false positives from JSON examples in comments
-    content_no_comments = re.sub(r'--[^\n]*', '', content)
-    open_vars   = len(_JINJA_VAR_OPEN.findall(content_no_comments))
-    close_vars  = len(_JINJA_VAR_CLOSE.findall(content_no_comments))
+    content_no_comments = re.sub(r"--[^\n]*", "", content)
+    open_vars = len(_JINJA_VAR_OPEN.findall(content_no_comments))
+    close_vars = len(_JINJA_VAR_CLOSE.findall(content_no_comments))
     open_blocks = len(_JINJA_BLK_OPEN.findall(content_no_comments))
     close_blocks = len(_JINJA_BLK_CLOSE.findall(content_no_comments))
 
     assert open_vars == close_vars, (
-        f"{_file_id(sql_file)}: unbalanced Jinja2 variable braces "
-        f"({{{{ opens: {open_vars}, }}}} closes: {close_vars})"
+        f"{_file_id(sql_file)}: unbalanced Jinja2 variable braces ({{{{ opens: {open_vars}, }}}} closes: {close_vars})"
     )
     assert open_blocks == close_blocks, (
-        f"{_file_id(sql_file)}: unbalanced Jinja2 block tags "
-        f"({{% opens: {open_blocks}, %}} closes: {close_blocks})"
+        f"{_file_id(sql_file)}: unbalanced Jinja2 block tags ({{% opens: {open_blocks}, %}} closes: {close_blocks})"
     )
 
 
@@ -157,16 +154,16 @@ def test_jinja2_braces_balanced(sql_file: Path):
 # Gold, Bronze, Flink, and other SQL files should use the canonical ClickHouse names.
 _CH_COMPAT_ALIASES = {
     r"\btrimBoth\b": "trim",
-    r"\btoLower\b":  "lower",
-    r"\btoUpper\b":  "upper",
+    r"\btoLower\b": "lower",
+    r"\btoUpper\b": "upper",
     r"\btrimLeft\b": "ltrim",
     r"\btrimRight\b": "rtrim",
 }
 
 # SQL files where fix_sql_compatibility() normalises these at runtime — skip the check.
-_SILVER_QUERY_SQL = {
-    str(p) for p in (CONFIG_DIR / "silver").rglob("query.sql")
-} if (CONFIG_DIR / "silver").exists() else set()
+_SILVER_QUERY_SQL = (
+    {str(p) for p in (CONFIG_DIR / "silver").rglob("query.sql")} if (CONFIG_DIR / "silver").exists() else set()
+)
 
 
 @pytest.mark.parametrize("sql_file", _ALL_SQL, ids=[_file_id(f) for f in _ALL_SQL])
@@ -179,35 +176,31 @@ def test_no_deprecated_ch_functions(sql_file: Path):
     """
     if str(sql_file) in _SILVER_QUERY_SQL:
         pytest.skip(
-            "Silver query.sql — legacy function aliases normalised by "
-            "fix_sql_compatibility() at DAG generation time"
+            "Silver query.sql — legacy function aliases normalised by fix_sql_compatibility() at DAG generation time"
         )
-    content   = sql_file.read_text(encoding="utf-8", errors="replace")
+    content = sql_file.read_text(encoding="utf-8", errors="replace")
     violations = []
     for pattern, replacement in _CH_COMPAT_ALIASES.items():
         matches = re.findall(pattern, content, re.I)
         if matches:
             violations.append(f"  '{matches[0]}' → use '{replacement}' instead")
-    assert not violations, (
-        f"{_file_id(sql_file)}: deprecated ClickHouse function aliases:\n"
-        + "\n".join(violations)
-    )
+    assert not violations, f"{_file_id(sql_file)}: deprecated ClickHouse function aliases:\n" + "\n".join(violations)
 
 
 # ── Silver query.sql specific ─────────────────────────────────────────────────
+
 
 @pytest.mark.silver
 @pytest.mark.parametrize("sql_file", _SILVER_SQL, ids=[_file_id(f) for f in _SILVER_SQL])
 def test_silver_sql_starts_with_select_or_with(sql_file: Path):
     content = sql_file.read_text(encoding="utf-8", errors="replace").strip()
     # Strip leading Jinja block comments {# ... #}
-    stripped = re.sub(r'\{#.*?#\}', '', content, flags=re.DOTALL).strip()
+    stripped = re.sub(r"\{#.*?#\}", "", content, flags=re.DOTALL).strip()
     # Strip leading SQL line comments (-- ...) and blank lines
-    stripped = re.sub(r'^(\s*--[^\n]*\n)+', '', stripped).strip()
+    stripped = re.sub(r"^(\s*--[^\n]*\n)+", "", stripped).strip()
     upper = stripped.upper()
     assert upper.startswith("SELECT") or upper.startswith("WITH"), (
-        f"{_file_id(sql_file)}: Silver query.sql must start with SELECT or WITH "
-        f"(got: '{stripped[:60]}...')"
+        f"{_file_id(sql_file)}: Silver query.sql must start with SELECT or WITH (got: '{stripped[:60]}...')"
     )
 
 
@@ -215,9 +208,7 @@ def test_silver_sql_starts_with_select_or_with(sql_file: Path):
 @pytest.mark.parametrize("sql_file", _SILVER_SQL, ids=[_file_id(f) for f in _SILVER_SQL])
 def test_silver_sql_has_from_clause(sql_file: Path):
     content = sql_file.read_text(encoding="utf-8", errors="replace").upper()
-    assert "FROM " in content or "FROM\n" in content, (
-        f"{_file_id(sql_file)}: Silver query.sql has no FROM clause"
-    )
+    assert "FROM " in content or "FROM\n" in content, f"{_file_id(sql_file)}: Silver query.sql has no FROM clause"
 
 
 @pytest.mark.silver
@@ -243,11 +234,11 @@ def test_silver_sql_has_date_filter(sql_file: Path):
 def test_silver_sql_no_select_star_without_qualify(sql_file: Path):
     """SELECT * is allowed in Silver only if there's a QUALIFY or explicit columns elsewhere."""
     content = sql_file.read_text(encoding="utf-8", errors="replace")
-    upper   = content.upper()
+    upper = content.upper()
     if "SELECT *" in upper or "SELECT\n*" in upper:
         # Allow if QUALIFY is present (deduplication) or if it's wrapped in outer SELECT
-        has_qualify  = "QUALIFY" in upper
-        has_outer    = upper.count("SELECT") > 1
+        has_qualify = "QUALIFY" in upper
+        has_outer = upper.count("SELECT") > 1
         if not (has_qualify or has_outer):
             pytest.fail(
                 f"{_file_id(sql_file)}: SELECT * without QUALIFY or outer SELECT — "
@@ -256,6 +247,7 @@ def test_silver_sql_no_select_star_without_qualify(sql_file: Path):
 
 
 # ── Gold query.sql specific ───────────────────────────────────────────────────
+
 
 @pytest.mark.gold
 @pytest.mark.parametrize("sql_file", _GOLD_SQL, ids=[_file_id(f) for f in _GOLD_SQL])
@@ -276,7 +268,7 @@ def test_gold_sql_references_silver_not_raw(sql_file: Path):
     """Gold queries should reference Silver tables, not raw Bronze (_raw suffix)."""
     content = sql_file.read_text(encoding="utf-8", errors="replace").lower()
     # Count _raw references in FROM/JOIN clauses
-    raw_refs = re.findall(r'\bfrom\s+\w+\._raw\b|\bjoin\s+\w+\._raw\b', content)
+    raw_refs = re.findall(r"\bfrom\s+\w+\._raw\b|\bjoin\s+\w+\._raw\b", content)
     if raw_refs:
         pytest.skip(
             f"{_file_id(sql_file)}: references _raw tables directly — "
@@ -285,6 +277,7 @@ def test_gold_sql_references_silver_not_raw(sql_file: Path):
 
 
 # ── Flink SQL specific ────────────────────────────────────────────────────────
+
 
 @pytest.mark.parametrize("sql_file", _FLINK_SQL, ids=[_file_id(f) for f in _FLINK_SQL])
 def test_flink_sql_has_stream_keyword(sql_file: Path):

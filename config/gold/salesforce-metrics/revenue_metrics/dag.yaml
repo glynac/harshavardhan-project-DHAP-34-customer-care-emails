@@ -1,3 +1,4 @@
+version: "1.0"
 # Gold: Revenue Metrics
 # Auto-detects dependency from query.sql
 

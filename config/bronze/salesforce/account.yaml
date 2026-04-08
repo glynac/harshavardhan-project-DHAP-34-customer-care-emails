@@ -16,7 +16,7 @@ source:
       type: String
       description: "Organization identifier"
       required: true
-      
+
     - name: processing_date
       type: Date
       description: "Date when data was processed (YYYY-MM-DD format)"
@@ -58,7 +58,7 @@ schema:
       description: "Page number in paginated data extraction"
       example: 1
       category: metadata
-      
+
     - name: table_name
       type: String
       nullable: false
@@ -194,12 +194,12 @@ schema:
       description: "Flink processing timestamp when record was written to MinIO"
       example: "2025-10-18T14:30:22.123Z"
       category: metadata
-  
+
   validation:
     enabled: true
     on_mismatch: fail
-    allow_extra_columns: true    
-    allow_missing_columns: false   
+    allow_extra_columns: true
+    allow_missing_columns: false
     required_columns:
       - scan_id
       - account_id
@@ -236,14 +236,14 @@ validation:
       query: |
         SELECT countIf(
           account_type NOT IN (
-            'Customer - Direct', 
-            'Customer - Channel', 
-            'Prospect', 
-            'Partner', 
-            'Other', 
+            'Customer - Direct',
+            'Customer - Channel',
+            'Prospect',
+            'Partner',
+            'Other',
             'Unknown'
           ) AND account_type IS NOT NULL
-        ) as invalid_count 
+        ) as invalid_count
         FROM {database}.{table}
       expect:
         invalid_count: 0
@@ -263,14 +263,14 @@ validation:
     - name: check_partition_distribution
       description: "Check data is properly distributed across partitions"
       query: |
-        SELECT 
+        SELECT
           count(DISTINCT concat(glynac_organization_id, '-', processing_date)) as partition_count
         FROM {database}.{table}
       severity: info
     - name: check_data_completeness
       description: "Check percentage of records with key fields populated"
       query: |
-        SELECT 
+        SELECT
           countIf(billing_city IS NOT NULL AND billing_city != '') * 100.0 / count() as pct_with_city,
           countIf(phone IS NOT NULL AND phone != '') * 100.0 / count() as pct_with_phone,
           countIf(website IS NOT NULL AND website != '') * 100.0 / count() as pct_with_website
@@ -282,10 +282,10 @@ metadata:
   owner: data-engineering-team
   description: |
     Raw Salesforce account data loaded from ORC files in MinIO.
-     
+
     No transformations applied - data exactly as produced by Flink.
     All type conversions and cleaning happen in Silver layer.
-    
+
     Partitioning:
     - By organization (glynac_organization_id)
     - By processing date (processing_date in YYYY-MM-DD format)
@@ -303,7 +303,7 @@ metadata:
     - billing_country
     - billing_postal_code
     - phone
-  
+
   retention_days: 730
   schema_version: "1.0"
   last_schema_change: "2025-10-18"
@@ -312,7 +312,7 @@ metadata:
       date: "2025-10-18"
       changes: "Initial schema based on Flink ORC output for Salesforce accounts"
       author: "data-engineering-team"
-  
+
   tags:
     - salesforce
     - accounts
@@ -322,4 +322,4 @@ metadata:
     - pii
     - realtime
     - financial-data
-  
+

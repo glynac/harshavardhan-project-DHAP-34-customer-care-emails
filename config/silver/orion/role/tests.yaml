@@ -9,7 +9,7 @@ tests:
     description: "Required columns must not be NULL"
     severity: error
     query: |
-      SELECT 
+      SELECT
         countIf(role_id IS NULL) as null_role_id,
         countIf(role_id = '') as empty_role_id,
         countIf(glynac_organization_id IS NULL) as null_org_id,
@@ -27,7 +27,7 @@ tests:
       null_role_status: 0
       empty_role_status: 0
       null_processing_date: 0
-  
+
   - name: role_id_unique_per_org_per_partition
     type: uniqueness
     description: "role_id should be unique per org per processing_date"
@@ -39,7 +39,7 @@ tests:
       GROUP BY role_id, glynac_organization_id, processing_date
       HAVING cnt > 1
     expect_empty: true
-  
+
   - name: all_roles_exist_in_bronze
     type: referential_integrity
     description: "All Silver roles should exist in Bronze source"
@@ -55,7 +55,7 @@ tests:
         AND b.role_id IS NULL
     expect:
       orphaned_roles: 0
-  
+
   - name: valid_is_system_role_values
     type: accepted_values
     description: "is_system_role must be 0 or 1"
@@ -67,7 +67,7 @@ tests:
         AND is_system_role NOT IN (0, 1)
     expect:
       invalid_count: 0
-  
+
   - name: role_name_not_empty
     type: assertion
     description: "Role name should not be empty"
@@ -79,7 +79,7 @@ tests:
         AND (role_name IS NULL OR role_name = '')
     expect:
       invalid_count: 0
-  
+
   - name: display_name_not_empty
     type: assertion
     description: "Display name should not be empty"
@@ -91,7 +91,7 @@ tests:
         AND (display_name IS NULL OR display_name = '')
     expect:
       invalid_count: 0
-  
+
   - name: role_type_not_empty
     type: assertion
     description: "Role type should not be empty"
@@ -103,7 +103,7 @@ tests:
         AND (role_type IS NULL OR role_type = '')
     expect:
       invalid_count: 0
-  
+
   - name: organization_id_not_empty
     type: assertion
     description: "Organization ID should not be empty"
@@ -115,7 +115,7 @@ tests:
         AND (organization_id IS NULL OR organization_id = '')
     expect:
       invalid_count: 0
-  
+
   - name: created_date_not_future
     type: assertion
     description: "Created date should not be in the future"
@@ -127,7 +127,7 @@ tests:
         AND created_date > now()
     expect:
       invalid_count: 0
-  
+
   - name: modified_date_after_created
     type: assertion
     description: "Modified date should be after or equal to created date"
@@ -141,7 +141,7 @@ tests:
         AND modified_date < created_date
     expect:
       invalid_count: 0
-  
+
   - name: active_roles_have_permissions
     type: assertion
     description: "Active roles should have permissions defined"

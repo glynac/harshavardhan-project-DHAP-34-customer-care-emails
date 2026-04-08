@@ -9,7 +9,7 @@ tests:
     description: "Required columns must not be NULL"
     severity: error
     query: |
-      SELECT 
+      SELECT
         countIf(rec_id IS NULL) as null_rec_id,
         countIf(rec_id = 0) as zero_rec_id,
         countIf(account_id IS NULL) as null_account_id,
@@ -31,7 +31,7 @@ tests:
       null_org_id: 0
       empty_org_id: 0
       null_processing_date: 0
-  
+
   - name: rec_id_unique_per_partition
     type: uniqueness
     description: "rec_id should be unique per processing_date (after dedup)"
@@ -43,7 +43,7 @@ tests:
       GROUP BY rec_id, processing_date
       HAVING cnt > 1
     expect_empty: true
-  
+
   - name: all_assets_exist_in_bronze
     type: referential_integrity
     description: "All Silver assets should exist in Bronze source"
@@ -58,7 +58,7 @@ tests:
         AND b.rec_id IS NULL
     expect:
       orphaned_assets: 0
-  
+
   - name: valid_is_active_values
     type: accepted_values
     description: "is_active must be 0 or 1"
@@ -70,7 +70,7 @@ tests:
         AND is_active NOT IN (0, 1)
     expect:
       invalid_count: 0
-  
+
   - name: valid_is_core_position_values
     type: accepted_values
     description: "is_core_position must be 0 or 1"
@@ -82,7 +82,7 @@ tests:
         AND is_core_position NOT IN (0, 1)
     expect:
       invalid_count: 0
-  
+
   - name: quantity_positive
     type: assertion
     description: "Quantity should be positive"
@@ -94,7 +94,7 @@ tests:
         AND quantity <= 0
     expect:
       invalid_count: 0
-  
+
   - name: cost_basis_non_negative
     type: assertion
     description: "Cost basis should not be negative"
@@ -106,7 +106,7 @@ tests:
         AND cost_basis < 0
     expect:
       invalid_count: 0
-  
+
   - name: current_value_non_negative
     type: assertion
     description: "Current value should not be negative"
@@ -118,7 +118,7 @@ tests:
         AND current_value < 0
     expect:
       invalid_count: 0
-  
+
   - name: allocation_percent_valid_range
     type: assertion
     description: "Allocation percent should be between 0 and 100"
@@ -130,7 +130,7 @@ tests:
         AND (allocation_percent < 0 OR allocation_percent > 100)
     expect:
       invalid_count: 0
-  
+
   - name: target_allocation_valid_range
     type: assertion
     description: "Target allocation should be between 0 and 100"
@@ -142,7 +142,7 @@ tests:
         AND (target_allocation < 0 OR target_allocation > 100)
     expect:
       invalid_count: 0
-  
+
   - name: purchase_date_not_future
     type: assertion
     description: "Purchase date should not be in the future"
@@ -154,7 +154,7 @@ tests:
         AND purchase_date > now()
     expect:
       invalid_count: 0
-  
+
   - name: rec_edit_after_rec_add
     type: assertion
     description: "Edit timestamp should be after or equal to add timestamp"
@@ -168,7 +168,7 @@ tests:
         AND rec_edit < rec_add
     expect:
       invalid_count: 0
-  
+
   - name: gain_loss_calculation_reasonable
     type: assertion
     description: "Unrealized gain/loss should equal current_value - cost_basis (within tolerance)"

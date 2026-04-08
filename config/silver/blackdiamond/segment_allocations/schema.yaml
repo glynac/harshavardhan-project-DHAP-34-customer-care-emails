@@ -10,7 +10,7 @@ metadata:
     Contains account-level asset allocation data broken down by asset class and segment
     (e.g., Equities > US Large Cap, Fixed Income > Corporate Bonds). Tracks total,
     supervised, and unsupervised market values as of specific dates.
-  
+
   owner: data-team
   domain: blackdiamond
   tags:
@@ -69,85 +69,85 @@ columns:
     description: "Black Diamond account ID (foreign key to accounts)"
     primary_key: true
     example: "A123456"
-    
+
   - name: class_id
     type: Int64
     nullable: false
     description: "Asset class identifier"
     primary_key: true
     example: 1
-    
+
   - name: class_name
     type: String
     nullable: false
     description: "Asset class name (e.g., Equities, Fixed Income, Cash)"
     example: "Equities"
-    
+
   - name: segment_id
     type: Int64
     nullable: false
     description: "Segment identifier within asset class"
     primary_key: true
     example: 101
-    
+
   - name: segment_name
     type: String
     nullable: false
     description: "Segment name (e.g., US Large Cap, Corporate Bonds)"
     example: "US Large Cap"
-    
+
   - name: as_of_date
     type: Date
     nullable: false
     description: "Valuation date for allocation snapshot"
     primary_key: true
     example: "2024-11-18"
-    
+
   - name: total_emv
     type: Float64
     nullable: false
     description: "Total ending market value for this segment"
     example: 125000.50
-    
+
   - name: supervised_emv
     type: Float64
     nullable: false
     description: "Supervised/managed ending market value"
     example: 100000.00
-    
+
   - name: unsupervised_emv
     type: Float64
     nullable: false
     description: "Unsupervised/held-away ending market value"
     example: 25000.50
-    
+
   - name: glynac_organization_id
     type: LowCardinality(String)
     nullable: false
     description: "Organization identifier for data isolation"
     example: "org-abc123"
-    
+
   - name: processing_date
     type: Date
     nullable: false
     description: "Date when data was processed (partition key)"
     partition_key: true
     example: "2025-11-18"
-    
+
   - name: _loaded_at
     type: DateTime
     nullable: false
     description: "Timestamp when loaded into Silver layer"
     system_column: true
     example: "2025-11-18 15:30:45"
-    
+
   - name: _source_table
     type: String
     nullable: false
     description: "Source table name"
     system_column: true
     example: "blackdiamond.segment_allocations_raw"
-    
+
   - name: _source_timestamp
     type: Date
     nullable: false

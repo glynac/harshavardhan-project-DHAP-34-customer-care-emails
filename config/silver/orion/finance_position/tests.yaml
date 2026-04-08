@@ -9,7 +9,7 @@ tests:
     description: "Required columns must not be NULL"
     severity: error
     query: |
-      SELECT 
+      SELECT
         countIf(position_record_id IS NULL) as null_position_record_id,
         countIf(position_record_id = '') as empty_position_record_id,
         countIf(glynac_organization_id IS NULL) as null_org_id,
@@ -27,7 +27,7 @@ tests:
       null_position_status: 0
       empty_position_status: 0
       null_processing_date: 0
-  
+
   - name: position_record_id_unique_per_org_per_partition
     type: uniqueness
     description: "position_record_id should be unique per org per processing_date"
@@ -39,7 +39,7 @@ tests:
       GROUP BY position_record_id, glynac_organization_id, processing_date
       HAVING cnt > 1
     expect_empty: true
-  
+
   - name: all_finance_positions_exist_in_bronze
     type: referential_integrity
     description: "All Silver finance positions should exist in Bronze source"
@@ -55,7 +55,7 @@ tests:
         AND b.position_record_id IS NULL
     expect:
       orphaned_finance_positions: 0
-  
+
   - name: portfolio_id_not_empty
     type: assertion
     description: "Portfolio ID should not be empty"
@@ -67,7 +67,7 @@ tests:
         AND (portfolio_id IS NULL OR portfolio_id = '')
     expect:
       invalid_count: 0
-  
+
   - name: account_id_not_empty
     type: assertion
     description: "Account ID should not be empty"
@@ -79,7 +79,7 @@ tests:
         AND (account_id IS NULL OR account_id = '')
     expect:
       invalid_count: 0
-  
+
   - name: asset_id_not_empty
     type: assertion
     description: "Asset ID should not be empty"
@@ -91,7 +91,7 @@ tests:
         AND (asset_id IS NULL OR asset_id = '')
     expect:
       invalid_count: 0
-  
+
   - name: symbol_not_empty
     type: assertion
     description: "Symbol should not be empty"
@@ -103,7 +103,7 @@ tests:
         AND (symbol IS NULL OR symbol = '')
     expect:
       invalid_count: 0
-  
+
   - name: quantity_positive
     type: assertion
     description: "Quantity should be positive for long positions"
@@ -116,7 +116,7 @@ tests:
         AND quantity <= 0
     expect:
       invalid_count: 0
-  
+
   - name: cost_basis_non_negative
     type: assertion
     description: "Cost basis should not be negative"
@@ -128,7 +128,7 @@ tests:
         AND cost_basis < 0
     expect:
       invalid_count: 0
-  
+
   - name: market_value_non_negative
     type: assertion
     description: "Market value should not be negative"
@@ -140,7 +140,7 @@ tests:
         AND market_value < 0
     expect:
       invalid_count: 0
-  
+
   - name: current_price_positive
     type: assertion
     description: "Current price should be positive when present"
@@ -152,7 +152,7 @@ tests:
         AND current_price < 0
     expect:
       invalid_count: 0
-  
+
   - name: cost_basis_per_share_calculation
     type: assertion
     description: "Cost basis per share should match total divided by quantity"
@@ -166,7 +166,7 @@ tests:
         AND abs((cost_basis / quantity) - cost_basis_per_share) > 0.01
     expect:
       invalid_count: 0
-  
+
   - name: market_value_calculation
     type: assertion
     description: "Market value should match quantity times current price"
@@ -180,7 +180,7 @@ tests:
         AND abs((quantity * current_price) - market_value) > 0.10
     expect:
       invalid_count: 0
-  
+
   - name: unrealized_gain_loss_calculation
     type: assertion
     description: "Unrealized gain/loss should match market value minus cost basis"
@@ -192,7 +192,7 @@ tests:
         AND abs((market_value - cost_basis) - unrealized_gain_loss) > 0.10
     expect:
       invalid_count: 0
-  
+
   - name: unrealized_gain_loss_percent_calculation
     type: assertion
     description: "Unrealized gain/loss percent should match calculation"
@@ -205,7 +205,7 @@ tests:
         AND abs(((unrealized_gain_loss / cost_basis) * 100) - unrealized_gain_loss_percent) > 0.10
     expect:
       invalid_count: 0
-  
+
   - name: allocation_percentage_valid_range
     type: assertion
     description: "Allocation percentage should be between 0 and 100"
@@ -217,7 +217,7 @@ tests:
         AND (allocation_percentage < 0 OR allocation_percentage > 100)
     expect:
       invalid_count: 0
-  
+
   - name: valid_currency_code
     type: assertion
     description: "Currency should be 3-character code when present"
@@ -230,7 +230,7 @@ tests:
         AND length(currency) != 3
     expect:
       invalid_count: 0
-  
+
   - name: open_date_not_future
     type: assertion
     description: "Open date should not be in the future"
@@ -242,7 +242,7 @@ tests:
         AND open_date > now()
     expect:
       invalid_count: 0
-  
+
   - name: days_held_non_negative
     type: assertion
     description: "Days held should not be negative"
@@ -254,7 +254,7 @@ tests:
         AND days_held < 0
     expect:
       invalid_count: 0
-  
+
   - name: days_held_reasonable
     type: assertion
     description: "Days held should be reasonable given open date"
@@ -267,7 +267,7 @@ tests:
         AND abs(dateDiff('day', open_date, now()) - days_held) > 7
     expect:
       invalid_count: 0
-  
+
   - name: created_date_not_future
     type: assertion
     description: "Created date should not be in the future"
@@ -279,7 +279,7 @@ tests:
         AND created_date > now()
     expect:
       invalid_count: 0
-  
+
   - name: modified_date_after_created
     type: assertion
     description: "Modified date should be after or equal to created date"

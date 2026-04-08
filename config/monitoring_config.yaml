@@ -27,16 +27,16 @@ thresholds:
   minio_storage:
     warning_gb: 3.0    # Warn when MinIO storage > 3GB
     critical_gb: 5.0   # Critical when MinIO storage > 5GB
-  
+
   clickhouse_storage:
     warning_gb: 10.0   # Warn when ClickHouse storage > 10GB
     critical_gb: 15.0  # Critical when ClickHouse storage > 15GB
-  
+
   queries:
     slow_query_ms: 1000              # Queries slower than 1000ms
     high_query_count: 100            # Alert if user runs >100 queries in monitoring period
     failed_query_threshold: 10       # Alert if >10 failed queries
-  
+
   performance:
     max_latency_ms: 2000            # Max acceptable query latency
     min_qps: 0.1                    # Minimum expected queries per second
@@ -48,17 +48,17 @@ tables:
     retention_days: 180
     partition_by: "toYYYYMM(check_timestamp)"
     order_by: "(check_timestamp, bucket_name)"
-  
+
   query_analytics:
     retention_days: 180
     partition_by: "toYYYYMM(check_timestamp)"
     order_by: "(check_timestamp, user_name)"
-  
+
   performance_metrics:
     retention_days: 180
     partition_by: "toYYYYMM(check_timestamp)"
     order_by: "(check_timestamp, metric_type, metric_name)"
-  
+
   alert_history:
     retention_days: 365
     partition_by: "toYYYYMM(check_timestamp)"
@@ -76,7 +76,7 @@ dag:
     - minio
     - infrastructure
     - performance
-  
+
   default_args:
     owner: "data-engineering"
     depends_on_past: false
@@ -92,7 +92,7 @@ features:
   enable_performance_metrics: true
   enable_teams_notifications: true
   enable_alert_history: true
-  
+
   # Advanced features
   check_individual_buckets: true
   track_query_patterns: true
@@ -109,18 +109,18 @@ notifications:
     send_on_success: true
     send_on_failure: true
     send_on_warning: true
-  
+
   alert_conditions:
     # Only send alerts if conditions met
-    min_alert_interval_minutes: 15 
+    min_alert_interval_minutes: 15
     suppress_repeated_alerts: true
     alert_on_recovery: false
 
 # Monitoring Periods
 monitoring:
-  query_analysis_window_minutes: 15  
+  query_analysis_window_minutes: 15
   performance_sample_window_minutes: 15
-  
+
   # What to track
   track_metrics:
     - avg_query_latency_ms

@@ -6,7 +6,7 @@ view: finance_loan_raw
 source:
   bucket: main-data
   path: orion/finance_loan
-  
+
 description: "Orion finance_loan data"
 tags:
   - bronze

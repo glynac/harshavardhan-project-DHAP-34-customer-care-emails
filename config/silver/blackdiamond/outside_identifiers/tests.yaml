@@ -6,7 +6,7 @@ tests:
     description: "Required columns must not be NULL"
     severity: error
     query: |
-      SELECT 
+      SELECT
         countIf(entity_type IS NULL) as null_entity_type,
         countIf(entity_type = '') as empty_entity_type,
         countIf(entity_id IS NULL) as null_entity_id,
@@ -28,7 +28,7 @@ tests:
       null_org_id: 0
       empty_org_id: 0
       null_processing_date: 0
-  
+
   - name: identifier_unique_per_entity
     type: uniqueness
     description: "Each entity should have only one value per label per processing_date"
@@ -40,7 +40,7 @@ tests:
       GROUP BY entity_type, entity_id, label, processing_date
       HAVING cnt > 1
     expect_empty: true
-  
+
   - name: all_identifiers_exist_in_bronze
     type: referential_integrity
     description: "All Silver identifiers should exist in Bronze source"
@@ -57,7 +57,7 @@ tests:
         AND b.entity_type IS NULL
     expect:
       orphaned_identifiers: 0
-  
+
   - name: no_empty_values
     type: assertion
     description: "Identifier values should not be empty"

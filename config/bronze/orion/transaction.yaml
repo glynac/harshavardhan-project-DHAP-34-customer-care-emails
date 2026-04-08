@@ -6,7 +6,7 @@ view: transaction_raw
 source:
   bucket: main-data
   path: orion/transaction
-  
+
 description: "Orion transaction data"
 tags:
   - bronze

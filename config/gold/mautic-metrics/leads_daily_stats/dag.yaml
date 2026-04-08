@@ -1,3 +1,4 @@
+version: "1.0"
 # Gold: Mautic Leads Daily Stats
 # Auto-detects dependency from query.sql: mautic.leads_raw
 

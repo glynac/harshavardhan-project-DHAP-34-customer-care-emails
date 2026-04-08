@@ -6,7 +6,7 @@ tests:
     description: "Required columns must not be NULL"
     severity: error
     query: |
-      SELECT 
+      SELECT
         countIf(tax_lot_id IS NULL) as null_tax_lot_id,
         countIf(tax_lot_id = '') as empty_tax_lot_id,
         countIf(account_id IS NULL) as null_account_id,
@@ -24,7 +24,7 @@ tests:
       null_org_id: 0
       empty_org_id: 0
       null_processing_date: 0
-  
+
   - name: tax_lot_id_unique_per_partition
     type: uniqueness
     description: "Tax lot ID should be unique per processing_date (after dedup)"
@@ -36,7 +36,7 @@ tests:
       GROUP BY tax_lot_id, processing_date
       HAVING cnt > 1
     expect_empty: true
-  
+
   - name: all_tax_lots_exist_in_bronze
     type: referential_integrity
     description: "All Silver tax lots should exist in Bronze source"
@@ -51,7 +51,7 @@ tests:
         AND b.tax_lot_id IS NULL
     expect:
       orphaned_tax_lots: 0
-  
+
   - name: accounts_exist
     type: referential_integrity
     description: "All account_ids must exist in accounts table"
@@ -67,7 +67,7 @@ tests:
         AND a.id IS NULL
     expect:
       orphaned_accounts: 0
-  
+
   - name: holdings_exist
     type: referential_integrity
     description: "All holding_ids should exist in holdings table when populated"
@@ -84,7 +84,7 @@ tests:
         AND h.id IS NULL
     expect:
       orphaned_holdings: 0
-  
+
   - name: assets_exist
     type: referential_integrity
     description: "All asset_ids should exist in assets table when populated"
@@ -101,7 +101,7 @@ tests:
         AND a.id IS NULL
     expect:
       orphaned_assets: 0
-  
+
   - name: non_negative_units
     type: assertion
     description: "Units should be non-negative"
@@ -113,7 +113,7 @@ tests:
         AND units < 0
     expect:
       invalid_count: 0
-  
+
   - name: non_negative_emv
     type: assertion
     description: "EMV should be non-negative"
@@ -125,7 +125,7 @@ tests:
         AND emv < 0
     expect:
       invalid_count: 0
-  
+
   - name: cost_basis_consistency
     type: assertion
     description: "Cost basis should equal units * unit_cost (within tolerance)"
@@ -138,7 +138,7 @@ tests:
         AND abs(cost_basis - (units * unit_cost)) > 0.01
     expect:
       invalid_count: 0
-  
+
   - name: unrealized_gain_consistency
     type: assertion
     description: "Unrealized gain should equal EMV - cost_basis (within tolerance)"
@@ -151,7 +151,7 @@ tests:
         AND abs((unrealized_lt + unrealized_st) - (emv - cost_basis)) > 0.01
     expect:
       invalid_count: 0
-  
+
   - name: open_date_not_future
     type: assertion
     description: "Open date should not be in the future"
@@ -163,7 +163,7 @@ tests:
         AND open_date > today()
     expect:
       invalid_count: 0
-  
+
   - name: trade_date_not_future
     type: assertion
     description: "Trade date should not be in the future"
@@ -175,7 +175,7 @@ tests:
         AND trade_date > today()
     expect:
       invalid_count: 0
-  
+
   - name: trade_before_or_equal_open
     type: assertion
     description: "Trade date should be before or equal to open date when both present"
@@ -189,7 +189,7 @@ tests:
         AND trade_date > open_date
     expect:
       invalid_count: 0
-  
+
   - name: realized_gains_for_closed_lots
     type: assertion
     description: "Lots with proceeds should have realized gains"
@@ -202,7 +202,7 @@ tests:
         AND (realized_lt = 0 AND realized_st = 0)
     expect:
       invalid_count: 0
-  
+
   - name: long_term_vs_short_term_classification
     type: assertion
     description: "Monitor long-term vs short-term gain/loss classification"
@@ -220,7 +220,7 @@ tests:
     expect_greater_than_or_equal:
       lt_positions: 0
       st_positions: 0
-  
+
   - name: tax_lot_value_summary
     type: assertion
     description: "Summary statistics for tax lot values"

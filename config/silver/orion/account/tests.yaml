@@ -9,7 +9,7 @@ tests:
     description: "Required columns must not be NULL"
     severity: error
     query: |
-      SELECT 
+      SELECT
         countIf(account_id IS NULL) as null_account_id,
         countIf(account_id = '') as empty_account_id,
         countIf(glynac_organization_id IS NULL) as null_org_id,
@@ -27,7 +27,7 @@ tests:
       null_account_status: 0
       empty_account_status: 0
       null_processing_date: 0
-  
+
   - name: account_id_unique_per_org_per_partition
     type: uniqueness
     description: "account_id should be unique per org per processing_date (after dedup)"
@@ -39,7 +39,7 @@ tests:
       GROUP BY account_id, glynac_organization_id, processing_date
       HAVING cnt > 1
     expect_empty: true
-  
+
   - name: all_accounts_exist_in_bronze
     type: referential_integrity
     description: "All Silver accounts should exist in Bronze source"
@@ -55,7 +55,7 @@ tests:
         AND b.account_id IS NULL
     expect:
       orphaned_accounts: 0
-  
+
   - name: valid_account_status_values
     type: accepted_values
     description: "account_status must be in allowed list"
@@ -67,7 +67,7 @@ tests:
         AND account_status NOT IN ('active', 'inactive', 'suspended', 'trial')
     expect:
       invalid_count: 0
-  
+
   - name: max_users_positive
     type: assertion
     description: "max_users should be positive"
@@ -79,7 +79,7 @@ tests:
         AND max_users <= 0
     expect:
       invalid_count: 0
-  
+
   - name: current_users_non_negative
     type: assertion
     description: "current_users should not be negative"
@@ -91,7 +91,7 @@ tests:
         AND current_users < 0
     expect:
       invalid_count: 0
-  
+
   - name: current_users_not_exceed_max
     type: assertion
     description: "current_users should not exceed max_users"
@@ -103,7 +103,7 @@ tests:
         AND current_users > max_users
     expect:
       invalid_count: 0
-  
+
   - name: valid_email_format
     type: assertion
     description: "Email should contain @ and . when present"
@@ -116,7 +116,7 @@ tests:
         AND (email NOT LIKE '%@%.%')
     expect:
       invalid_count: 0
-  
+
   - name: valid_domain_format
     type: assertion
     description: "Domain should contain at least one dot when present"
@@ -129,7 +129,7 @@ tests:
         AND domain NOT LIKE '%.%'
     expect:
       invalid_count: 0
-  
+
   - name: created_date_not_future
     type: assertion
     description: "Created date should not be in the future"
@@ -141,7 +141,7 @@ tests:
         AND created_date > now()
     expect:
       invalid_count: 0
-  
+
   - name: modified_date_after_created
     type: assertion
     description: "Modified date should be after or equal to created date"
@@ -155,7 +155,7 @@ tests:
         AND modified_date < created_date
     expect:
       invalid_count: 0
-  
+
   - name: account_name_not_empty
     type: assertion
     description: "Account name should not be empty"

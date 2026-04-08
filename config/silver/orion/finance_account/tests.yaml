@@ -9,7 +9,7 @@ tests:
     description: "Required columns must not be NULL"
     severity: error
     query: |
-      SELECT 
+      SELECT
         countIf(finance_account_id IS NULL) as null_finance_account_id,
         countIf(finance_account_id = '') as empty_finance_account_id,
         countIf(glynac_organization_id IS NULL) as null_org_id,
@@ -27,7 +27,7 @@ tests:
       null_account_status: 0
       empty_account_status: 0
       null_processing_date: 0
-  
+
   - name: finance_account_id_unique_per_org_per_partition
     type: uniqueness
     description: "finance_account_id should be unique per org per processing_date (after dedup)"
@@ -39,7 +39,7 @@ tests:
       GROUP BY finance_account_id, glynac_organization_id, processing_date
       HAVING cnt > 1
     expect_empty: true
-  
+
   - name: all_finance_accounts_exist_in_bronze
     type: referential_integrity
     description: "All Silver finance accounts should exist in Bronze source"
@@ -55,7 +55,7 @@ tests:
         AND b.finance_account_id IS NULL
     expect:
       orphaned_finance_accounts: 0
-  
+
   - name: account_number_not_empty
     type: assertion
     description: "Account number should not be empty"
@@ -67,7 +67,7 @@ tests:
         AND (account_number IS NULL OR account_number = '')
     expect:
       invalid_count: 0
-  
+
   - name: balance_not_null
     type: assertion
     description: "Balance should not be NULL"
@@ -79,7 +79,7 @@ tests:
         AND balance IS NULL
     expect:
       invalid_count: 0
-  
+
   - name: available_balance_not_exceed_balance
     type: assertion
     description: "Available balance should not exceed total balance"
@@ -91,7 +91,7 @@ tests:
         AND available_balance > balance
     expect:
       invalid_count: 0
-  
+
   - name: pending_balance_non_negative
     type: assertion
     description: "Pending balance should not be negative"
@@ -103,7 +103,7 @@ tests:
         AND pending_balance < 0
     expect:
       invalid_count: 0
-  
+
   - name: valid_currency_code
     type: assertion
     description: "Currency should be 3-character code"
@@ -116,7 +116,7 @@ tests:
         AND length(currency) != 3
     expect:
       invalid_count: 0
-  
+
   - name: interest_rate_valid_range
     type: assertion
     description: "Interest rate should be between 0 and 100%"
@@ -128,7 +128,7 @@ tests:
         AND (interest_rate < 0 OR interest_rate > 100)
     expect:
       invalid_count: 0
-  
+
   - name: customer_id_not_empty
     type: assertion
     description: "Customer ID should not be empty"
@@ -140,7 +140,7 @@ tests:
         AND (customer_id IS NULL OR customer_id = '')
     expect:
       invalid_count: 0
-  
+
   - name: account_type_not_empty
     type: assertion
     description: "Account type should not be empty"
@@ -152,7 +152,7 @@ tests:
         AND (account_type IS NULL OR account_type = '')
     expect:
       invalid_count: 0
-  
+
   - name: created_date_not_future
     type: assertion
     description: "Created date should not be in the future"
@@ -164,7 +164,7 @@ tests:
         AND created_date > now()
     expect:
       invalid_count: 0
-  
+
   - name: modified_date_after_created
     type: assertion
     description: "Modified date should be after or equal to created date"
@@ -178,7 +178,7 @@ tests:
         AND modified_date < created_date
     expect:
       invalid_count: 0
-  
+
   - name: last_activity_reasonable
     type: assertion
     description: "Last activity should not be in the future"
@@ -190,7 +190,7 @@ tests:
         AND last_activity > now()
     expect:
       invalid_count: 0
-  
+
   - name: valid_routing_number_format
     type: assertion
     description: "Routing number should be 9 digits when present"
