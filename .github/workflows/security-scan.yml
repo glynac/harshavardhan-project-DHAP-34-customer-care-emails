@@ -1,0 +1,135 @@
+name: Security Scan
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main, develop]
+  schedule:
+    # Run weekly on Monday at 06:00 UTC
+    - cron: "0 6 * * 1"
+  workflow_dispatch:
+
+concurrency:
+  group: security-scan-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  detect-secrets:
+    name: Detect Secrets
+    runs-on: self-hosted
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0  # Full history for baseline comparison
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install detect-secrets
+        run: pip install detect-secrets
+
+      - name: Run detect-secrets scan
+        run: |
+          # Scan entire repo (exclude known safe patterns)
+          detect-secrets scan \
+            --exclude-files '\.gitkeep$' \
+            --exclude-files '\.metadata/.*\.json$' \
+            --exclude-files 'test-results/.*' \
+            > /tmp/secrets-report.json
+
+          # Check for any detected secrets
+          SECRETS_FOUND=$(python -c "
+          import json, sys
+          data = json.load(open('/tmp/secrets-report.json'))
+          results = data.get('results', {})
+          total = sum(len(v) for v in results.values())
+          print(total)
+          if total > 0:
+              for path, findings in results.items():
+                  for f in findings:
+                      print(f'  {path}:{f[\"line_number\"]} — {f[\"type\"]}', file=sys.stderr)
+          ")
+
+          if [ "$SECRETS_FOUND" -gt 0 ]; then
+            echo "::error::$SECRETS_FOUND potential secret(s) detected — review above for details"
+            exit 1
+          fi
+          echo "No secrets detected."
+
+      - name: Upload scan report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: secrets-scan-${{ github.run_id }}
+          path: /tmp/secrets-report.json
+          retention-days: 30
+
+  yaml-lint:
+    name: YAML Lint
+    runs-on: self-hosted
+    timeout-minutes: 5
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install yamllint
+        run: pip install yamllint
+
+      - name: Run yamllint
+        run: |
+          # Lint all YAML config files
+          yamllint -d '{
+            extends: relaxed,
+            rules: {
+              line-length: {max: 160},
+              truthy: {allowed-values: ["true", "false"], check-keys: false}
+            }
+          }' config/ || echo "::warning::YAML lint issues found (non-blocking)"
+
+  sql-check:
+    name: SQL Syntax Check
+    runs-on: self-hosted
+    timeout-minutes: 5
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install sqlfluff
+        run: pip install sqlfluff
+
+      - name: Check SQL files
+        run: |
+          EXIT_CODE=0
+          while IFS= read -r -d '' file; do
+            # Skip empty files (already caught by validate-configs.yml)
+            if [ ! -s "$file" ]; then
+              continue
+            fi
+
+            # Lint with ClickHouse dialect
+            sqlfluff lint "$file" \
+              --dialect clickhouse \
+              --rules LT01,LT02,LT05,LT06 \
+              --nocolor 2>&1 || {
+              echo "::warning file=$file::SQL lint issues found"
+            }
+          done < <(find config -name "*.sql" -print0)
+          exit $EXIT_CODE

@@ -1,0 +1,68 @@
+# ruff.toml — Glynac airflow-dag-configs
+# Mirrors the lint rules used in airflow-generated-dags (Gold Standard 2026).
+
+line-length    = 120
+target-version = "py311"
+
+[lint]
+select = [
+    "E", "W",    # pycodestyle
+    "F",         # pyflakes
+    "I",         # isort
+    "B",         # flake8-bugbear
+    "C4",        # flake8-comprehensions
+    "UP",        # pyupgrade
+    "S",         # flake8-bandit (security)
+    "T20",       # print statements
+    "SIM",       # flake8-simplify
+    "RUF",       # ruff-specific
+    "PTH",       # pathlib (Gold Standard 2026)
+    "ERA",       # dead code detection
+    "PL",        # pylint subset
+]
+
+ignore = [
+    "E501",      # line-too-long — formatter handles
+    "S101",      # assert — OK in tests
+    "S603",      # subprocess — used by CI helpers
+    "S607",      # partial path — mc, yq paths are fine
+    "S608",      # SQL injection false positive (ClickHouse internal)
+    "B008",      # function-call-in-default — validators use it
+    "S311",      # random — no crypto use here
+    "T201",      # print — allowed in CLI scripts
+    "SIM108",
+    "ERA001",
+    "PLR2004",
+    "PLR0913",
+    "PLR0912",
+    "PLR0915",
+    "PLC0415",
+    "PLW0603",
+]
+
+[lint.per-file-ignores]
+"tests/**" = [
+    "S101",      # assert in tests
+    "F401",      # unused imports in conftest
+    "T201",      # print in checklist test
+    "PTH123",    # open() in tests
+    "S105",      # hardcoded password — test fixtures
+]
+"utils/**" = [
+    "E402",
+    "B904",
+    "E722",
+    "PTH",
+    "ERA001",
+    "PL",
+]
+
+[lint.isort]
+known-first-party = ["utils"]
+split-on-trailing-comma = true
+
+[format]
+quote-style       = "double"
+indent-style      = "space"
+line-ending       = "auto"
+docstring-code-format = true

@@ -1,0 +1,74 @@
+repos:
+  # ── Ruff (replaces black + isort + flake8) ──────────────────────────────────
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v0.8.0
+    hooks:
+      - id: ruff-format
+        name: ruff format (Python)
+        files: ^(tests|utils)/.*\.py$
+      - id: ruff
+        name: ruff lint (Python)
+        args: [--fix, --exit-non-zero-on-fix]
+        files: ^(tests|utils)/.*\.py$
+
+  # ── YAML / JSON / TOML syntax ──────────────────────────────────────────────
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v4.6.0
+    hooks:
+      - id: check-yaml
+        name: YAML syntax check
+        args: [--allow-multiple-documents]
+        exclude: ^\.github/workflows/  # GitHub Actions YAML has special syntax
+      - id: check-json
+        name: JSON syntax check
+      - id: check-toml
+        name: TOML syntax check
+      - id: end-of-file-fixer
+        name: Fix end-of-file
+        exclude: ^config/.*\.sql$       # SQL files may end without newline (OK)
+      - id: trailing-whitespace
+        name: Trim trailing whitespace
+      - id: mixed-line-ending
+        name: Fix mixed line endings
+        args: [--fix=lf]
+      - id: check-merge-conflict
+        name: Check for merge conflicts
+      - id: check-large-files
+        name: Check large files
+        args: [--maxkb=500]
+      - id: detect-private-key
+        name: Detect private keys
+      - id: no-commit-to-branch
+        name: Block direct commits to main
+        args: [--branch, main]
+
+  # ── Secret detection ────────────────────────────────────────────────────────
+  - repo: https://github.com/Yelp/detect-secrets
+    rev: v1.5.0
+    hooks:
+      - id: detect-secrets
+        name: Detect secrets
+        args: [--baseline, .secrets.baseline]
+        exclude: |
+          (?x)^(
+            tests/requirements\.txt|
+            \.github/.*
+          )$
+
+  # ── YAML lint (config files) ────────────────────────────────────────────────
+  - repo: https://github.com/adrienverge/yamllint
+    rev: v1.35.1
+    hooks:
+      - id: yamllint
+        name: YAML lint (configs)
+        files: ^config/.*\.(yaml|yml)$
+        args:
+          - -d
+          - |
+            {extends: relaxed,
+             rules: {
+               line-length: {max: 200},
+               truthy: {allowed-values: ["true", "false"], check-keys: false},
+               comments: disable,
+               document-start: disable
+             }}

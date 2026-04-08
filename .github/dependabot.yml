@@ -1,0 +1,42 @@
+version: 2
+updates:
+  # GitHub Actions ecosystem
+  - package-ecosystem: github-actions
+    directory: "/"
+    schedule:
+      interval: weekly
+      day: monday
+      time: "09:00"
+      timezone: Asia/Singapore
+    assignees:
+      - nurdin
+    labels:
+      - dependencies
+      - github-actions
+    commit-message:
+      prefix: "chore"
+    open-pull-requests-limit: 5
+
+  # Python pip ecosystem (test dependencies)
+  - package-ecosystem: pip
+    directory: "/tests"
+    schedule:
+      interval: weekly
+      day: monday
+      time: "09:00"
+      timezone: Asia/Singapore
+    assignees:
+      - nurdin
+    labels:
+      - dependencies
+      - python
+    commit-message:
+      prefix: "chore"
+    open-pull-requests-limit: 5
+    ignore:
+      # pytest major versions — require test compatibility review
+      - dependency-name: pytest
+        update-types: ["version-update:semver-major"]
+      # sqlfluff minor versions — ClickHouse dialect changes need review
+      - dependency-name: sqlfluff
+        update-types: ["version-update:semver-minor"]

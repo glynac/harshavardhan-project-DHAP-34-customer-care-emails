@@ -4,88 +4,102 @@ on:
   push:
     branches: [main]
     paths:
-      - 'config/**'
-      - 'sql-extractor/**'  # Docker job DAG configs
-  workflow_dispatch:  # Allow manual trigger
+      - "config/**"
+      - "sql-extractor/**"
+  workflow_dispatch:
+
+concurrency:
+  group: sync-to-minio-${{ github.ref }}
+  cancel-in-progress: false  # Never cancel an in-flight sync — let it finish
 
 env:
   MINIO_ALIAS: minio
 
 jobs:
   sync:
+    name: Sync to MinIO
     runs-on: self-hosted
+    timeout-minutes: 10
 
     steps:
-    - name: Checkout repository
-      uses: actions/checkout@v4
+      - name: Checkout repository
+        uses: actions/checkout@v4
 
-    - name: Install MinIO Client
-      run: |
-        if ! command -v mc &> /dev/null; then
-          wget -q https://dl.min.io/client/mc/release/linux-amd64/mc -O /tmp/mc
-          chmod +x /tmp/mc
-          sudo mv /tmp/mc /usr/local/bin/mc
-        fi
-        mc --version
+      - name: Install MinIO Client
+        run: |
+          if ! command -v mc &> /dev/null; then
+            echo "Installing mc..."
+            wget -q https://dl.min.io/client/mc/release/linux-amd64/mc -O /tmp/mc
+            chmod +x /tmp/mc
+            sudo mv /tmp/mc /usr/local/bin/mc
+          fi
+          mc --version
 
-    - name: Configure MinIO alias
-      env:
-        MINIO_ENDPOINT: ${{ secrets.MINIO_ENDPOINT }}
-        MINIO_ACCESS_KEY: ${{ secrets.MINIO_ACCESS_KEY }}
-        MINIO_SECRET_KEY: ${{ secrets.MINIO_SECRET_KEY }}
-      run: |
-        mc alias set ${{ env.MINIO_ALIAS }} $MINIO_ENDPOINT $MINIO_ACCESS_KEY $MINIO_SECRET_KEY
+      - name: Configure MinIO alias
+        env:
+          MINIO_ENDPOINT: ${{ secrets.MINIO_ENDPOINT }}
+          MINIO_ACCESS_KEY: ${{ secrets.MINIO_ACCESS_KEY }}
+          MINIO_SECRET_KEY: ${{ secrets.MINIO_SECRET_KEY }}
+        run: |
+          mc alias set ${{ env.MINIO_ALIAS }} "$MINIO_ENDPOINT" "$MINIO_ACCESS_KEY" "$MINIO_SECRET_KEY"
+          mc alias ls ${{ env.MINIO_ALIAS }}
 
-    - name: Sync configs to MinIO
-      env:
-        MINIO_BUCKET: ${{ secrets.MINIO_CONFIG_BUCKET || 'airflow-configs' }}
-      run: |
-        echo "Syncing configs to MinIO bucket: $MINIO_BUCKET"
+      - name: Sync configs to MinIO
+        env:
+          MINIO_BUCKET: ${{ secrets.MINIO_CONFIG_BUCKET || 'airflow-configs' }}
+        run: |
+          echo "Syncing configs to MinIO bucket: $MINIO_BUCKET"
 
-        # Sync config folder (bronze, silver, gold, global_config.yaml, etc.)
-        # --remove: Delete files in MinIO that don't exist in repo (handles renames/restructures)
-        # --overwrite: Update existing files
-        mc mirror --overwrite --remove config/ ${{ env.MINIO_ALIAS }}/$MINIO_BUCKET/ \
-          --exclude ".gitkeep"
+          # --remove: delete files in MinIO not present in repo (handles renames/restructures)
+          # --overwrite: update existing files
+          mc mirror --overwrite --remove config/ ${{ env.MINIO_ALIAS }}/$MINIO_BUCKET/ \
+            --exclude ".gitkeep"
 
-        echo "Config sync completed!"
+          echo "Config sync completed!"
 
-    - name: Sync Docker job configs to MinIO
-      env:
-        MINIO_BUCKET: ${{ secrets.MINIO_CONFIG_BUCKET || 'airflow-configs' }}
-      run: |
-        echo "Syncing Docker job configs to MinIO..."
+      - name: Sync Docker job configs to MinIO
+        env:
+          MINIO_BUCKET: ${{ secrets.MINIO_CONFIG_BUCKET || 'airflow-configs' }}
+        run: |
+          if [ -d "sql-extractor" ]; then
+            echo "Syncing sql-extractor configs..."
+            mc mirror --overwrite --remove sql-extractor/ \
+              ${{ env.MINIO_ALIAS }}/$MINIO_BUCKET/docker-jobs-configs/sql-extractor/ \
+              --exclude ".gitkeep" \
+              --exclude "README.md"
+            echo "sql-extractor sync completed!"
+          else
+            echo "No sql-extractor folder found, skipping..."
+          fi
 
-        # Sync sql-extractor DAG configs to docker-jobs-configs/sql-extractor/
-        # Structure: sql-extractor/{database}/dag_*.yaml -> docker-jobs-configs/sql-extractor/{database}/dag_*.yaml
-        if [ -d "sql-extractor" ]; then
-          echo "Syncing sql-extractor configs..."
-          mc mirror --overwrite --remove sql-extractor/ ${{ env.MINIO_ALIAS }}/$MINIO_BUCKET/docker-jobs-configs/sql-extractor/ \
-            --exclude ".gitkeep" \
-            --exclude "README.md"
-          echo "sql-extractor sync completed!"
-        else
-          echo "No sql-extractor folder found, skipping..."
-        fi
+      - name: Verify sync
+        env:
+          MINIO_BUCKET: ${{ secrets.MINIO_CONFIG_BUCKET || 'airflow-configs' }}
+        run: |
+          echo "=== MinIO bucket contents (top 50) ==="
+          mc ls --recursive ${{ env.MINIO_ALIAS }}/$MINIO_BUCKET/ | head -50
 
-        echo "Docker job configs sync completed!"
+          echo ""
+          echo "=== Summary ==="
+          mc ls ${{ env.MINIO_ALIAS }}/$MINIO_BUCKET/
 
-    - name: Verify sync
-      env:
-        MINIO_BUCKET: ${{ secrets.MINIO_CONFIG_BUCKET || 'airflow-configs' }}
-      run: |
-        echo "=== MinIO bucket contents ==="
-        mc ls --recursive ${{ env.MINIO_ALIAS }}/$MINIO_BUCKET/ | head -50
+          echo ""
+          echo "=== Docker Jobs Configs ==="
+          mc ls --recursive ${{ env.MINIO_ALIAS }}/$MINIO_BUCKET/docker-jobs-configs/ 2>/dev/null \
+            || echo "No docker-jobs-configs yet"
 
-        echo ""
-        echo "=== Summary ==="
-        mc ls ${{ env.MINIO_ALIAS }}/$MINIO_BUCKET/
+      - name: Write job summary
+        if: success()
+        env:
+          MINIO_BUCKET: ${{ secrets.MINIO_CONFIG_BUCKET || 'airflow-configs' }}
+        run: |
+          echo "### MinIO Sync Completed" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "- **Bucket:** \`$MINIO_BUCKET\`" >> $GITHUB_STEP_SUMMARY
+          echo "- **Commit:** \`${{ github.sha }}\`" >> $GITHUB_STEP_SUMMARY
+          echo "- **Triggered by:** ${{ github.actor }}" >> $GITHUB_STEP_SUMMARY
 
-        echo ""
-        echo "=== Docker Jobs Configs ==="
-        mc ls --recursive ${{ env.MINIO_ALIAS }}/$MINIO_BUCKET/docker-jobs-configs/ 2>/dev/null || echo "No docker-jobs-configs yet"
-
-    - name: Notify on failure
-      if: failure()
-      run: |
-        echo "::error::Failed to sync configs to MinIO. Check credentials and connectivity."
+      - name: Notify on failure
+        if: failure()
+        run: |
+          echo "::error::Failed to sync configs to MinIO. Check MINIO_ENDPOINT, MINIO_ACCESS_KEY, and MINIO_SECRET_KEY secrets."

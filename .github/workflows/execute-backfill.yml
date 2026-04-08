@@ -4,12 +4,18 @@ on:
   push:
     branches: [main]
     paths:
-      - 'backfill_requests/*.yaml'
+      - "backfill_requests/*.yaml"
   workflow_dispatch:
+
+concurrency:
+  group: execute-backfill-${{ github.ref }}
+  cancel-in-progress: false  # Never cancel an in-flight backfill
 
 jobs:
   detect-backfill:
-    runs-on: ubuntu-latest
+    name: Detect Backfill Requests
+    runs-on: self-hosted
+    timeout-minutes: 5
     outputs:
       backfill_files: ${{ steps.detect.outputs.files }}
 
@@ -57,9 +63,11 @@ jobs:
           echo "✅ Found changed backfill requests: $json_array"
 
   execute-backfill:
+    name: Execute Backfill
     needs: detect-backfill
     if: needs.detect-backfill.outputs.backfill_files != '[]'
     runs-on: self-hosted
+    timeout-minutes: 150  # 2.5h: 30min for triggering + up to 2h waiting for completion
     strategy:
       matrix:
         backfill_file: ${{ fromJson(needs.detect-backfill.outputs.backfill_files) }}
@@ -159,6 +167,9 @@ jobs:
           AIRFLOW_URL: ${{ secrets.AIRFLOW_URL || 'http://localhost:8080' }}
           AIRFLOW_USERNAME: ${{ secrets.AIRFLOW_USERNAME || 'admin' }}
           AIRFLOW_PASSWORD: ${{ secrets.AIRFLOW_PASSWORD || 'admin' }}
+          # Retry config: 3 attempts with 5s back-off between retries
+          TRIGGER_MAX_RETRIES: 3
+          TRIGGER_RETRY_DELAY: 5
         run: |
           echo "🚀 Starting backfill for DAG: ${{ steps.parse.outputs.dag_id }}"
           echo "   Date range: ${{ steps.parse.outputs.start_date }} to ${{ steps.parse.outputs.end_date }}"
@@ -183,7 +194,7 @@ jobs:
             }'
           fi
 
-          # Function to trigger a single DAG run
+          # Function to trigger a single DAG run (with retry)
           trigger_dag_run() {
             local run_date=$1
             local execution_date_encoded="${run_date}T00:00:00Z"
@@ -191,7 +202,8 @@ jobs:
             # Check if DAG run already exists
             check_response=$(curl -s -w "\n%{http_code}" -X GET \
               "${AIRFLOW_URL}/api/v1/dags/${{ steps.parse.outputs.dag_id }}/dagRuns?execution_date_gte=${execution_date_encoded}&execution_date_lte=${execution_date_encoded}" \
-              -u "${AIRFLOW_USERNAME}:${AIRFLOW_PASSWORD}")
+              -u "${AIRFLOW_USERNAME}:${AIRFLOW_PASSWORD}" \
+              --max-time 30)
 
             check_http_code=$(echo "$check_response" | tail -n1)
             check_body=$(echo "$check_response" | head -n-1)
@@ -199,39 +211,52 @@ jobs:
 
             if [ "$existing_runs" -gt 0 ]; then
               if [ "${{ steps.parse.outputs.clear_existing }}" = "true" ]; then
-                echo "   🗑️  Deleting existing DAG run for $run_date..."
+                echo "   Deleting existing DAG run for $run_date..."
                 dag_run_id=$(echo "$check_body" | jq -r '.dag_runs[0].dag_run_id' 2>/dev/null)
                 curl -s -X DELETE \
                   "${AIRFLOW_URL}/api/v1/dags/${{ steps.parse.outputs.dag_id }}/dagRuns/${dag_run_id}" \
-                  -u "${AIRFLOW_USERNAME}:${AIRFLOW_PASSWORD}" > /dev/null
+                  -u "${AIRFLOW_USERNAME}:${AIRFLOW_PASSWORD}" \
+                  --max-time 30 > /dev/null
                 sleep 1
               else
-                echo "   ⏭️  DAG run already exists for $run_date (skipping)"
-                return 0  # Return success
+                echo "   DAG run already exists for $run_date (skipping)"
+                return 0
               fi
             fi
 
-            # Trigger DAG run
-            response=$(curl -s -w "\n%{http_code}" -X POST \
-              "${AIRFLOW_URL}/api/v1/dags/${{ steps.parse.outputs.dag_id }}/dagRuns" \
-              -H "Content-Type: application/json" \
-              -u "${AIRFLOW_USERNAME}:${AIRFLOW_PASSWORD}" \
-              -d '{
-                "execution_date": "'"${execution_date_encoded}"'",
-                "conf": '"$CONF_TEMPLATE"'
-              }')
+            # Trigger DAG run with exponential back-off retry
+            local attempt=1
+            while [ $attempt -le ${TRIGGER_MAX_RETRIES} ]; do
+              response=$(curl -s -w "\n%{http_code}" -X POST \
+                "${AIRFLOW_URL}/api/v1/dags/${{ steps.parse.outputs.dag_id }}/dagRuns" \
+                -H "Content-Type: application/json" \
+                -u "${AIRFLOW_USERNAME}:${AIRFLOW_PASSWORD}" \
+                --max-time 30 \
+                -d '{
+                  "execution_date": "'"${execution_date_encoded}"'",
+                  "conf": '"$CONF_TEMPLATE"'
+                }')
 
-            http_code=$(echo "$response" | tail -n1)
-            response_body=$(echo "$response" | head -n-1)
+              http_code=$(echo "$response" | tail -n1)
+              response_body=$(echo "$response" | head -n-1)
 
-            if [ "$http_code" = "200" ] || [ "$http_code" = "201" ]; then
-              echo "   ✅ DAG run triggered successfully for $run_date"
-              return 0
-            else
-              echo "   ❌ Failed to trigger DAG run for $run_date (HTTP $http_code)"
-              echo "      Response: $response_body"
-              return 1
-            fi
+              if [ "$http_code" = "200" ] || [ "$http_code" = "201" ]; then
+                echo "   DAG run triggered successfully for $run_date (attempt $attempt)"
+                return 0
+              fi
+
+              echo "   Attempt $attempt/$TRIGGER_MAX_RETRIES failed for $run_date (HTTP $http_code)"
+              if [ $attempt -lt ${TRIGGER_MAX_RETRIES} ]; then
+                local delay=$(( TRIGGER_RETRY_DELAY * attempt ))
+                echo "   Retrying in ${delay}s..."
+                sleep $delay
+              fi
+              attempt=$((attempt + 1))
+            done
+
+            echo "::error::Failed to trigger DAG run for $run_date after $TRIGGER_MAX_RETRIES attempts"
+            echo "   Last response: $response_body"
+            return 1
           }
 
           # Build array of dates to process

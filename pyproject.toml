@@ -1,0 +1,64 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.backends.legacy:build"
+
+# ── pytest ──────────────────────────────────────────────────────────────────
+[tool.pytest.ini_options]
+testpaths  = ["tests"]
+python_files  = ["test_*.py"]
+python_classes = ["Test*"]
+python_functions = ["test_*"]
+addopts = "--strict-markers --tb=short -q"
+markers = [
+    "unit: fast, isolated unit tests (no external services)",
+    "integration: requires MinIO or ClickHouse (skipped in CI unless flag set)",
+    "slow: takes more than 5 seconds",
+    "bronze: Bronze layer config tests",
+    "silver: Silver layer config tests",
+    "gold: Gold layer config tests",
+    "integrity: cross-layer consistency and architecture rules",
+    "security: credential / secret scanning tests",
+    "backfill: backfill request validation",
+    "generator: generator dry-run compatibility checks",
+]
+log_cli   = false
+log_level = "WARNING"
+
+# ── coverage ─────────────────────────────────────────────────────────────────
+[tool.coverage.run]
+source  = ["utils"]
+omit    = ["tests/*", "**/__pycache__/*"]
+branch  = true
+
+[tool.coverage.report]
+show_missing  = true
+skip_covered  = false
+# Uncomment for Phase 2 enforcement:
+# fail_under = 80
+
+# ── mypy ─────────────────────────────────────────────────────────────────────
+[tool.mypy]
+python_version  = "3.11"
+ignore_missing_imports = true
+warn_unused_ignores    = true
+warn_return_any        = false
+warn_unused_configs    = true
+show_column_numbers    = true
+pretty                 = false
+no_error_summary       = true
+exclude = ["tests/__pycache__/", "**/__pycache__/"]
+
+[[tool.mypy.overrides]]
+module = "utils.*"
+ignore_errors = true  # Phase 2: clean up validators
+
+# ── bandit ───────────────────────────────────────────────────────────────────
+[tool.bandit]
+exclude_dirs = ["tests"]
+skips = [
+    "B101",  # assert — fine in tests
+    "B311",  # random — no crypto use
+    "B603",  # subprocess — needed for mc/yq calls
+    "B607",  # partial path
+    "B608",  # SQL injection false positive — ClickHouse internal queries
+]

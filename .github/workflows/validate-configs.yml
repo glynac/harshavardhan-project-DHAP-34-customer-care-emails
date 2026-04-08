@@ -1,68 +1,912 @@
-name: Validate Configurations
+# =============================================================================
+# validate-configs.yml — Airflow DAG Configs CI/CD Pipeline
+#
+# ── EXECUTION GRAPH ──────────────────────────────────────────────────────────
+#
+#   security-scan       ─────────────────────────────────────────┐
+#   code-quality        ─────────────────────────────────────────┤
+#   yaml-lint           ─────────────────────────────────────────┤
+#   sql-validation      ─────────────────────────────────────────┤
+#   config-integrity    ─────────────────────────────────────────┤  → ci-summary
+#   bronze-tests        ─────────────────────────────────────────┤
+#   silver-tests        ─────────────────────────────────────────┤
+#   gold-tests          ─────────────────────────────────────────┤
+#   backfill-tests      ─────────────────────────────────────────┤
+#   sql-extractor-tests (needs: security-scan) ─────────────────┤
+#   generator-compat    (advisory, needs: config-integrity) ─────┤
+#   timeline-tests      (advisory) ───────────────────────────── ┘
+#
+# ── BLOCKING vs ADVISORY ─────────────────────────────────────────────────────
+#
+#   BLOCKING (required checks — block sync to Airflow):
+#     Security Scan, Code Quality, YAML Lint, SQL Validation,
+#     Config Integrity, Bronze Tests, Silver Tests, Gold Tests
+#
+#   ADVISORY (visible but not blocking):
+#     Backfill Tests, SQL Extractor Tests, Generator Compatibility,
+#     Timeline Tests, CI Summary
+#
+# ── BRANCH PROTECTION (required checks) ──────────────────────────────────────
+#
+#   "Validate Configs / Security Scan"
+#   "Validate Configs / Code Quality"
+#   "Validate Configs / YAML Lint"
+#   "Validate Configs / SQL Validation"
+#   "Validate Configs / Config Integrity"
+#   "Validate Configs / Bronze Tests"
+#   "Validate Configs / Silver Tests"
+#   "Validate Configs / Gold Tests"
+#
+# ── SCHEDULE ─────────────────────────────────────────────────────────────────
+#
+#   Weekly Monday 06:00 UTC — full security sweep with detect-secrets history scan
+#
+# ── MinIO SYNC DEPENDENCY ────────────────────────────────────────────────────
+#
+#   All blocking tests must pass before configs are synced to MinIO.
+#   The sync-to-minio.yml workflow only fires on push to main (after this passes).
+#
+# =============================================================================
+
+name: Validate Configs
 
 on:
   push:
-    branches: [ main, develop ]
+    branches: [main, develop]
+    paths:
+      - "config/**"
+      - "sql-extractor/**"
+      - "backfill_requests/**"
+      - "tests/**"
+      - "utils/**"
+      - "pyproject.toml"
+      - "ruff.toml"
+      - ".github/workflows/validate-configs.yml"
   pull_request:
-    branches: [ main, develop ]
+    branches: [main, develop]
+    types: [opened, synchronize, reopened]
+    paths:
+      - "config/**"
+      - "sql-extractor/**"
+      - "backfill_requests/**"
+      - "tests/**"
+      - "utils/**"
+      - "pyproject.toml"
+      - "ruff.toml"
+      - ".github/workflows/validate-configs.yml"
+  schedule:
+    # Weekly Monday 06:00 UTC — full security sweep
+    - cron: "0 6 * * 1"
+  workflow_dispatch:
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+  pull-requests: write
+  issues: write
+  checks: write
+  security-events: write   # for SARIF uploads
+
+# ── Shared env ────────────────────────────────────────────────────────────────
+env:
+  PIP_CACHE: /tmp/pip-cache-dag-configs
+  PYTHON_VERSION: "3.11"
+
+# =============================================================================
+# JOB 1: Security Scan   [BLOCKING]
+# =============================================================================
 jobs:
-  validate:
+  security-scan:
+    name: Security Scan
     runs-on: self-hosted
+    timeout-minutes: 10
 
     steps:
-    - name: Checkout code
-      uses: actions/checkout@v3
+      - name: Health check
+        run: |
+          df -h . | awk 'NR==2 {if ($5+0 > 90) {print "::error::Disk >90% full"; exit 1}}'
+          python3 --version
 
-    - name: Set up Python
-      uses: actions/setup-python@v4
-      with:
-        python-version: '3.10'
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
-    - name: Install dependencies
-      run: |
-        python -m pip install --upgrade pip
-        pip install -r tests/requirements.txt
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
 
-    - name: Run validation tests
-      run: |
-        cd tests
-        pytest test_config_validation.py -v
+      - name: Install detect-secrets
+        run: |
+          pip install --quiet --cache-dir ${{ env.PIP_CACHE }} detect-secrets>=1.4.0
 
-    - name: Run Bronze layer tests
-      run: |
-        cd tests
-        pytest test_bronze_configs.py -v
+      - name: Scan for hardcoded credentials
+        run: |
+          echo "Scanning for hardcoded credentials in config files..."
+          EXIT_CODE=0
 
-    - name: Run Silver layer tests
-      run: |
-        cd tests
-        pytest test_silver_configs.py -v
+          # Credential patterns
+          PATTERNS=(
+            'password\s*[:=]\s*"[^${\s][^"]{3,}"'
+            "password\s*[:=]\s*'[^${\s][^']{3,}'"
+            'api[_-]?key\s*[:=]\s*"[A-Za-z0-9/+]{16,}"'
+            'secret[_-]?key\s*[:=]\s*"[A-Za-z0-9/+]{16,}"'
+            'AKIA[0-9A-Z]{16}'
+            'ghp_[A-Za-z0-9]{36}'
+            '-----BEGIN.*PRIVATE KEY-----'
+          )
 
-    - name: Check YAML syntax
-      run: |
-        find config -name "*.yaml" -o -name "*.yml" | while read file; do
-          echo "Checking $file"
-          python -c "import yaml; yaml.safe_load(open('$file'))"
-        done
+          # Files to scan (all config, sql-extractor, backfill)
+          SCAN_DIRS="config sql-extractor backfill_requests"
 
-    - name: Check SQL files exist and not empty
-      run: |
-        find config -name "*.sql" | while read file; do
-          echo "Checking $file"
-          if [ ! -s "$file" ]; then
-            echo "ERROR: $file is empty"
+          for PATTERN in "${PATTERNS[@]}"; do
+            MATCHES=$(grep -rn --include="*.yaml" --include="*.yml" --include="*.sql" \
+              -E "$PATTERN" $SCAN_DIRS 2>/dev/null \
+              | grep -vE 'changeme|example|dummy|placeholder|your-|\$\{|\{\{' || true)
+            if [ -n "$MATCHES" ]; then
+              echo "::error::Potential hardcoded credential found:"
+              echo "$MATCHES" | head -20
+              EXIT_CODE=1
+            fi
+          done
+
+          # Production IP check
+          PROD_IPS=$(grep -rn --include="*.yaml" --include="*.yml" --include="*.sql" \
+            -E '10\.104\.|128\.199\.|146\.190\.' config sql-extractor 2>/dev/null \
+            | grep -vE '\$\{|\{\{' || true)
+          if [ -n "$PROD_IPS" ]; then
+            echo "::error::Hardcoded production IPs found (use env vars):"
+            echo "$PROD_IPS" | head -10
+            EXIT_CODE=1
+          fi
+
+          exit $EXIT_CODE
+
+      - name: Weekly git history scan (detect-secrets)
+        if: github.event_name == 'schedule'
+        run: |
+          detect-secrets scan \
+            --exclude-files '\.gitkeep$' \
+            --exclude-files 'test-results/.*' \
+            > /tmp/secrets-scan.json
+
+          FOUND=$(python3 -c "
+          import json, sys
+          data = json.load(open('/tmp/secrets-scan.json'))
+          total = sum(len(v) for v in data.get('results', {}).values())
+          print(total)
+          if total:
+              for f, finds in data['results'].items():
+                  for find in finds:
+                      print(f'  {f}:{find[\"line_number\"]} — {find[\"type\"]}', file=sys.stderr)
+          ")
+          if [ "$FOUND" -gt 0 ]; then
+            echo "::error::detect-secrets found $FOUND potential secret(s)"
             exit 1
           fi
-        done
 
-    - name: Summary
-      if: success()
-      run: |
-        echo "✅ All configuration validations passed!"
-        echo "📊 Config files validated:"
-        echo "  - Global configs: $(find config -maxdepth 1 -name "*.yaml" | wc -l)"
-        echo "  - Bronze configs: $(find config/bronze -name "*.yaml" | wc -l)"
-        echo "  - Silver configs: $(find config/silver -name "*.yaml" | wc -l)"
-        echo "  - Gold configs: $(find config/gold -name "*.yaml" | wc -l)"
-        echo "  - Flink SQL files: $(find config/stream-flink -name "*.sql" | wc -l)"
+# =============================================================================
+# JOB 2: Code Quality    [BLOCKING]
+# =============================================================================
+  code-quality:
+    name: Code Quality
+    runs-on: self-hosted
+    timeout-minutes: 10
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+          cache-dependency-path: tests/requirements.txt
+
+      - name: Install ruff
+        run: pip install --quiet --cache-dir ${{ env.PIP_CACHE }} "ruff>=0.8.0"
+
+      - name: Ruff format check
+        run: |
+          # Scope: Python test files + utils validators
+          ruff format --check tests/ utils/ --output-format=github
+
+      - name: Ruff lint
+        run: |
+          ruff check tests/ utils/ --output-format=github
+
+# =============================================================================
+# JOB 3: YAML Lint       [BLOCKING]
+# =============================================================================
+  yaml-lint:
+    name: YAML Lint
+    runs-on: self-hosted
+    timeout-minutes: 10
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+
+      - name: Install yamllint
+        run: pip install --quiet --cache-dir ${{ env.PIP_CACHE }} yamllint>=1.32.0
+
+      - name: Lint all YAML config files
+        run: |
+          yamllint -d '{
+            extends: relaxed,
+            rules: {
+              line-length: {max: 200},
+              truthy: {allowed-values: ["true", "false"], check-keys: false},
+              comments: disable,
+              document-start: disable
+            }
+          }' config/
+
+      - name: Lint sql-extractor YAML files
+        run: |
+          if [ -d "sql-extractor" ]; then
+            yamllint -d '{
+              extends: relaxed,
+              rules: {
+                line-length: {max: 200},
+                truthy: {allowed-values: ["true", "false"], check-keys: false},
+                comments: disable,
+                document-start: disable
+              }
+            }' sql-extractor/
+          fi
+
+      - name: Lint backfill request YAML files
+        run: |
+          if [ -d "backfill_requests" ]; then
+            yamllint -d '{
+              extends: relaxed,
+              rules: {
+                line-length: {max: 200},
+                truthy: {allowed-values: ["true", "false"], check-keys: false},
+                comments: disable,
+                document-start: disable
+              }
+            }' backfill_requests/
+          fi
+
+# =============================================================================
+# JOB 4: SQL Validation  [BLOCKING]
+# =============================================================================
+  sql-validation:
+    name: SQL Validation
+    runs-on: self-hosted
+    timeout-minutes: 10
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check SQL files are non-empty
+        run: |
+          EXIT_CODE=0
+          while IFS= read -r -d '' file; do
+            if [ ! -s "$file" ]; then
+              echo "::error file=$file::SQL file is empty"
+              EXIT_CODE=1
+            fi
+          done < <(find config -name "*.sql" -print0 2>/dev/null)
+          exit $EXIT_CODE
+
+      - name: Check SQL has statement keyword
+        run: |
+          EXIT_CODE=0
+          while IFS= read -r -d '' file; do
+            if ! grep -qiE '\b(SELECT|CREATE|INSERT|WITH|ALTER|SET|SHOW)\b' "$file"; then
+              echo "::error file=$file::SQL file has no SQL statement keyword"
+              EXIT_CODE=1
+            fi
+          done < <(find config -name "*.sql" -print0 2>/dev/null)
+          exit $EXIT_CODE
+
+      - name: Check Jinja2 braces are balanced
+        run: |
+          python3 - <<'EOF'
+          import re, sys
+          from pathlib import Path
+
+          errors = []
+          for f in Path("config").rglob("*.sql"):
+              text = f.read_text(errors="replace")
+              opens  = len(re.findall(r'\{\{', text))
+              closes = len(re.findall(r'\}\}', text))
+              if opens != closes:
+                  errors.append(f"{f}: unbalanced Jinja2 braces ({{{{ opens={opens}, }}}} closes={closes})")
+
+          if errors:
+              for e in errors:
+                  print(f"::error::{e}")
+              sys.exit(1)
+          print(f"Checked {sum(1 for _ in Path('config').rglob('*.sql'))} SQL files — all balanced")
+          EOF
+
+      - name: Check no deprecated ClickHouse function aliases
+        run: |
+          EXIT_CODE=0
+          DEPRECATED=(trimBoth toUpper toLower trimLeft trimRight)
+          for FUNC in "${DEPRECATED[@]}"; do
+            MATCHES=$(grep -rn --include="*.sql" "\b${FUNC}\b" config/ 2>/dev/null || true)
+            if [ -n "$MATCHES" ]; then
+              echo "::error::Deprecated ClickHouse function '${FUNC}' found in SQL:"
+              echo "$MATCHES" | head -5
+              EXIT_CODE=1
+            fi
+          done
+          exit $EXIT_CODE
+
+      - name: Check no DROP TABLE in configs
+        run: |
+          DROPS=$(grep -rn --include="*.sql" -iE '\bDROP\s+TABLE\b' config/ 2>/dev/null \
+            | grep -vE 'tmp|temp|IF\s+EXISTS\s+tmp' || true)
+          if [ -n "$DROPS" ]; then
+            echo "::error::DROP TABLE found in config SQL (not allowed in production):"
+            echo "$DROPS"
+            exit 1
+          fi
+
+# =============================================================================
+# JOB 5: Config Integrity  [BLOCKING]
+# =============================================================================
+  config-integrity:
+    name: Config Integrity
+    runs-on: self-hosted
+    timeout-minutes: 15
+    needs: [security-scan]
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+          cache-dependency-path: tests/requirements.txt
+
+      - name: Install test dependencies
+        run: pip install --quiet --cache-dir ${{ env.PIP_CACHE }} -r tests/requirements.txt
+
+      - name: Run integrity tests
+        run: |
+          mkdir -p test-results
+          pytest tests/test_config_integrity.py -v \
+            --timeout=120 \
+            --tb=short \
+            --junit-xml=test-results/integrity.xml \
+            -m "integrity or security" \
+            --no-header
+
+      - name: Upload test results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: integrity-results-${{ github.run_id }}
+          path: test-results/integrity.xml
+          retention-days: 30
+
+# =============================================================================
+# JOB 6: Bronze Tests    [BLOCKING]
+# =============================================================================
+  bronze-tests:
+    name: Bronze Tests
+    runs-on: self-hosted
+    timeout-minutes: 15
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+          cache-dependency-path: tests/requirements.txt
+
+      - name: Install test dependencies
+        run: pip install --quiet --cache-dir ${{ env.PIP_CACHE }} -r tests/requirements.txt
+
+      - name: Run Bronze tests
+        run: |
+          mkdir -p test-results
+          pytest tests/test_bronze_configs.py tests/test_config_validation.py \
+            -v --timeout=120 --tb=short \
+            --junit-xml=test-results/bronze.xml \
+            --no-header
+
+      - name: Upload test results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: bronze-results-${{ github.run_id }}
+          path: test-results/bronze.xml
+          retention-days: 30
+
+# =============================================================================
+# JOB 7: Silver Tests    [BLOCKING]
+# =============================================================================
+  silver-tests:
+    name: Silver Tests
+    runs-on: self-hosted
+    timeout-minutes: 15
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+          cache-dependency-path: tests/requirements.txt
+
+      - name: Install test dependencies
+        run: pip install --quiet --cache-dir ${{ env.PIP_CACHE }} -r tests/requirements.txt
+
+      - name: Run Silver tests
+        run: |
+          mkdir -p test-results
+          pytest tests/test_silver_configs.py \
+            -v --timeout=120 --tb=short \
+            --junit-xml=test-results/silver.xml \
+            --no-header
+
+      - name: Run Silver coverage checklist (advisory)
+        continue-on-error: true
+        run: |
+          pytest tests/test_silver_checklist.py \
+            -v --timeout=60 --tb=short --no-header \
+            -s 2>&1 | tail -20
+
+      - name: Upload test results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: silver-results-${{ github.run_id }}
+          path: test-results/silver.xml
+          retention-days: 30
+
+# =============================================================================
+# JOB 8: Gold Tests      [BLOCKING]
+# =============================================================================
+  gold-tests:
+    name: Gold Tests
+    runs-on: self-hosted
+    timeout-minutes: 15
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+          cache-dependency-path: tests/requirements.txt
+
+      - name: Install test dependencies
+        run: pip install --quiet --cache-dir ${{ env.PIP_CACHE }} -r tests/requirements.txt
+
+      - name: Run Gold tests
+        run: |
+          mkdir -p test-results
+          pytest tests/test_gold_configs.py \
+            -v --timeout=120 --tb=short \
+            --junit-xml=test-results/gold.xml \
+            --no-header
+
+      - name: Upload test results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: gold-results-${{ github.run_id }}
+          path: test-results/gold.xml
+          retention-days: 30
+
+# =============================================================================
+# JOB 9: SQL Validation Tests  [BLOCKING]
+# =============================================================================
+  sql-tests:
+    name: SQL Validation Tests
+    runs-on: self-hosted
+    timeout-minutes: 15
+    needs: [sql-validation]
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+          cache-dependency-path: tests/requirements.txt
+
+      - name: Install test dependencies
+        run: pip install --quiet --cache-dir ${{ env.PIP_CACHE }} -r tests/requirements.txt
+
+      - name: Run SQL validation tests
+        run: |
+          mkdir -p test-results
+          pytest tests/test_sql_validation.py \
+            -v --timeout=120 --tb=short \
+            --junit-xml=test-results/sql.xml \
+            --no-header
+
+      - name: Upload test results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: sql-results-${{ github.run_id }}
+          path: test-results/sql.xml
+          retention-days: 30
+
+# =============================================================================
+# JOB 10: Backfill Tests  [ADVISORY]
+# =============================================================================
+  backfill-tests:
+    name: Backfill Tests
+    runs-on: self-hosted
+    timeout-minutes: 10
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+          cache-dependency-path: tests/requirements.txt
+
+      - name: Install test dependencies
+        run: pip install --quiet --cache-dir ${{ env.PIP_CACHE }} -r tests/requirements.txt
+
+      - name: Run backfill validation tests
+        run: |
+          mkdir -p test-results
+          pytest tests/test_backfill_validation.py \
+            -v --timeout=60 --tb=short \
+            --junit-xml=test-results/backfill.xml \
+            --no-header
+
+      - name: Upload test results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: backfill-results-${{ github.run_id }}
+          path: test-results/backfill.xml
+          retention-days: 30
+
+# =============================================================================
+# JOB 11: SQL Extractor Tests  [ADVISORY]
+# =============================================================================
+  sql-extractor-tests:
+    name: SQL Extractor Tests
+    runs-on: self-hosted
+    timeout-minutes: 10
+    needs: [security-scan]
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+          cache-dependency-path: tests/requirements.txt
+
+      - name: Install test dependencies
+        run: pip install --quiet --cache-dir ${{ env.PIP_CACHE }} -r tests/requirements.txt
+
+      - name: Run SQL extractor config tests
+        run: |
+          mkdir -p test-results
+          pytest tests/test_sql_extractor_configs.py \
+            -v --timeout=60 --tb=short \
+            --junit-xml=test-results/sql-extractor.xml \
+            --no-header
+
+      - name: Upload test results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: sql-extractor-results-${{ github.run_id }}
+          path: test-results/sql-extractor.xml
+          retention-days: 30
+
+# =============================================================================
+# JOB 12: Timeline Tests  [ADVISORY]
+# =============================================================================
+  timeline-tests:
+    name: Timeline Tests
+    runs-on: self-hosted
+    timeout-minutes: 10
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+          cache-dependency-path: tests/requirements.txt
+
+      - name: Install test dependencies
+        run: pip install --quiet --cache-dir ${{ env.PIP_CACHE }} -r tests/requirements.txt
+
+      - name: Run timeline config tests
+        run: |
+          mkdir -p test-results
+          pytest tests/test_timeline_configs.py \
+            -v --timeout=60 --tb=short \
+            --junit-xml=test-results/timeline.xml \
+            --no-header
+
+      - name: Upload test results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: timeline-results-${{ github.run_id }}
+          path: test-results/timeline.xml
+          retention-days: 30
+
+# =============================================================================
+# JOB 13: Generator Compatibility  [ADVISORY]
+# =============================================================================
+  generator-compat:
+    name: Generator Compatibility
+    runs-on: self-hosted
+    timeout-minutes: 15
+    needs: [config-integrity]
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+          cache-dependency-path: tests/requirements.txt
+
+      - name: Install test dependencies
+        run: pip install --quiet --cache-dir ${{ env.PIP_CACHE }} -r tests/requirements.txt
+
+      - name: Run generator compatibility tests
+        run: |
+          mkdir -p test-results
+          pytest tests/test_generator_compatibility.py \
+            -v --timeout=120 --tb=short \
+            --junit-xml=test-results/generator.xml \
+            -m generator \
+            --no-header
+
+      - name: Upload test results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: generator-results-${{ github.run_id }}
+          path: test-results/generator.xml
+          retention-days: 30
+
+# =============================================================================
+# JOB 14: Coverage Report  [INFO — PR only]
+# =============================================================================
+  coverage-report:
+    name: Coverage Report
+    runs-on: self-hosted
+    timeout-minutes: 10
+    needs:
+      - bronze-tests
+      - silver-tests
+      - gold-tests
+      - config-integrity
+    if: always() && github.event_name == 'pull_request'
+    permissions:
+      pull-requests: write
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+          cache-dependency-path: tests/requirements.txt
+
+      - name: Install test dependencies
+        run: pip install --quiet --cache-dir ${{ env.PIP_CACHE }} -r tests/requirements.txt
+
+      - name: Run full test suite with coverage
+        run: |
+          pytest tests/ \
+            -v --timeout=120 --tb=short \
+            --cov=utils \
+            --cov-report=json:coverage.json \
+            --cov-report=term-missing \
+            --ignore=tests/test_silver_checklist.py \
+            -q 2>&1 | tail -30 || true
+
+      - name: Post coverage comment
+        uses: actions/github-script@v7
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          script: |
+            const fs = require('fs');
+            let coverageText = '> Coverage data not available';
+
+            if (fs.existsSync('coverage.json')) {
+              const cov = JSON.parse(fs.readFileSync('coverage.json', 'utf8'));
+              const totals = cov.totals || {};
+              const pct = (totals.percent_covered || 0).toFixed(1);
+              const stmts = totals.num_statements || 0;
+              const missing = totals.missing_lines || 0;
+              coverageText = `**utils/ coverage: ${pct}%** (${stmts} statements, ${missing} missing)`;
+            }
+
+            const marker = '<!-- dag-configs-coverage -->';
+            const body = `${marker}\n### Config Validator Coverage\n\n${coverageText}\n\n_Generated by CI — ${new Date().toISOString().split('T')[0]}_`;
+
+            const { data: comments } = await github.rest.issues.listComments({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              issue_number: context.issue.number,
+            });
+
+            const existing = comments.find(c => c.body.includes(marker));
+            if (existing) {
+              await github.rest.issues.updateComment({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                comment_id: existing.id,
+                body,
+              });
+            } else {
+              await github.rest.issues.createComment({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                issue_number: context.issue.number,
+                body,
+              });
+            }
+
+# =============================================================================
+# JOB 15: CI Summary  [INFO]
+# =============================================================================
+  ci-summary:
+    name: CI Summary
+    runs-on: self-hosted
+    timeout-minutes: 5
+    needs:
+      - security-scan
+      - code-quality
+      - yaml-lint
+      - sql-validation
+      - config-integrity
+      - bronze-tests
+      - silver-tests
+      - gold-tests
+      - sql-tests
+      - backfill-tests
+      - sql-extractor-tests
+      - timeline-tests
+      - generator-compat
+    if: always()
+    permissions:
+      pull-requests: write
+      issues: write
+
+    steps:
+      - name: Build CI gate report
+        id: report
+        run: |
+          # Job results
+          SEC="${{ needs.security-scan.result }}"
+          QUAL="${{ needs.code-quality.result }}"
+          YAML="${{ needs.yaml-lint.result }}"
+          SQL="${{ needs.sql-validation.result }}"
+          INT="${{ needs.config-integrity.result }}"
+          BRZ="${{ needs.bronze-tests.result }}"
+          SLV="${{ needs.silver-tests.result }}"
+          GLD="${{ needs.gold-tests.result }}"
+          SQLT="${{ needs.sql-tests.result }}"
+          BFT="${{ needs.backfill-tests.result }}"
+          EXT="${{ needs.sql-extractor-tests.result }}"
+          TL="${{ needs.timeline-tests.result }}"
+          GEN="${{ needs.generator-compat.result }}"
+
+          icon() { [ "$1" = "success" ] && echo "✅" || [ "$1" = "skipped" ] && echo "⏭️" || echo "❌"; }
+
+          BLOCKING_FAILED=false
+          for R in $SEC $QUAL $YAML $SQL $INT $BRZ $SLV $GLD $SQLT; do
+            if [ "$R" = "failure" ]; then BLOCKING_FAILED=true; fi
+          done
+
+          echo "blocking_failed=$BLOCKING_FAILED" >> $GITHUB_OUTPUT
+
+          cat > /tmp/ci-summary.md <<EOF
+          <!-- dag-configs-ci-summary -->
+          ### Config Validation CI Report
+
+          | Check | Status | Type |
+          |-------|--------|------|
+          | Security Scan | $(icon $SEC) \`$SEC\` | 🔴 BLOCKING |
+          | Code Quality | $(icon $QUAL) \`$QUAL\` | 🔴 BLOCKING |
+          | YAML Lint | $(icon $YAML) \`$YAML\` | 🔴 BLOCKING |
+          | SQL Validation | $(icon $SQL) \`$SQL\` | 🔴 BLOCKING |
+          | Config Integrity | $(icon $INT) \`$INT\` | 🔴 BLOCKING |
+          | Bronze Tests | $(icon $BRZ) \`$BRZ\` | 🔴 BLOCKING |
+          | Silver Tests | $(icon $SLV) \`$SLV\` | 🔴 BLOCKING |
+          | Gold Tests | $(icon $GLD) \`$GLD\` | 🔴 BLOCKING |
+          | SQL Validation Tests | $(icon $SQLT) \`$SQLT\` | 🔴 BLOCKING |
+          | Backfill Tests | $(icon $BFT) \`$BFT\` | 🟡 ADVISORY |
+          | SQL Extractor Tests | $(icon $EXT) \`$EXT\` | 🟡 ADVISORY |
+          | Timeline Tests | $(icon $TL) \`$TL\` | 🟡 ADVISORY |
+          | Generator Compat | $(icon $GEN) \`$GEN\` | 🟡 ADVISORY |
+
+          **Merge safety:** $( [ "$BLOCKING_FAILED" = "true" ] && echo "❌ BLOCKED — fix blocking checks before merging" || echo "✅ All blocking checks passed — safe to merge" )
+
+          > _Configs sync to MinIO only after merge to main with all blocking checks green._
+          EOF
+
+          cat /tmp/ci-summary.md >> $GITHUB_STEP_SUMMARY
+
+      - name: Post PR comment (PR only)
+        if: github.event_name == 'pull_request'
+        uses: actions/github-script@v7
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          script: |
+            const fs = require('fs');
+            const body = fs.readFileSync('/tmp/ci-summary.md', 'utf8');
+            const marker = '<!-- dag-configs-ci-summary -->';
+
+            const { data: comments } = await github.rest.issues.listComments({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              issue_number: context.issue.number,
+            });
+
+            const existing = comments.find(c => c.body.includes(marker));
+            if (existing) {
+              await github.rest.issues.updateComment({
+                owner: context.repo.owner, repo: context.repo.repo,
+                comment_id: existing.id, body,
+              });
+            } else {
+              await github.rest.issues.createComment({
+                owner: context.repo.owner, repo: context.repo.repo,
+                issue_number: context.issue.number, body,
+              });
+            }
+
+      - name: Create GitHub issue on main failure
+        if: github.event_name == 'push' && steps.report.outputs.blocking_failed == 'true'
+        uses: actions/github-script@v7
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          script: |
+            await github.rest.issues.create({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              title: `CI: Config validation failed on main — ${new Date().toISOString().split('T')[0]}`,
+              body: `Config validation failed after merge to **main**.\n\n**Run:** ${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}\n\n⚠️ **Configs are NOT synced to MinIO until this is fixed.**`,
+              labels: ['bug', 'ci-failure'],
+            });

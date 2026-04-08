@@ -1,3 +1,25 @@
-pytest==7.4.3
-pyyaml==6.0.1
+# Test dependencies for airflow-dag-configs CI/CD
+# Mirrors the test stack used in airflow-generated-dags (Gold Standard 2026)
 
+# ── Core testing ──────────────────────────────────────────────────────────────
+pytest==7.4.3
+pytest-timeout>=2.2.0         # Per-test timeout
+pytest-cov>=4.1.0             # Coverage reporting
+pytest-mock>=3.12.0           # Mocking utilities
+
+# ── YAML / config parsing ─────────────────────────────────────────────────────
+pyyaml>=6.0.1
+
+# ── Linting & formatting ──────────────────────────────────────────────────────
+ruff>=0.8.0                   # Replaces flake8 + isort + black
+yamllint>=1.32.0              # YAML lint
+
+# ── Security scanning ─────────────────────────────────────────────────────────
+bandit>=1.7.0                 # SAST Python security scan
+detect-secrets>=1.4.0         # Secret detection
+
+# ── SQL validation ────────────────────────────────────────────────────────────
+sqlfluff>=3.0.0               # SQL syntax lint (ClickHouse dialect)
+
+# ── Type stubs ────────────────────────────────────────────────────────────────
+types-PyYAML>=6.0.12
