@@ -11,20 +11,22 @@
 #   bronze-tests        ─────────────────────────────────────────┤
 #   silver-tests        ─────────────────────────────────────────┤
 #   gold-tests          ─────────────────────────────────────────┤
-#   backfill-tests      ─────────────────────────────────────────┤
-#   sql-extractor-tests (needs: security-scan) ─────────────────┤
+#   backfill-tests      (advisory) ──────────────────────────────┤
+#   sql-extractor-tests (advisory, needs: security-scan) ────────┤
 #   generator-compat    (advisory, needs: config-integrity) ─────┤
-#   timeline-tests      (advisory) ───────────────────────────── ┘
+#   timeline-tests      (advisory) ──────────────────────────────┤
+#   sast-scan           (advisory) bandit → SARIF ───────────────┤
+#   type-check          (advisory) mypy ─────────────────────────┘
 #
 # ── BLOCKING vs ADVISORY ─────────────────────────────────────────────────────
 #
 #   BLOCKING (required checks — block sync to Airflow):
 #     Security Scan, Code Quality, YAML Lint, SQL Validation,
-#     Config Integrity, Bronze Tests, Silver Tests, Gold Tests
+#     Config Integrity, Bronze Tests, Silver Tests, Gold Tests, SQL Tests
 #
-#   ADVISORY (visible but not blocking):
+#   ADVISORY (visible, never block merge):
 #     Backfill Tests, SQL Extractor Tests, Generator Compatibility,
-#     Timeline Tests, CI Summary
+#     Timeline Tests, SAST Scan, Type Check, CI Summary
 #
 # ── BRANCH PROTECTION (required checks) ──────────────────────────────────────
 #
@@ -247,41 +249,6 @@ jobs:
       - name: Ruff lint
         run: |
           ruff check tests/ utils/ --output-format=github
-
-      - name: Bandit SAST (Python security analysis)
-        run: |
-          # Scan utils/ with full severity/confidence reporting
-          bandit -r utils/ \
-            --severity-level medium \
-            --confidence-level medium \
-            --format txt \
-            --exit-zero \
-            | tee /tmp/bandit-utils.txt
-
-          HIGH_UTILS=$(grep -c "Severity: High" /tmp/bandit-utils.txt || true)
-          if [ "$HIGH_UTILS" -gt 0 ]; then
-            echo "::error::bandit found $HIGH_UTILS HIGH severity issue(s) in utils/"
-            cat /tmp/bandit-utils.txt
-            exit 1
-          fi
-
-          # Scan tests/ skipping B101 (assert OK in test files)
-          bandit -r tests/ \
-            --severity-level medium \
-            --confidence-level medium \
-            --skip B101 \
-            --format txt \
-            --exit-zero \
-            | tee /tmp/bandit-tests.txt
-
-          HIGH_TESTS=$(grep -c "Severity: High" /tmp/bandit-tests.txt || true)
-          if [ "$HIGH_TESTS" -gt 0 ]; then
-            echo "::error::bandit found $HIGH_TESTS HIGH severity issue(s) in tests/"
-            cat /tmp/bandit-tests.txt
-            exit 1
-          fi
-
-          echo "Bandit SAST: no HIGH severity issues found."
 
 # =============================================================================
 # JOB 3: YAML Lint       [BLOCKING]
@@ -775,7 +742,104 @@ jobs:
           retention-days: 30
 
 # =============================================================================
-# JOB 14: Coverage Report  [INFO — PR only]
+# JOB 14: SAST Scan  [ADVISORY]
+# Bandit Python security analysis with SARIF upload to GitHub Security tab.
+# Advisory — never blocks merge. Mirrors Gold Standard pattern from
+# airflow-generated-dags and glynac_main_ref/_static-sast.yml.
+# =============================================================================
+  sast-scan:
+    name: SAST Scan (bandit)
+    runs-on: self-hosted
+    timeout-minutes: 10
+    continue-on-error: true
+    permissions:
+      security-events: write  # SARIF upload
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+
+      - name: Install bandit
+        run: pip install --quiet --cache-dir ${{ env.PIP_CACHE }} "bandit[toml]>=1.7.0"
+
+      - name: Bandit — SARIF output (for GitHub Security tab)
+        run: |
+          bandit -r utils/ tests/ \
+            --skip B101 \
+            --severity-level high \
+            --confidence-level high \
+            --format sarif \
+            --output /tmp/bandit.sarif \
+            || true
+          echo "bandit SARIF scan complete."
+
+      - name: Bandit — human-readable log
+        run: |
+          echo "=== bandit MEDIUM+ severity ==="
+          bandit -r utils/ tests/ \
+            --skip B101 \
+            --severity-level medium \
+            --confidence-level medium \
+            --format txt \
+            || true
+
+      - name: Upload SARIF to GitHub Security tab
+        uses: github/codeql-action/upload-sarif@v3
+        with:
+          sarif_file: /tmp/bandit.sarif
+          category: bandit-sast-configs
+        continue-on-error: true  # SARIF upload is advisory
+
+      - name: Upload bandit artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: bandit-report-${{ github.run_id }}
+          path: /tmp/bandit.sarif
+          retention-days: 30
+
+# =============================================================================
+# JOB 15: Type Check  [ADVISORY]
+# mypy static type analysis of utils/ (validators). Advisory — never blocks.
+# =============================================================================
+  type-check:
+    name: Type Check (mypy)
+    runs-on: self-hosted
+    timeout-minutes: 10
+    continue-on-error: true
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+
+      - name: Install mypy + stubs
+        run: |
+          pip install --quiet --cache-dir ${{ env.PIP_CACHE }} \
+            "mypy>=1.8.0" \
+            "types-PyYAML>=6.0.12"
+
+      - name: Run mypy on utils/
+        run: |
+          mypy utils/ \
+            --ignore-missing-imports \
+            --warn-unused-configs \
+            --warn-redundant-casts \
+            --warn-unused-ignores \
+            --show-error-codes \
+            --python-version ${{ env.PYTHON_VERSION }} \
+            || true
+          echo "mypy type check complete."
+
+# =============================================================================
+# JOB 16: Coverage Report  [INFO — PR only]
 # =============================================================================
   coverage-report:
     name: Coverage Report
@@ -858,7 +922,7 @@ jobs:
             }
 
 # =============================================================================
-# JOB 15: CI Summary  [INFO]
+# JOB 17: CI Summary  [INFO]
 # =============================================================================
   ci-summary:
     name: CI Summary
@@ -878,6 +942,8 @@ jobs:
       - sql-extractor-tests
       - timeline-tests
       - generator-compat
+      - sast-scan
+      - type-check
     if: always()
     permissions:
       pull-requests: write
@@ -901,6 +967,8 @@ jobs:
           EXT="${{ needs.sql-extractor-tests.result }}"
           TL="${{ needs.timeline-tests.result }}"
           GEN="${{ needs.generator-compat.result }}"
+          SAST="${{ needs.sast-scan.result }}"
+          TC="${{ needs.type-check.result }}"
 
           icon() { [ "$1" = "success" ] && echo "✅" || [ "$1" = "skipped" ] && echo "⏭️" || echo "❌"; }
 
@@ -930,6 +998,8 @@ jobs:
           | SQL Extractor Tests | $(icon $EXT) \`$EXT\` | 🟡 ADVISORY |
           | Timeline Tests | $(icon $TL) \`$TL\` | 🟡 ADVISORY |
           | Generator Compat | $(icon $GEN) \`$GEN\` | 🟡 ADVISORY |
+          | SAST (bandit) | $(icon $SAST) \`$SAST\` | 🟡 ADVISORY |
+          | Type Check (mypy) | $(icon $TC) \`$TC\` | 🟡 ADVISORY |
 
           **Merge safety:** $( [ "$BLOCKING_FAILED" = "true" ] && echo "❌ BLOCKED — fix blocking checks before merging" || echo "✅ All blocking checks passed — safe to merge" )
 

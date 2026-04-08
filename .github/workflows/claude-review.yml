@@ -1,0 +1,390 @@
+# ============================================================
+# claude-review.yml — Claude-Assisted PR & Dependency Review
+# Gold Standard 2026 | Repo: airflow-dag-configs
+#
+# ── TRIGGERS ─────────────────────────────────────────────────
+#
+#   1. Dependabot PRs updating tests/requirements.txt
+#      → Builds inventory of which test files use the package
+#      → Posts @claude mention for impact assessment
+#
+#   2. Human PRs touching config/ sql-extractor/ backfill_requests/
+#      → Posts @claude mention asking for config review
+#      → Checks for schema changes, SQL correctness, YAML structure
+#
+# ── HOW IT WORKS ─────────────────────────────────────────────
+#
+#   Uses the Claude for GitHub App (no API key needed).
+#   Posts an @claude mention — the GitHub App responds with
+#   a structured assessment in the PR comments.
+#
+# ── ADVISORY ONLY ────────────────────────────────────────────
+#
+#   Never add to branch protection required checks.
+#   Blocking gates are in validate-configs.yml.
+#
+# ── SECRETS REQUIRED ─────────────────────────────────────────
+#
+#   GITHUB_TOKEN — auto-injected (pull-requests: write)
+#   No ANTHROPIC_API_KEY needed.
+#
+# ============================================================
+
+name: Claude Review
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+    paths:
+      - "tests/requirements.txt"
+      - "config/**"
+      - "sql-extractor/**"
+      - "backfill_requests/**"
+      - ".github/workflows/**"
+
+concurrency:
+  group: claude-review-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+  pull-requests: write
+
+# =============================================================================
+# JOB 1: Dependabot Dependency Review  [Dependabot PRs only]
+# =============================================================================
+jobs:
+  claude-dependency-review:
+    name: Claude Dependency Assessment
+    runs-on: self-hosted
+    if: github.actor == 'dependabot[bot]'
+    timeout-minutes: 10
+    env:
+      HOME: /tmp
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Build dependency usage inventory
+        id: inventory
+        run: |
+          set -euo pipefail
+
+          PR_TITLE="${{ github.event.pull_request.title }}"
+          PR_BODY="${{ github.event.pull_request.body }}"
+
+          # Parse package + version from Dependabot PR title
+          PKG_NAME=$(echo "$PR_TITLE" \
+            | sed -E 's/^[Cc]hore: [Bb]ump ([^ ]+) from.*/\1/' \
+            | tr '[:upper:]' '[:lower:]')
+          OLD_VER=$(echo "$PR_TITLE" | sed -E 's/.* from ([^ ]+) to.*/\1/')
+          NEW_VER=$(echo "$PR_TITLE" | sed -E 's/.* to ([^ ]+)$/\1/')
+
+          echo "pkg_name=$PKG_NAME" >> "$GITHUB_OUTPUT"
+          echo "old_ver=$OLD_VER"   >> "$GITHUB_OUTPUT"
+          echo "new_ver=$NEW_VER"   >> "$GITHUB_OUTPUT"
+
+          # Normalise import name
+          IMPORT_NAME=$(echo "$PKG_NAME" \
+            | sed 's/-/_/g' \
+            | sed 's/pyyaml/yaml/' \
+            | sed 's/types_pyyaml/yaml/')
+
+          # Grep test files for direct imports
+          TEST_FILES=$(grep -rn \
+            -e "^import ${IMPORT_NAME}" \
+            -e "^from ${IMPORT_NAME}" \
+            -e "import ${IMPORT_NAME}" \
+            tests/ --include="*.py" \
+            --exclude-dir=__pycache__ \
+            2>/dev/null \
+            | awk -F: '{print $1}' | sort | uniq || true)
+
+          if [ -z "${TEST_FILES}" ]; then
+            TEST_FILES="(none — not directly imported)"
+          fi
+          TEST_COUNT=$(echo "${TEST_FILES}" | grep -c "\.py$" 2>/dev/null || echo "0")
+
+          echo "test_count=$TEST_COUNT" >> "$GITHUB_OUTPUT"
+          { echo "test_files<<EOF"; echo "$TEST_FILES"; echo "EOF"; } >> "$GITHUB_OUTPUT"
+
+          # Requirements diff
+          REQS_DIFF=$(git diff "origin/${{ github.base_ref }}...HEAD" \
+            -- 'tests/requirements.txt' 2>/dev/null || echo "(no diff)")
+          { echo "reqs_diff<<EOF"; echo "$REQS_DIFF"; echo "EOF"; } >> "$GITHUB_OUTPUT"
+
+          # CVE detection
+          CVE_LIST=$(echo "${PR_TITLE} ${PR_BODY}" \
+            | grep -oE 'CVE-[0-9]{4}-[0-9]+' | sort | uniq | tr '\n' ' ' \
+            || echo "none detected")
+          echo "cve_list=$CVE_LIST" >> "$GITHUB_OUTPUT"
+
+          # CI-only package detection
+          CI_PKGS="ruff pytest pytest-cov pytest-mock pytest-timeout bandit pip-audit \
+            yamllint sqlfluff detect-secrets types-pyyaml"
+          IS_CI_ONLY="false"
+          for ci_pkg in $CI_PKGS; do
+            if echo "${PKG_NAME}" | grep -qi "^${ci_pkg}"; then IS_CI_ONLY="true"; break; fi
+          done
+          echo "is_ci_only=$IS_CI_ONLY" >> "$GITHUB_OUTPUT"
+
+      - name: Post @claude mention
+        uses: actions/github-script@v7
+        env:
+          PKG_NAME:   ${{ steps.inventory.outputs.pkg_name }}
+          OLD_VER:    ${{ steps.inventory.outputs.old_ver }}
+          NEW_VER:    ${{ steps.inventory.outputs.new_ver }}
+          IS_CI_ONLY: ${{ steps.inventory.outputs.is_ci_only }}
+          TEST_COUNT: ${{ steps.inventory.outputs.test_count }}
+          TEST_FILES: ${{ steps.inventory.outputs.test_files }}
+          REQS_DIFF:  ${{ steps.inventory.outputs.reqs_diff }}
+          CVE_LIST:   ${{ steps.inventory.outputs.cve_list }}
+          PR_TITLE:   ${{ github.event.pull_request.title }}
+        with:
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          script: |
+            const pkg       = process.env.PKG_NAME   || '(unknown)';
+            const oldVer    = process.env.OLD_VER     || '?';
+            const newVer    = process.env.NEW_VER     || '?';
+            const isCiOnly  = process.env.IS_CI_ONLY  === 'true';
+            const testCount = process.env.TEST_COUNT  || '0';
+            const testFiles = process.env.TEST_FILES  || '(none)';
+            const reqsDiff  = process.env.REQS_DIFF   || '(none)';
+            const cveList   = process.env.CVE_LIST    || 'none detected';
+            const prTitle   = process.env.PR_TITLE;
+
+            const marker = '<!-- claude-dep-review-dag-configs -->';
+            const usageSection = isCiOnly
+              ? `**Type:** CI/test-only package — no production config impact.`
+              : `**Type:** Python package used in config validation tests
+            **Test files that import \`${pkg}\`:** ${testCount}
+            \`\`\`
+            ${testFiles}
+            \`\`\``;
+
+            const cveSection = cveList !== 'none detected'
+              ? `**Security:** CVEs detected — **${cveList}**`
+              : `**Security:** No CVE IDs detected`;
+
+            const body = `${marker}
+            @claude A Dependabot PR has been opened for the **airflow-dag-configs** repo (config validation repo).
+            Please assess this dependency change.
+
+            ---
+
+            ## Context
+
+            **PR:** ${prTitle}
+            **Package:** \`${pkg}\`
+            **Change:** \`${oldVer}\` → \`${newVer}\`
+            ${cveSection}
+
+            ## Repo Context
+
+            This repo stores **YAML configs and SQL files** for Airflow DAGs (Bronze/Silver/Gold layers).
+            It has NO production Python application code — only config files and CI test tooling.
+            Python packages here are used exclusively by the **CI validation test suite** (pytest, ruff, bandit etc.)
+            and never deployed to Airflow directly.
+
+            ## Test Suite Usage
+
+            ${usageSection}
+
+            ## Requirements Diff
+
+            \`\`\`diff
+            ${reqsDiff}
+            \`\`\`
+
+            ## What I Need From You
+
+            1. **Change Type** — Security fix / feature / maintenance bump / GitHub Actions bump
+            2. **Test Suite Impact** — Does the API change break any of our 6,000+ config validation tests?
+               Look at \`tests/test_bronze_configs.py\`, \`test_silver_configs.py\`, \`test_gold_configs.py\`,
+               \`test_sql_validation.py\`, \`test_backfill_validation.py\`, \`test_timeline_configs.py\`
+            3. **CVE Context** — If CVEs present, is the vulnerability exploitable in a CI-only test context?
+            4. **Recommendation:**
+               - ✅ **MERGE** — safe, merge after CI passes
+               - ⏸️ **DEFER** — wait for planned maintenance window
+               - 🔍 **INVESTIGATE** — breaking API changes, test suite updates required first
+
+            Thank you!`;
+
+            const { owner, repo } = context.repo;
+            const issue_number = context.issue.number;
+            const { data: comments } = await github.rest.issues.listComments({
+              owner, repo, issue_number, per_page: 100,
+            });
+            const existing = comments.find(c => c.user.type === 'Bot' && c.body?.includes(marker));
+
+            if (existing) {
+              await github.rest.issues.updateComment({ owner, repo, comment_id: existing.id, body });
+            } else {
+              await github.rest.issues.createComment({ owner, repo, issue_number, body });
+            }
+
+# =============================================================================
+# JOB 2: Config Change Review  [Human PRs touching config/SQL/YAML]
+# =============================================================================
+  claude-config-review:
+    name: Claude Config Review
+    runs-on: self-hosted
+    if: github.actor != 'dependabot[bot]'
+    timeout-minutes: 10
+    env:
+      HOME: /tmp
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Build config change inventory
+        id: inventory
+        run: |
+          set -euo pipefail
+
+          # Files changed in this PR
+          CHANGED=$(git diff --name-only "origin/${{ github.base_ref }}...HEAD" 2>/dev/null || true)
+
+          # Categorise changes
+          YAML_CHANGES=$(echo "$CHANGED" | grep -E '\.(yaml|yml)$' | grep -v '^\.github/' || true)
+          SQL_CHANGES=$(echo "$CHANGED"  | grep '\.sql$' || true)
+          BF_CHANGES=$(echo "$CHANGED"   | grep '^backfill_requests/' || true)
+          TEST_CHANGES=$(echo "$CHANGED" | grep '^tests/' || true)
+          UTILS_CHANGES=$(echo "$CHANGED"| grep '^utils/' || true)
+
+          YAML_COUNT=$(echo "$YAML_CHANGES" | grep -c '\.' 2>/dev/null || echo "0")
+          SQL_COUNT=$(echo "$SQL_CHANGES"   | grep -c '\.' 2>/dev/null || echo "0")
+          BF_COUNT=$(echo "$BF_CHANGES"     | grep -c '\.' 2>/dev/null || echo "0")
+
+          # Skip if only workflow files changed (no config content)
+          CONTENT_CHANGED=$(echo "$CHANGED" | grep -vE '^\.github/' | grep -c '\.' 2>/dev/null || echo "0")
+          echo "content_changed=$CONTENT_CHANGED" >> "$GITHUB_OUTPUT"
+
+          { echo "yaml_changes<<EOF"; echo "$YAML_CHANGES"; echo "EOF"; } >> "$GITHUB_OUTPUT"
+          { echo "sql_changes<<EOF";  echo "$SQL_CHANGES";  echo "EOF"; } >> "$GITHUB_OUTPUT"
+          { echo "bf_changes<<EOF";   echo "$BF_CHANGES";   echo "EOF"; } >> "$GITHUB_OUTPUT"
+          { echo "test_changes<<EOF"; echo "$TEST_CHANGES"; echo "EOF"; } >> "$GITHUB_OUTPUT"
+
+          echo "yaml_count=$YAML_COUNT" >> "$GITHUB_OUTPUT"
+          echo "sql_count=$SQL_COUNT"   >> "$GITHUB_OUTPUT"
+          echo "bf_count=$BF_COUNT"     >> "$GITHUB_OUTPUT"
+
+          # Config diff (first 80 lines)
+          CONFIG_DIFF=$(git diff "origin/${{ github.base_ref }}...HEAD" \
+            -- 'config/**' 'sql-extractor/**' 'backfill_requests/**' \
+            2>/dev/null | head -80 || echo "(no diff)")
+          { echo "config_diff<<EOF"; echo "$CONFIG_DIFF"; echo "EOF"; } >> "$GITHUB_OUTPUT"
+
+      - name: Post @claude mention
+        if: steps.inventory.outputs.content_changed != '0'
+        uses: actions/github-script@v7
+        env:
+          YAML_COUNT:   ${{ steps.inventory.outputs.yaml_count }}
+          SQL_COUNT:    ${{ steps.inventory.outputs.sql_count }}
+          BF_COUNT:     ${{ steps.inventory.outputs.bf_count }}
+          YAML_CHANGES: ${{ steps.inventory.outputs.yaml_changes }}
+          SQL_CHANGES:  ${{ steps.inventory.outputs.sql_changes }}
+          BF_CHANGES:   ${{ steps.inventory.outputs.bf_changes }}
+          TEST_CHANGES: ${{ steps.inventory.outputs.test_changes }}
+          CONFIG_DIFF:  ${{ steps.inventory.outputs.config_diff }}
+          PR_TITLE:     ${{ github.event.pull_request.title }}
+          PR_AUTHOR:    ${{ github.event.pull_request.user.login }}
+        with:
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          script: |
+            const prTitle   = process.env.PR_TITLE;
+            const prAuthor  = process.env.PR_AUTHOR;
+            const yamlCount = process.env.YAML_COUNT;
+            const sqlCount  = process.env.SQL_COUNT;
+            const bfCount   = process.env.BF_COUNT;
+            const yamlFiles = process.env.YAML_CHANGES || '(none)';
+            const sqlFiles  = process.env.SQL_CHANGES  || '(none)';
+            const bfFiles   = process.env.BF_CHANGES   || '(none)';
+            const testFiles = process.env.TEST_CHANGES  || '(none)';
+            const diff      = process.env.CONFIG_DIFF   || '(none)';
+
+            const marker = '<!-- claude-config-review-dag-configs -->';
+
+            const bfSection = bfCount > 0 ? `
+            ## Backfill Requests (${bfCount} file(s))
+            \`\`\`
+            ${bfFiles}
+            \`\`\`
+            > Backfill YAMLs are **form submissions** — validate: required fields, date range (start ≤ end),
+            > execution mode (sequential/parallel), unique backfill_id, no hardcoded credentials.
+            ` : '';
+
+            const body = `${marker}
+            @claude A config PR has been opened in **airflow-dag-configs** by @${prAuthor}.
+            Please review the configuration changes for correctness and Gold Standard 2026 compliance.
+
+            ---
+
+            ## PR: ${prTitle}
+
+            ## Changes Summary
+            | Category | Files changed |
+            |---|---|
+            | YAML configs | ${yamlCount} |
+            | SQL queries | ${sqlCount} |
+            | Backfill requests | ${bfCount} |
+            | Test/utils | ${testFiles !== '(none)' ? 'yes' : 'no'} |
+
+            **YAML files:**
+            \`\`\`
+            ${yamlFiles}
+            \`\`\`
+
+            **SQL files:**
+            \`\`\`
+            ${sqlFiles}
+            \`\`\`
+            ${bfSection}
+            ## Config Diff (first 80 lines)
+            \`\`\`diff
+            ${diff}
+            \`\`\`
+
+            ## Repo Architecture Context
+            - **Medallion architecture:** Bronze (raw ingest) → Silver (normalized ORC) → Gold (aggregated metrics)
+            - **Storage:** ClickHouse analytics DB + MinIO object store
+            - **Config location:** \`config/{bronze,silver,gold}/{source}/{table}/\`
+            - **Required files per table:** \`dag.yaml\`, \`schema.yaml\`, \`query.sql\`, \`tests.yaml\`
+            - **Silver queries:** exempt from deprecated-function check (generator normalises at DAG build time)
+            - **Backfill requests:** YAML forms in \`backfill_requests/\` — executed by \`execute-backfill.yml\`
+            - **SQL dialect:** ClickHouse (uses \`INSERT INTO FUNCTION s3()\` for ORC writes)
+
+            ## What I Need From You
+
+            1. **Schema correctness** — Do YAML configs have required fields? Valid ClickHouse types?
+               Are \`version: "1.0"\` fields present on all new dag.yaml files?
+            2. **SQL correctness** — ClickHouse dialect? SELECT/WITH structure valid? Jinja2 braces balanced?
+               No deprecated functions (trimBoth, toLower etc.) in non-Silver SQL?
+            3. **Backfill safety** — Date range reasonable? Execution mode appropriate? No credentials?
+            4. **Cross-layer consistency** — Silver source tables reference Bronze? Gold reads from Silver?
+            5. **Gold Standard compliance** — Any missing required files? Naming convention issues?
+            6. **Overall verdict:**
+               - ✅ **APPROVE** — configs look correct and safe
+               - 💬 **COMMENT** — minor issues, suggest improvements
+               - ❌ **REQUEST CHANGES** — structural or correctness issues
+
+            Thank you!`;
+
+            const { owner, repo } = context.repo;
+            const issue_number = context.issue.number;
+            const { data: comments } = await github.rest.issues.listComments({
+              owner, repo, issue_number, per_page: 100,
+            });
+            const existing = comments.find(c => c.user.type === 'Bot' && c.body?.includes(marker));
+
+            if (existing) {
+              await github.rest.issues.updateComment({ owner, repo, comment_id: existing.id, body });
+            } else {
+              await github.rest.issues.createComment({ owner, repo, issue_number, body });
+            }

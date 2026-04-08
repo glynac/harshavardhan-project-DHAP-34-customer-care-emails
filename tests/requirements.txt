@@ -22,5 +22,6 @@ pip-audit>=2.7.0              # SCA — CVE scan of dependencies
 # ── SQL validation ────────────────────────────────────────────────────────────
 sqlfluff>=3.0.0               # SQL syntax lint (ClickHouse dialect)
 
-# ── Type stubs ────────────────────────────────────────────────────────────────
-types-PyYAML>=6.0.12
+# ── Type checking ─────────────────────────────────────────────────────────────
+mypy>=1.8.0                   # Static type analysis of utils/
+types-PyYAML>=6.0.12          # PyYAML type stubs for mypy

@@ -1,3 +1,13 @@
+# ============================================================
+# build-docker-jobs.yml — Docker Job Image Builder
+# Gold Standard 2026 | Repo: airflow-dag-configs
+#
+# Triggers on changes to docker-jobs/** (any job directory).
+# Each job can be AUTO mode (config.yaml → generated Dockerfile)
+# or MANUAL mode (hand-written Dockerfile).
+#
+# Hash-based cache: skips build if image already exists in Harbor.
+# ============================================================
 name: Build Docker Jobs
 
 on:
@@ -5,6 +15,7 @@ on:
     branches: [main]
     paths:
       - "docker-jobs/**"
+      - ".github/workflows/build-docker-jobs.yml"  # self-trigger for display name
   workflow_dispatch:
 
 concurrency:
