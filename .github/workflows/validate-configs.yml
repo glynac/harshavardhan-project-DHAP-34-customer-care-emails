@@ -779,7 +779,10 @@ jobs:
     timeout-minutes: 10
     continue-on-error: true
     permissions:
-      security-events: write  # SARIF upload
+      contents: read          # Required for actions/checkout@v4
+                              # Job-level permissions REPLACE (not merge) workflow-level perms.
+                              # Without this, checkout fails with "Repository not found".
+      security-events: write  # Required for SARIF upload to GitHub Security tab
 
     steps:
       - uses: actions/checkout@v4
@@ -878,7 +881,8 @@ jobs:
       - config-integrity
     if: always() && github.event_name == 'pull_request'
     permissions:
-      pull-requests: write
+      contents: read         # Required for actions/checkout@v4 (job-level perms replace workflow-level)
+      pull-requests: write   # Required to post/update coverage PR comment
 
     steps:
       - uses: actions/checkout@v4
