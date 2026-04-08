@@ -119,9 +119,11 @@ jobs:
         with:
           python-version: ${{ env.PYTHON_VERSION }}
 
-      - name: Install detect-secrets
+      - name: Install security tools
         run: |
-          pip install --quiet --cache-dir ${{ env.PIP_CACHE }} detect-secrets>=1.4.0
+          pip install --quiet --cache-dir ${{ env.PIP_CACHE }} \
+            detect-secrets>=1.4.0 \
+            pip-audit>=2.7.0
 
       - name: Scan for hardcoded credentials
         run: |
@@ -164,6 +166,34 @@ jobs:
           fi
 
           exit $EXIT_CODE
+
+      - name: SCA — pip-audit test dependencies
+        run: |
+          # Scan for known CVEs in test dependencies
+          pip-audit -r tests/requirements.txt \
+            --format json \
+            --output /tmp/pip-audit.json 2>/dev/null || true
+
+          python3 - <<'EOF'
+          import json, sys
+          try:
+              data = json.load(open("/tmp/pip-audit.json"))
+          except Exception:
+              print("pip-audit: no output (offline or no vulnerabilities)")
+              sys.exit(0)
+
+          vulns = [
+              d for d in data.get("dependencies", [])
+              if d.get("vulns")
+          ]
+          if vulns:
+              print(f"::warning::pip-audit found vulnerabilities in {len(vulns)} package(s):")
+              for dep in vulns:
+                  for v in dep["vulns"]:
+                      print(f"  {dep['name']}=={dep['version']}: {v['id']} — {v.get('description','')[:80]}")
+          else:
+              print("pip-audit: no known CVEs in test dependencies.")
+          EOF
 
       - name: Weekly git history scan (detect-secrets)
         if: github.event_name == 'schedule'
@@ -217,6 +247,41 @@ jobs:
       - name: Ruff lint
         run: |
           ruff check tests/ utils/ --output-format=github
+
+      - name: Bandit SAST (Python security analysis)
+        run: |
+          # Scan utils/ with full severity/confidence reporting
+          bandit -r utils/ \
+            --severity-level medium \
+            --confidence-level medium \
+            --format txt \
+            --exit-zero \
+            | tee /tmp/bandit-utils.txt
+
+          HIGH_UTILS=$(grep -c "Severity: High" /tmp/bandit-utils.txt || true)
+          if [ "$HIGH_UTILS" -gt 0 ]; then
+            echo "::error::bandit found $HIGH_UTILS HIGH severity issue(s) in utils/"
+            cat /tmp/bandit-utils.txt
+            exit 1
+          fi
+
+          # Scan tests/ skipping B101 (assert OK in test files)
+          bandit -r tests/ \
+            --severity-level medium \
+            --confidence-level medium \
+            --skip B101 \
+            --format txt \
+            --exit-zero \
+            | tee /tmp/bandit-tests.txt
+
+          HIGH_TESTS=$(grep -c "Severity: High" /tmp/bandit-tests.txt || true)
+          if [ "$HIGH_TESTS" -gt 0 ]; then
+            echo "::error::bandit found $HIGH_TESTS HIGH severity issue(s) in tests/"
+            cat /tmp/bandit-tests.txt
+            exit 1
+          fi
+
+          echo "Bandit SAST: no HIGH severity issues found."
 
 # =============================================================================
 # JOB 3: YAML Lint       [BLOCKING]

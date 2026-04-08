@@ -89,12 +89,14 @@ jobs:
 
       - name: Run yamllint
         run: |
-          # Lint all YAML config files
+          # Lint all YAML config files — config matches validate-configs.yml exactly
           yamllint -d '{
             extends: relaxed,
             rules: {
-              line-length: {max: 160},
-              truthy: {allowed-values: ["true", "false"], check-keys: false}
+              line-length: {max: 200},
+              truthy: {allowed-values: ["true", "false"], check-keys: false},
+              comments: disable,
+              document-start: disable
             }
           }' config/ || echo "::warning::YAML lint issues found (non-blocking)"
 
