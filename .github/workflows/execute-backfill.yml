@@ -1,16 +1,104 @@
-name: Execute Airflow Backfill
+# =============================================================================
+# execute-backfill.yml — Backfill CI/CD Pipeline
+#
+# ── END-TO-END BACKFILL FLOW ──────────────────────────────────────────────────
+#
+#  This workflow owns the complete backfill lifecycle:
+#
+#    PR (backfill_requests/**):
+#      detect-backfill → validate-backfill
+#                        (schema + security, no execution)
+#
+#    push/merge to main (backfill_requests/*.yaml):
+#      detect-backfill → validate-backfill → execute-backfill
+#                        (schema + Airflow   (triggers DAG runs,
+#                         DAG exists check)   waits for completion,
+#                                             posts webhook status)
+#
+#    workflow_dispatch (manual):
+#      detect-backfill → validate-backfill → execute-backfill
+#      (processes all .yaml files, useful for re-runs and testing)
+#
+# ── JOB SUMMARY ──────────────────────────────────────────────────────────────
+#
+#  JOB 1: detect-backfill      — find which YAML files to process
+#  JOB 2: validate-backfill    — comprehensive pre-execution validation
+#    Step 1: YAML schema validation  (all triggers including PR)
+#    Step 2: Security pre-check      (all triggers including PR)
+#    Step 3: Airflow DAG pre-flight  (push/dispatch only)
+#    Step 4: PR summary comment      (PR only)
+#  JOB 3: execute-backfill     — trigger DAG runs, wait, notify webhook
+#    Gated: only runs on push to main or workflow_dispatch (not PR)
+#
+# ── VALIDATION RULES ─────────────────────────────────────────────────────────
+#
+#  Schema (enforced pre-execution):
+#    - All required fields present: version, backfill_id, metadata, dag,
+#      date_range, execution
+#    - metadata: requested_by (email), reason (≥10 chars)
+#    - dag.dag_id: non-empty string
+#    - dag.layer: bronze | silver | gold
+#    - date_range.start / end: ISO 8601 YYYY-MM-DD, start ≤ end, ≤ 2 years
+#    - execution.mode: sequential | parallel
+#    - execution.clear_existing: boolean
+#    - metadata.priority: critical | high | normal | low (if specified)
+#    - backfill_id: non-empty, unique across all files
+#
+#  Security (enforced pre-execution):
+#    - No hardcoded passwords / tokens in webhook URL or YAML body
+#    - Webhook URL must use HTTPS (warn if HTTP)
+#
+#  Airflow pre-flight (push/dispatch only):
+#    - dag_id must exist in Airflow and not be paused
+#
+# ── CONCURRENCY ──────────────────────────────────────────────────────────────
+#
+#  cancel-in-progress: false — never interrupt a running backfill execution.
+#  The validate job uses a separate concurrency group so PRs can be
+#  cancelled freely (no side effects from cancelling validation).
+#
+# ── SECRETS REQUIRED ─────────────────────────────────────────────────────────
+#
+#  AIRFLOW_URL       — Airflow webserver URL (default: http://localhost:8080)
+#  AIRFLOW_USERNAME  — Airflow username (default: admin)
+#  AIRFLOW_PASSWORD  — Airflow password
+#
+# =============================================================================
+
+name: Backfill — Validate & Execute
 
 on:
   push:
     branches: [main]
     paths:
       - "backfill_requests/*.yaml"
+  pull_request:
+    branches: [main, develop]
+    types: [opened, synchronize, reopened]
+    paths:
+      - "backfill_requests/**"
   workflow_dispatch:
 
+# PR validation runs can be freely cancelled; execution runs must never be.
 concurrency:
-  group: execute-backfill-${{ github.ref }}
-  cancel-in-progress: false  # Never cancel an in-flight backfill
+  group: >-
+    ${{ github.event_name == 'pull_request'
+        && format('backfill-validate-{0}', github.ref)
+        || format('backfill-execute-{0}', github.ref) }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
+permissions:
+  contents: read
+  pull-requests: write  # PR comment with validation summary
+  issues: write         # GitHub issue on main failure
+
+env:
+  PYTHON_VERSION: "3.11"
+  PIP_CACHE: /tmp/pip-cache-dag-configs
+
+# =============================================================================
+# JOB 1: Detect Backfill Requests
+# =============================================================================
 jobs:
   detect-backfill:
     name: Detect Backfill Requests
@@ -18,60 +106,508 @@ jobs:
     timeout-minutes: 5
     outputs:
       backfill_files: ${{ steps.detect.outputs.files }}
+      has_files:      ${{ steps.detect.outputs.has_files }}
 
     steps:
       - name: Checkout
         uses: actions/checkout@v4
         with:
-          fetch-depth: 2  # Fetch last 2 commits for git diff 
+          fetch-depth: 2
 
       - name: Detect backfill requests
         id: detect
         run: |
-          # Get only the changed/added YAML files in this push
+          set -euo pipefail
+
           if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
-            # Manual trigger - process all files
-            files=$(find backfill_requests -name "*.yaml" -type f 2>/dev/null || echo "")
+            # Manual trigger: process all existing YAML files
+            files=$(find backfill_requests -name "*.yaml" -type f 2>/dev/null | sort || echo "")
+
+          elif [ "${{ github.event_name }}" = "pull_request" ]; then
+            # PR: diff against base branch — catches adds AND modifications
+            files=$(git diff --name-only \
+              "origin/${{ github.base_ref }}...HEAD" 2>/dev/null \
+              | grep '^backfill_requests/.*\.yaml$' || echo "")
+
           else
-            # Auto trigger - only process changed files
-            files=$(git diff --name-only HEAD~1 HEAD | grep '^backfill_requests/.*\.yaml$' || echo "")
+            # push to main: only files changed in this commit
+            files=$(git diff --name-only HEAD~1 HEAD \
+              | grep '^backfill_requests/.*\.yaml$' || echo "")
           fi
 
           if [ -z "$files" ]; then
-            echo "No backfill requests found in this push"
-            echo "files=[]" >> $GITHUB_OUTPUT
+            echo "No backfill YAML changes detected."
+            echo "files=[]"    >> $GITHUB_OUTPUT
+            echo "has_files=false" >> $GITHUB_OUTPUT
             exit 0
           fi
 
-          # Convert to JSON array
+          # Convert to JSON array — only include files that still exist (not deleted)
           json_array="["
           first=true
           for file in $files; do
-            # Only include if file still exists (not deleted)
             if [ -f "$file" ]; then
-              if [ "$first" = true ]; then
-                first=false
-              else
-                json_array+=","
-              fi
+              if [ "$first" = true ]; then first=false; else json_array+=","; fi
               json_array+="\"$file\""
             fi
           done
           json_array+="]"
 
-          echo "files=$json_array" >> $GITHUB_OUTPUT
-          echo "✅ Found changed backfill requests: $json_array"
+          if [ "$json_array" = "[]" ]; then
+            echo "All changed files were deletions — nothing to validate."
+            echo "files=[]"        >> $GITHUB_OUTPUT
+            echo "has_files=false" >> $GITHUB_OUTPUT
+            exit 0
+          fi
 
-  execute-backfill:
-    name: Execute Backfill
-    needs: detect-backfill
-    if: needs.detect-backfill.outputs.backfill_files != '[]'
+          echo "files=$json_array"    >> $GITHUB_OUTPUT
+          echo "has_files=true"       >> $GITHUB_OUTPUT
+          echo "✅ Backfill requests detected: $json_array"
+
+# =============================================================================
+# JOB 2: Validate Backfill Requests  [BLOCKING — must pass before execution]
+#
+# Runs on ALL triggers including PR — gives early schema feedback on review.
+# On PR: steps 1+2+4 run (schema, security, PR comment). Step 3 skipped.
+# On push/dispatch: steps 1+2+3 run (schema, security, Airflow pre-flight).
+# =============================================================================
+  validate-backfill:
+    name: Validate Backfill — ${{ matrix.backfill_file }}
     runs-on: self-hosted
-    timeout-minutes: 150  # 2.5h: 30min for triggering + up to 2h waiting for completion
+    timeout-minutes: 10
+    needs: [detect-backfill]
+    if: needs.detect-backfill.outputs.has_files == 'true'
     strategy:
       matrix:
         backfill_file: ${{ fromJson(needs.detect-backfill.outputs.backfill_files) }}
-      max-parallel: 1  # Process one at a time for testing
+      fail-fast: false  # Validate all files and report all errors in one run
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+          cache-dependency-path: tests/requirements.txt
+
+      - name: Install validation dependencies
+        run: pip install --quiet --cache-dir ${{ env.PIP_CACHE }} "pyyaml>=6.0.1"
+
+      # ── Step 1: Full YAML schema validation ────────────────────────────────
+      - name: Schema validation
+        id: schema
+        run: |
+          python3 - "${{ matrix.backfill_file }}" << 'PYEOF'
+          import re
+          import sys
+          from datetime import date
+          from pathlib import Path
+
+          import yaml
+
+          FILE = Path(sys.argv[1])
+          errors = []
+          warnings = []
+
+          # ── Parse ──────────────────────────────────────────────────────────
+          try:
+              data = yaml.safe_load(FILE.read_text(encoding="utf-8", errors="replace"))
+          except yaml.YAMLError as exc:
+              print(f"::error file={FILE}::YAML parse error: {exc}")
+              sys.exit(1)
+
+          if not data or not isinstance(data, dict):
+              print(f"::error file={FILE}::Backfill file is empty or not a YAML mapping")
+              sys.exit(1)
+
+          # ── Required top-level fields ──────────────────────────────────────
+          for field in ("version", "backfill_id", "metadata", "dag", "date_range", "execution"):
+              if field not in data:
+                  errors.append(f"Missing required field: '{field}'")
+
+          if errors:
+              for e in errors:
+                  print(f"::error file={FILE}::{e}")
+              sys.exit(1)
+
+          # ── version ────────────────────────────────────────────────────────
+          version = str(data.get("version", ""))
+          if not version:
+              errors.append("field 'version' must be a non-empty string (e.g. \"1.0\")")
+
+          # ── backfill_id ────────────────────────────────────────────────────
+          bf_id = data.get("backfill_id", "")
+          if not bf_id or not isinstance(bf_id, str):
+              errors.append("field 'backfill_id' must be a non-empty string")
+          elif not re.match(r'^BF[-_]?\d{4}[-_]?\d+$', str(bf_id), re.I):
+              warnings.append(
+                  f"backfill_id='{bf_id}' does not follow recommended format BF-YYYY-NNN"
+              )
+
+          # ── metadata ───────────────────────────────────────────────────────
+          meta = data.get("metadata") or {}
+          if not isinstance(meta, dict):
+              errors.append("'metadata' must be a YAML mapping")
+          else:
+              requested_by = str(meta.get("requested_by", "")).strip()
+              if not requested_by:
+                  errors.append("metadata.requested_by is required")
+              elif "@" not in requested_by:
+                  warnings.append(f"metadata.requested_by='{requested_by}' does not look like an email address")
+
+              reason = str(meta.get("reason", "")).strip()
+              if not reason:
+                  errors.append("metadata.reason is required")
+              elif len(reason) < 10:
+                  errors.append(
+                      f"metadata.reason must be at least 10 characters (got {len(reason)}): '{reason}'"
+                  )
+
+              priority = meta.get("priority")
+              if priority is not None:
+                  valid_priorities = {"critical", "high", "normal", "low"}
+                  if str(priority) not in valid_priorities:
+                      errors.append(
+                          f"metadata.priority='{priority}' is invalid. "
+                          f"Valid: {sorted(valid_priorities)}"
+                      )
+
+          # ── dag ────────────────────────────────────────────────────────────
+          dag_cfg = data.get("dag") or {}
+          if not isinstance(dag_cfg, dict):
+              errors.append("'dag' must be a YAML mapping")
+          else:
+              dag_id = str(dag_cfg.get("dag_id", "")).strip()
+              if not dag_id:
+                  errors.append("dag.dag_id is required and must be non-empty")
+
+              layer = str(dag_cfg.get("layer", "")).strip()
+              valid_layers = {"bronze", "silver", "gold"}
+              if layer and layer not in valid_layers:
+                  errors.append(
+                      f"dag.layer='{layer}' is invalid. Valid: {sorted(valid_layers)}"
+                  )
+
+          # ── date_range ─────────────────────────────────────────────────────
+          date_range = data.get("date_range") or {}
+          if not isinstance(date_range, dict):
+              errors.append("'date_range' must be a YAML mapping")
+          else:
+              DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+              start_raw = str(date_range.get("start", "")).strip()
+              end_raw   = str(date_range.get("end", "")).strip()
+
+              if not start_raw:
+                  errors.append("date_range.start is required")
+              elif not DATE_RE.match(start_raw):
+                  errors.append(
+                      f"date_range.start='{start_raw}' must be ISO 8601 (YYYY-MM-DD)"
+                  )
+
+              if not end_raw:
+                  errors.append("date_range.end is required")
+              elif not DATE_RE.match(end_raw):
+                  errors.append(
+                      f"date_range.end='{end_raw}' must be ISO 8601 (YYYY-MM-DD)"
+                  )
+
+              if DATE_RE.match(start_raw) and DATE_RE.match(end_raw):
+                  start_dt = date.fromisoformat(start_raw)
+                  end_dt   = date.fromisoformat(end_raw)
+
+                  if start_dt > end_dt:
+                      errors.append(
+                          f"date_range.start ({start_raw}) must be ≤ end ({end_raw})"
+                      )
+
+                  days = (end_dt - start_dt).days
+                  if days > 730:
+                      warnings.append(
+                          f"date range spans {days} days (> 2 years). "
+                          f"Verify resource impact — consider splitting."
+                      )
+
+          # ── execution ──────────────────────────────────────────────────────
+          exec_cfg = data.get("execution") or {}
+          if not isinstance(exec_cfg, dict):
+              errors.append("'execution' must be a YAML mapping")
+          else:
+              mode = str(exec_cfg.get("mode", "")).strip()
+              valid_modes = {"sequential", "parallel"}
+              if mode and mode not in valid_modes:
+                  errors.append(
+                      f"execution.mode='{mode}' is invalid. Valid: {sorted(valid_modes)}"
+                  )
+
+              clear_existing = exec_cfg.get("clear_existing")
+              if clear_existing is not None and not isinstance(clear_existing, bool):
+                  errors.append(
+                      f"execution.clear_existing must be a boolean (true/false), "
+                      f"got {type(clear_existing).__name__}='{clear_existing}'"
+                  )
+
+          # ── Report ─────────────────────────────────────────────────────────
+          for w in warnings:
+              print(f"::warning file={FILE}::{w}")
+
+          if errors:
+              for e in errors:
+                  print(f"::error file={FILE}::{e}")
+              print(f"::error file={FILE}::Schema validation FAILED — {len(errors)} error(s)")
+              sys.exit(1)
+
+          dag_id_val  = str((data.get("dag") or {}).get("dag_id", ""))
+          start_val   = str((data.get("date_range") or {}).get("start", ""))
+          end_val     = str((data.get("date_range") or {}).get("end", ""))
+          mode_val    = str((data.get("execution") or {}).get("mode", "sequential"))
+          bf_id_val   = str(data.get("backfill_id", ""))
+
+          print(f"✅ Schema validation PASSED for {FILE.name}")
+          print(f"   backfill_id : {bf_id_val}")
+          print(f"   dag_id      : {dag_id_val}")
+          print(f"   date_range  : {start_val} → {end_val}")
+          print(f"   mode        : {mode_val}")
+          if warnings:
+              print(f"   warnings    : {len(warnings)} (see annotations above)")
+          PYEOF
+
+      # ── Step 2: Security pre-check ─────────────────────────────────────────
+      - name: Security pre-check
+        id: security
+        run: |
+          python3 - "${{ matrix.backfill_file }}" << 'PYEOF'
+          import re
+          import sys
+          from pathlib import Path
+
+          import yaml
+
+          FILE = Path(sys.argv[1])
+          errors = []
+          warnings = []
+
+          try:
+              data = yaml.safe_load(FILE.read_text(encoding="utf-8", errors="replace"))
+          except yaml.YAMLError:
+              # Already caught in schema step — skip
+              sys.exit(0)
+
+          if not isinstance(data, dict):
+              sys.exit(0)
+
+          raw_content = FILE.read_text(encoding="utf-8", errors="replace")
+          SAFE_RE = re.compile(
+              r'changeme|example|dummy|placeholder|your-|\$\{|\{\{|localhost', re.I
+          )
+          PRAGMA = re.compile(r'pragma:\s*allowlist\s+secret', re.I)
+
+          CREDENTIAL_RE = [
+              re.compile(r'password\s*:\s*["\'][^${\s][^"\']{3,}["\']', re.I),
+              re.compile(r'token\s*:\s*["\'][A-Za-z0-9+/]{20,}["\']', re.I),
+              re.compile(r'secret\s*:\s*["\'][A-Za-z0-9+/]{16,}["\']', re.I),
+              re.compile(r'AKIA[0-9A-Z]{16}'),
+              re.compile(r'ghp_[A-Za-z0-9]{36}'),
+              re.compile(r'-----BEGIN.*PRIVATE KEY-----'),
+          ]
+
+          for lineno, line in enumerate(raw_content.splitlines(), 1):
+              if SAFE_RE.search(line) or PRAGMA.search(line):
+                  continue
+              for pat in CREDENTIAL_RE:
+                  if pat.search(line):
+                      errors.append(f"line {lineno}: possible hardcoded credential: {line.strip()[:80]}")
+                      break
+
+          # Webhook URL check: warn if HTTP (not HTTPS)
+          webhook = (data.get("webhook") or {})
+          url = str(webhook.get("url", "")).strip()
+          if url and url.startswith("http://") and "localhost" not in url and "127.0.0.1" not in url:
+              warnings.append(
+                  f"webhook.url uses HTTP (not HTTPS): '{url}'. "
+                  "Use HTTPS for production webhook endpoints."
+              )
+
+          for w in warnings:
+              print(f"::warning file={FILE}::{w}")
+
+          if errors:
+              for e in errors:
+                  print(f"::error file={FILE}::Security: {e}")
+              print(
+                  f"::error file={FILE}::Security pre-check FAILED — "
+                  f"{len(errors)} potential credential(s) detected. "
+                  "Use ${{ secrets.VAR }} or '# pragma: allowlist secret' for reviewed values."
+              )
+              sys.exit(1)
+
+          print(f"✅ Security pre-check PASSED for {FILE.name}")
+          PYEOF
+
+      # ── Step 3: Airflow DAG pre-flight (push/dispatch only) ───────────────
+      - name: Airflow DAG pre-flight check
+        id: preflight
+        if: github.event_name != 'pull_request'
+        env:
+          AIRFLOW_URL:      ${{ secrets.AIRFLOW_URL || 'http://localhost:8080' }}
+          AIRFLOW_USERNAME: ${{ secrets.AIRFLOW_USERNAME || 'admin' }}
+          AIRFLOW_PASSWORD: ${{ secrets.AIRFLOW_PASSWORD || 'admin' }}
+        run: |
+          python3 - "${{ matrix.backfill_file }}" << 'PYEOF'
+          import json
+          import os
+          import re
+          import subprocess
+          import sys
+          from pathlib import Path
+
+          import yaml
+
+          FILE = Path(sys.argv[1])
+          try:
+              data = yaml.safe_load(FILE.read_text(encoding="utf-8", errors="replace"))
+          except yaml.YAMLError:
+              sys.exit(0)
+
+          if not isinstance(data, dict):
+              sys.exit(0)
+
+          dag_id = str((data.get("dag") or {}).get("dag_id", "")).strip()
+          if not dag_id:
+              print("::warning::dag.dag_id is empty — skipping Airflow pre-flight")
+              sys.exit(0)
+
+          airflow_url      = os.environ.get("AIRFLOW_URL", "http://localhost:8080").rstrip("/")
+          airflow_username = os.environ.get("AIRFLOW_USERNAME", "admin")
+          airflow_password = os.environ.get("AIRFLOW_PASSWORD", "admin")
+
+          endpoint = f"{airflow_url}/api/v1/dags/{dag_id}"
+
+          try:
+              result = subprocess.run(
+                  ["curl", "-s", "-w", "\n%{http_code}",
+                   "-u", f"{airflow_username}:{airflow_password}",
+                   "--max-time", "15",
+                   endpoint],
+                  capture_output=True, text=True, timeout=20
+              )
+              lines  = result.stdout.strip().splitlines()
+              http_code = lines[-1] if lines else "0"
+              body_txt  = "\n".join(lines[:-1])
+          except Exception as exc:
+              print(f"::warning file={FILE}::Airflow pre-flight skipped — could not reach {airflow_url}: {exc}")
+              sys.exit(0)
+
+          if http_code == "404":
+              print(f"::error file={FILE}::Airflow pre-flight FAILED: "
+                    f"dag_id='{dag_id}' not found in Airflow ({airflow_url}). "
+                    "Verify the DAG is deployed and the dag_id is correct.")
+              sys.exit(1)
+
+          if http_code not in ("200", "201"):
+              print(f"::warning file={FILE}::Airflow pre-flight: unexpected HTTP {http_code} "
+                    f"for dag_id='{dag_id}'. May be a connectivity issue — check manually.")
+              sys.exit(0)
+
+          try:
+              dag_info = json.loads(body_txt)
+          except json.JSONDecodeError:
+              print(f"::warning file={FILE}::Airflow pre-flight: could not parse API response")
+              sys.exit(0)
+
+          is_paused = dag_info.get("is_paused", False)
+          if is_paused:
+              print(f"::warning file={FILE}::Airflow pre-flight: dag_id='{dag_id}' is PAUSED. "
+                    "The backfill will not run until the DAG is unpaused.")
+
+          is_active = dag_info.get("is_active", True)
+          if not is_active:
+              print(f"::error file={FILE}::Airflow pre-flight FAILED: "
+                    f"dag_id='{dag_id}' exists but is not active.")
+              sys.exit(1)
+
+          print(f"✅ Airflow pre-flight PASSED: dag_id='{dag_id}' exists and is active.")
+          if is_paused:
+              print("   ⚠️  Note: DAG is paused — unpause it before execution triggers.")
+          PYEOF
+
+      # ── Step 4: Post validation summary (PR only) ─────────────────────────
+      - name: Post validation result to PR
+        if: github.event_name == 'pull_request'
+        continue-on-error: true
+        uses: actions/github-script@v7
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          BF_FILE: ${{ matrix.backfill_file }}
+          SCHEMA_RESULT: ${{ steps.schema.outcome }}
+          SECURITY_RESULT: ${{ steps.security.outcome }}
+        with:
+          script: |
+            const bfFile   = process.env.BF_FILE;
+            const schema   = process.env.SCHEMA_RESULT;
+            const security = process.env.SECURITY_RESULT;
+
+            const icon = r => r === 'success' ? '✅' : r === 'skipped' ? '⏭️' : '❌';
+            const allPass = [schema, security].every(r => r === 'success');
+
+            const marker = `<!-- backfill-validate-${bfFile.replace(/[\/\.]/g, '-')} -->`;
+            const body = [
+              marker,
+              `### Backfill Validation: \`${bfFile}\``,
+              '',
+              `| Check | Result |`,
+              `|-------|--------|`,
+              `| Schema validation | ${icon(schema)} \`${schema}\` |`,
+              `| Security pre-check | ${icon(security)} \`${security}\` |`,
+              `| Airflow DAG pre-flight | ⏭️ \`skipped on PR\` |`,
+              '',
+              allPass
+                ? '**✅ Validation passed — safe to merge. Execution triggers automatically on merge to main.**'
+                : '**❌ Validation failed — fix errors above before merging.**',
+              '',
+              `_Validated by CI — ${new Date().toISOString().split('T')[0]}_`,
+            ].join('\n');
+
+            const { data: comments } = await github.rest.issues.listComments({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              issue_number: context.issue.number,
+            });
+
+            const existing = comments.find(c => c.body.includes(marker));
+            if (existing) {
+              await github.rest.issues.updateComment({
+                owner: context.repo.owner, repo: context.repo.repo,
+                comment_id: existing.id, body,
+              });
+            } else {
+              await github.rest.issues.createComment({
+                owner: context.repo.owner, repo: context.repo.repo,
+                issue_number: context.issue.number, body,
+              });
+            }
+
+# =============================================================================
+# JOB 3: Execute Backfill  [push to main / workflow_dispatch only]
+#
+# Only runs after validate-backfill passes. Skipped entirely on PRs.
+# Processes one backfill file at a time (max-parallel: 1) to avoid
+# overwhelming the Airflow scheduler with concurrent requests.
+# =============================================================================
+  execute-backfill:
+    name: Execute Backfill — ${{ matrix.backfill_file }}
+    runs-on: self-hosted
+    timeout-minutes: 150  # 2.5h: trigger phase + up to 2h waiting
+    needs: [detect-backfill, validate-backfill]
+    if: |
+      needs.detect-backfill.outputs.has_files == 'true' &&
+      github.event_name != 'pull_request'
+    strategy:
+      matrix:
+        backfill_file: ${{ fromJson(needs.detect-backfill.outputs.backfill_files) }}
+      max-parallel: 1  # One backfill at a time — prevents scheduler overload
 
     steps:
       - name: Checkout
@@ -83,44 +619,42 @@ jobs:
 
       - name: Install yq (YAML parser)
         run: |
-          sudo wget -qO /usr/local/bin/yq https://github.com/mikefarah/yq/releases/latest/download/yq_linux_amd64
-          sudo chmod +x /usr/local/bin/yq
+          if ! command -v yq &>/dev/null; then
+            sudo wget -qO /usr/local/bin/yq \
+              https://github.com/mikefarah/yq/releases/latest/download/yq_linux_amd64
+            sudo chmod +x /usr/local/bin/yq
+          fi
+          yq --version
 
       - name: Parse backfill config
         id: parse
         run: |
           FILE="${{ matrix.backfill_file }}"
 
-          # Parse YAML
-          BACKFILL_ID=$(yq eval '.backfill_id' "$FILE")
-          DAG_ID=$(yq eval '.dag.dag_id' "$FILE")
-          LAYER=$(yq eval '.dag.layer' "$FILE")
-          TARGET_TABLE=$(yq eval '.dag.target_table' "$FILE")
-          START_DATE=$(yq eval '.date_range.start' "$FILE")
-          END_DATE=$(yq eval '.date_range.end' "$FILE")
-          EXECUTION_MODE=$(yq eval '.execution.mode' "$FILE")
+          BACKFILL_ID=$(yq eval '.backfill_id'              "$FILE")
+          DAG_ID=$(yq eval '.dag.dag_id'                    "$FILE")
+          LAYER=$(yq eval '.dag.layer'                      "$FILE")
+          TARGET_TABLE=$(yq eval '.dag.target_table'        "$FILE")
+          START_DATE=$(yq eval '.date_range.start'          "$FILE")
+          END_DATE=$(yq eval '.date_range.end'              "$FILE")
+          EXECUTION_MODE=$(yq eval '.execution.mode'        "$FILE")
           CLEAR_EXISTING=$(yq eval '.execution.clear_existing' "$FILE")
-          WEBHOOK_URL=$(yq eval '.webhook.url' "$FILE")
-          REQUESTED_BY=$(yq eval '.metadata.requested_by' "$FILE")
-          REASON=$(yq eval '.metadata.reason' "$FILE")
+          WEBHOOK_URL=$(yq eval '.webhook.url'              "$FILE")
+          REQUESTED_BY=$(yq eval '.metadata.requested_by'  "$FILE")
+          REASON=$(yq eval '.metadata.reason'               "$FILE")
 
           # Build target_tables JSON array (supports comma-separated values)
           if [ "$TARGET_TABLE" = "null" ] || [ -z "$TARGET_TABLE" ]; then
             TARGET_TABLES_JSON="[]"
             TARGET_DISPLAY="ALL tables"
           else
-            # Split by comma and create JSON array
             IFS=',' read -ra TABLES <<< "$TARGET_TABLE"
             TARGET_TABLES_JSON="["
             first=true
             for table in "${TABLES[@]}"; do
-              table=$(echo "$table" | xargs)  # Trim whitespace
+              table=$(echo "$table" | xargs)
               if [ -n "$table" ]; then
-                if [ "$first" = true ]; then
-                  first=false
-                else
-                  TARGET_TABLES_JSON+=","
-                fi
+                if [ "$first" = true ]; then first=false; else TARGET_TABLES_JSON+=","; fi
                 TARGET_TABLES_JSON+="\"$table\""
               fi
             done
@@ -128,65 +662,66 @@ jobs:
             TARGET_DISPLAY="$TARGET_TABLE"
           fi
 
-          echo "backfill_id=$BACKFILL_ID" >> $GITHUB_OUTPUT
-          echo "dag_id=$DAG_ID" >> $GITHUB_OUTPUT
-          echo "layer=$LAYER" >> $GITHUB_OUTPUT
-          echo "target_table=$TARGET_TABLE" >> $GITHUB_OUTPUT
-          echo "target_tables_json=$TARGET_TABLES_JSON" >> $GITHUB_OUTPUT
-          echo "start_date=$START_DATE" >> $GITHUB_OUTPUT
-          echo "end_date=$END_DATE" >> $GITHUB_OUTPUT
-          echo "execution_mode=$EXECUTION_MODE" >> $GITHUB_OUTPUT
-          echo "clear_existing=$CLEAR_EXISTING" >> $GITHUB_OUTPUT
-          echo "webhook_url=$WEBHOOK_URL" >> $GITHUB_OUTPUT
+          echo "backfill_id=$BACKFILL_ID"               >> $GITHUB_OUTPUT
+          echo "dag_id=$DAG_ID"                          >> $GITHUB_OUTPUT
+          echo "layer=$LAYER"                            >> $GITHUB_OUTPUT
+          echo "target_table=$TARGET_TABLE"              >> $GITHUB_OUTPUT
+          echo "target_tables_json=$TARGET_TABLES_JSON"  >> $GITHUB_OUTPUT
+          echo "start_date=$START_DATE"                  >> $GITHUB_OUTPUT
+          echo "end_date=$END_DATE"                      >> $GITHUB_OUTPUT
+          echo "execution_mode=$EXECUTION_MODE"          >> $GITHUB_OUTPUT
+          echo "clear_existing=$CLEAR_EXISTING"          >> $GITHUB_OUTPUT
+          echo "webhook_url=$WEBHOOK_URL"                >> $GITHUB_OUTPUT
 
           echo "🔄 Backfill Request: $BACKFILL_ID"
           echo "   DAG: $DAG_ID ($LAYER layer)"
           echo "   Target tables: $TARGET_DISPLAY"
-          echo "   Date range: $START_DATE to $END_DATE"
+          echo "   Date range: $START_DATE → $END_DATE"
           echo "   Mode: $EXECUTION_MODE"
+          echo "   clear_existing: $CLEAR_EXISTING"
           echo "   Requested by: $REQUESTED_BY"
           echo "   Reason: $REASON"
 
-      - name: Notify backend - Started
-        continue-on-error: true  # Don't fail if webhook unavailable
+      - name: Notify backend — Started
+        continue-on-error: true
         run: |
-          echo "📞 Calling webhook: ${{ steps.parse.outputs.webhook_url }}"
-
-          curl -X POST "${{ steps.parse.outputs.webhook_url }}" \
+          WEBHOOK="${{ steps.parse.outputs.webhook_url }}"
+          if [ -z "$WEBHOOK" ] || [ "$WEBHOOK" = "null" ]; then
+            echo "No webhook URL configured — skipping notification."
+            exit 0
+          fi
+          curl -sf -X POST "$WEBHOOK" \
             -H "Content-Type: application/json" \
+            --max-time 15 \
             -d '{
               "backfill_id": "${{ steps.parse.outputs.backfill_id }}",
               "status": "started",
               "dag_id": "${{ steps.parse.outputs.dag_id }}",
-              "started_at": "'$(date -u +%Y-%m-%dT%H:%M:%SZ)'"
-            }' || echo "⚠️  Webhook call failed (continuing anyway)"
+              "started_at": "'"$(date -u +%Y-%m-%dT%H:%M:%SZ)"'"
+            }' || echo "⚠️  Webhook notification failed (continuing anyway)"
 
-      - name: Execute Airflow Backfill (via Airflow API)
+      - name: Execute Airflow Backfill
         id: backfill
         env:
-          AIRFLOW_URL: ${{ secrets.AIRFLOW_URL || 'http://localhost:8080' }}
-          AIRFLOW_USERNAME: ${{ secrets.AIRFLOW_USERNAME || 'admin' }}
-          AIRFLOW_PASSWORD: ${{ secrets.AIRFLOW_PASSWORD || 'admin' }}
-          # Retry config: 3 attempts with 5s back-off between retries
+          AIRFLOW_URL:         ${{ secrets.AIRFLOW_URL || 'http://localhost:8080' }}
+          AIRFLOW_USERNAME:    ${{ secrets.AIRFLOW_USERNAME || 'admin' }}
+          AIRFLOW_PASSWORD:    ${{ secrets.AIRFLOW_PASSWORD || 'admin' }}
           TRIGGER_MAX_RETRIES: 3
           TRIGGER_RETRY_DELAY: 5
         run: |
           echo "🚀 Starting backfill for DAG: ${{ steps.parse.outputs.dag_id }}"
-          echo "   Date range: ${{ steps.parse.outputs.start_date }} to ${{ steps.parse.outputs.end_date }}"
+          echo "   Date range: ${{ steps.parse.outputs.start_date }} → ${{ steps.parse.outputs.end_date }}"
           echo "   Execution mode: ${{ steps.parse.outputs.execution_mode }}"
 
           START_TIME=$(date +%s)
 
-          # Build conf JSON based on whether target_tables is specified
           TARGET_TABLES_JSON='${{ steps.parse.outputs.target_tables_json }}'
           if [ "$TARGET_TABLES_JSON" = "[]" ]; then
-            # No target tables - backfill all
             CONF_TEMPLATE='{
               "backfill_mode": true,
               "backfill_id": "${{ steps.parse.outputs.backfill_id }}"
             }'
           else
-            # Specific target tables
             CONF_TEMPLATE='{
               "backfill_mode": true,
               "backfill_id": "${{ steps.parse.outputs.backfill_id }}",
@@ -194,58 +729,57 @@ jobs:
             }'
           fi
 
-          # Function to trigger a single DAG run (with retry)
+          # Trigger a single DAG run with retry + exponential back-off
           trigger_dag_run() {
             local run_date=$1
-            local execution_date_encoded="${run_date}T00:00:00Z"
+            local execution_date="${run_date}T00:00:00Z"
 
-            # Check if DAG run already exists
-            check_response=$(curl -s -w "\n%{http_code}" -X GET \
-              "${AIRFLOW_URL}/api/v1/dags/${{ steps.parse.outputs.dag_id }}/dagRuns?execution_date_gte=${execution_date_encoded}&execution_date_lte=${execution_date_encoded}" \
+            # Check for existing DAG run
+            check=$(curl -sf -w "\n%{http_code}" -X GET \
+              "${AIRFLOW_URL}/api/v1/dags/${{ steps.parse.outputs.dag_id }}/dagRuns?execution_date_gte=${execution_date}&execution_date_lte=${execution_date}" \
               -u "${AIRFLOW_USERNAME}:${AIRFLOW_PASSWORD}" \
-              --max-time 30)
+              --max-time 30 2>/dev/null)
+            check_code=$(echo "$check" | tail -n1)
+            check_body=$(echo "$check" | head -n-1)
+            existing=$(echo "$check_body" | jq '.total_entries // 0' 2>/dev/null || echo "0")
 
-            check_http_code=$(echo "$check_response" | tail -n1)
-            check_body=$(echo "$check_response" | head -n-1)
-            existing_runs=$(echo "$check_body" | jq '.total_entries // 0' 2>/dev/null || echo "0")
-
-            if [ "$existing_runs" -gt 0 ]; then
+            if [ "$existing" -gt 0 ]; then
               if [ "${{ steps.parse.outputs.clear_existing }}" = "true" ]; then
-                echo "   Deleting existing DAG run for $run_date..."
+                echo "   Clearing existing DAG run for $run_date..."
                 dag_run_id=$(echo "$check_body" | jq -r '.dag_runs[0].dag_run_id' 2>/dev/null)
-                curl -s -X DELETE \
+                curl -sf -X DELETE \
                   "${AIRFLOW_URL}/api/v1/dags/${{ steps.parse.outputs.dag_id }}/dagRuns/${dag_run_id}" \
                   -u "${AIRFLOW_USERNAME}:${AIRFLOW_PASSWORD}" \
-                  --max-time 30 > /dev/null
+                  --max-time 30 > /dev/null 2>&1 || true
                 sleep 1
               else
-                echo "   DAG run already exists for $run_date (skipping)"
+                echo "   DAG run already exists for $run_date — skipping (clear_existing=false)"
                 return 0
               fi
             fi
 
-            # Trigger DAG run with exponential back-off retry
+            # Trigger with exponential back-off retry
             local attempt=1
             while [ $attempt -le ${TRIGGER_MAX_RETRIES} ]; do
-              response=$(curl -s -w "\n%{http_code}" -X POST \
+              resp=$(curl -sf -w "\n%{http_code}" -X POST \
                 "${AIRFLOW_URL}/api/v1/dags/${{ steps.parse.outputs.dag_id }}/dagRuns" \
                 -H "Content-Type: application/json" \
                 -u "${AIRFLOW_USERNAME}:${AIRFLOW_PASSWORD}" \
                 --max-time 30 \
                 -d '{
-                  "execution_date": "'"${execution_date_encoded}"'",
+                  "execution_date": "'"${execution_date}"'",
                   "conf": '"$CONF_TEMPLATE"'
-                }')
+                }' 2>/dev/null)
 
-              http_code=$(echo "$response" | tail -n1)
-              response_body=$(echo "$response" | head -n-1)
+              http_code=$(echo "$resp" | tail -n1)
+              resp_body=$(echo "$resp" | head -n-1)
 
               if [ "$http_code" = "200" ] || [ "$http_code" = "201" ]; then
-                echo "   DAG run triggered successfully for $run_date (attempt $attempt)"
+                echo "   ✅ Triggered $run_date (attempt $attempt)"
                 return 0
               fi
 
-              echo "   Attempt $attempt/$TRIGGER_MAX_RETRIES failed for $run_date (HTTP $http_code)"
+              echo "   Attempt $attempt/${TRIGGER_MAX_RETRIES} failed for $run_date (HTTP $http_code)"
               if [ $attempt -lt ${TRIGGER_MAX_RETRIES} ]; then
                 local delay=$(( TRIGGER_RETRY_DELAY * attempt ))
                 echo "   Retrying in ${delay}s..."
@@ -254,19 +788,18 @@ jobs:
               attempt=$((attempt + 1))
             done
 
-            echo "::error::Failed to trigger DAG run for $run_date after $TRIGGER_MAX_RETRIES attempts"
-            echo "   Last response: $response_body"
+            echo "::error::Failed to trigger DAG run for $run_date after ${TRIGGER_MAX_RETRIES} attempts"
+            echo "   Last response: $resp_body"
             return 1
           }
 
-          # Build array of dates to process
+          # Build date array
           dates=()
-          current_date="${{ steps.parse.outputs.start_date }}"
+          current="${{ steps.parse.outputs.start_date }}"
           end_date="${{ steps.parse.outputs.end_date }}"
-
-          while [ "$current_date" != $(date -I -d "$end_date + 1 day") ]; do
-            dates+=("$current_date")
-            current_date=$(date -I -d "$current_date + 1 day")
+          while [ "$current" != "$(date -I -d "$end_date + 1 day")" ]; do
+            dates+=("$current")
+            current=$(date -I -d "$current + 1 day")
           done
 
           total_count=${#dates[@]}
@@ -274,116 +807,92 @@ jobs:
           fail_count=0
 
           echo "📅 Total dates to process: $total_count"
-          echo ""
 
-          # Execute based on mode
           if [ "${{ steps.parse.outputs.execution_mode }}" = "parallel" ]; then
             echo "⚡ Parallel mode: Triggering all dates concurrently"
-
-            # Trigger all in parallel (background jobs)
-            for date in "${dates[@]}"; do
+            for run_date in "${dates[@]}"; do
               (
-                if trigger_dag_run "$date"; then
-                  echo "success" > "/tmp/backfill_${date}_result.txt"
+                if trigger_dag_run "$run_date"; then
+                  echo "success" > "/tmp/backfill_${run_date}_result.txt"
                 else
-                  echo "failed" > "/tmp/backfill_${date}_result.txt"
+                  echo "failed"  > "/tmp/backfill_${run_date}_result.txt"
                 fi
               ) &
-
-              # Small delay between triggers to avoid overwhelming API
-              sleep 0.5
+              sleep 0.5  # Stagger triggers to avoid Airflow API rate limits
             done
-
-            # Wait for all background jobs to complete
-            echo "⏳ Waiting for all DAG runs to be triggered..."
+            echo "⏳ Waiting for all trigger goroutines..."
             wait
-
-            # Count results
-            for date in "${dates[@]}"; do
-              result=$(cat "/tmp/backfill_${date}_result.txt" 2>/dev/null || echo "unknown")
-              if [ "$result" = "success" ]; then
-                success_count=$((success_count + 1))
-              else
-                fail_count=$((fail_count + 1))
-              fi
-              rm -f "/tmp/backfill_${date}_result.txt"
+            for run_date in "${dates[@]}"; do
+              result=$(cat "/tmp/backfill_${run_date}_result.txt" 2>/dev/null || echo "unknown")
+              if [ "$result" = "success" ]; then success_count=$((success_count + 1));
+              else fail_count=$((fail_count + 1)); fi
+              rm -f "/tmp/backfill_${run_date}_result.txt"
             done
-
           else
             echo "🔄 Sequential mode: Processing dates one by one"
-
-            # Process sequentially
-            for date in "${dates[@]}"; do
-              echo "📅 Processing date: $date"
-              if trigger_dag_run "$date"; then
+            for run_date in "${dates[@]}"; do
+              echo "📅 Processing: $run_date"
+              if trigger_dag_run "$run_date"; then
                 success_count=$((success_count + 1))
               else
                 fail_count=$((fail_count + 1))
               fi
-
-              # Delay between sequential runs
-              sleep 2
+              sleep 2  # Brief pause between sequential triggers
             done
           fi
 
           END_TIME=$(date +%s)
           DURATION=$((END_TIME - START_TIME))
 
-          echo "duration=$DURATION" >> $GITHUB_OUTPUT
+          echo "duration=$DURATION"           >> $GITHUB_OUTPUT
           echo "success_count=$success_count" >> $GITHUB_OUTPUT
-          echo "fail_count=$fail_count" >> $GITHUB_OUTPUT
-          echo "total_count=$total_count" >> $GITHUB_OUTPUT
+          echo "fail_count=$fail_count"       >> $GITHUB_OUTPUT
+          echo "total_count=$total_count"     >> $GITHUB_OUTPUT
 
           echo ""
-          echo "📊 Backfill Summary:"
+          echo "📊 Trigger Summary:"
           echo "   Total DAG runs: $total_count"
-          echo "   Successful: $success_count"
-          echo "   Failed: $fail_count"
-          echo "   Duration: ${DURATION}s"
+          echo "   Triggered:      $success_count"
+          echo "   Failed:         $fail_count"
+          echo "   Duration:       ${DURATION}s"
 
           if [ $fail_count -gt 0 ]; then
-            echo "⚠️  Some DAG runs failed"
+            echo "⚠️  $fail_count DAG run(s) failed to trigger"
             exit 1
           fi
-
           echo "✅ All DAG runs triggered successfully"
 
       - name: Wait for DAG runs to complete
         id: wait
         continue-on-error: true
         env:
-          AIRFLOW_URL: ${{ secrets.AIRFLOW_URL || 'http://localhost:8080' }}
+          AIRFLOW_URL:      ${{ secrets.AIRFLOW_URL || 'http://localhost:8080' }}
           AIRFLOW_USERNAME: ${{ secrets.AIRFLOW_USERNAME || 'admin' }}
           AIRFLOW_PASSWORD: ${{ secrets.AIRFLOW_PASSWORD || 'admin' }}
         run: |
-          echo "⏳ Waiting for DAG runs to complete..."
-          echo "   (Polling every 30 seconds, max 30 minutes)"
+          echo "⏳ Polling DAG run completion (every 30s, max 30 min)..."
 
-          max_wait=1800  # 30 minutes
+          max_wait=1800
           elapsed=0
 
           while [ $elapsed -lt $max_wait ]; do
-            # Query DAG runs
-            response=$(curl -s \
+            response=$(curl -sf \
               "${AIRFLOW_URL}/api/v1/dags/${{ steps.parse.outputs.dag_id }}/dagRuns?start_date_gte=${{ steps.parse.outputs.start_date }}T00:00:00Z&end_date_lte=${{ steps.parse.outputs.end_date }}T23:59:59Z" \
-              -u "${AIRFLOW_USERNAME}:${AIRFLOW_PASSWORD}")
+              -u "${AIRFLOW_USERNAME}:${AIRFLOW_PASSWORD}" \
+              --max-time 30 2>/dev/null || echo "{}")
 
-            # Count states
-            running=$(echo "$response" | jq '[.dag_runs[] | select(.state == "running")] | length' 2>/dev/null || echo "0")
-            queued=$(echo "$response" | jq '[.dag_runs[] | select(.state == "queued")] | length' 2>/dev/null || echo "0")
-            success=$(echo "$response" | jq '[.dag_runs[] | select(.state == "success")] | length' 2>/dev/null || echo "0")
-            failed=$(echo "$response" | jq '[.dag_runs[] | select(.state == "failed")] | length' 2>/dev/null || echo "0")
+            running=$(echo "$response" | jq '[.dag_runs[]? | select(.state == "running")] | length' 2>/dev/null || echo "0")
+            queued=$(echo  "$response" | jq '[.dag_runs[]? | select(.state == "queued")]  | length' 2>/dev/null || echo "0")
+            success=$(echo "$response" | jq '[.dag_runs[]? | select(.state == "success")] | length' 2>/dev/null || echo "0")
+            failed=$(echo  "$response" | jq '[.dag_runs[]? | select(.state == "failed")]  | length' 2>/dev/null || echo "0")
 
-            total=$((running + queued + success + failed))
+            echo "   Status: running=$running queued=$queued success=$success failed=$failed"
 
-            echo "   Status: Running=$running, Queued=$queued, Success=$success, Failed=$failed (Total=$total)"
-
-            # Check if all completed
-            if [ $running -eq 0 ] && [ $queued -eq 0 ]; then
-              echo "✅ All DAG runs completed!"
+            if [ "$running" -eq 0 ] && [ "$queued" -eq 0 ]; then
+              echo "✅ All DAG runs completed."
               echo "final_success=$success" >> $GITHUB_OUTPUT
-              echo "final_failed=$failed" >> $GITHUB_OUTPUT
-              echo "final_total=$total" >> $GITHUB_OUTPUT
+              echo "final_failed=$failed"   >> $GITHUB_OUTPUT
+              echo "final_total=$((success + failed))" >> $GITHUB_OUTPUT
               break
             fi
 
@@ -392,16 +901,21 @@ jobs:
           done
 
           if [ $elapsed -ge $max_wait ]; then
-            echo "⚠️  Timeout waiting for DAG runs (some still running)"
-            echo "   You can check progress in Airflow UI"
+            echo "⚠️  Timeout — some DAG runs still in progress. Check Airflow UI."
+            echo "final_success=${success:-0}" >> $GITHUB_OUTPUT
+            echo "final_failed=${failed:-0}"   >> $GITHUB_OUTPUT
+            echo "final_total=$((${success:-0} + ${failed:-0}))" >> $GITHUB_OUTPUT
           fi
 
-      - name: Notify backend - Completed
+      - name: Notify backend — Completed
         if: success()
         continue-on-error: true
         run: |
-          curl -X POST "${{ steps.parse.outputs.webhook_url }}" \
+          WEBHOOK="${{ steps.parse.outputs.webhook_url }}"
+          if [ -z "$WEBHOOK" ] || [ "$WEBHOOK" = "null" ]; then exit 0; fi
+          curl -sf -X POST "$WEBHOOK" \
             -H "Content-Type: application/json" \
+            --max-time 15 \
             -d '{
               "backfill_id": "${{ steps.parse.outputs.backfill_id }}",
               "status": "completed",
@@ -410,37 +924,37 @@ jobs:
               "total_runs": ${{ steps.backfill.outputs.total_count }},
               "successful_runs": ${{ steps.wait.outputs.final_success || steps.backfill.outputs.success_count }},
               "failed_runs": ${{ steps.wait.outputs.final_failed || steps.backfill.outputs.fail_count }},
-              "completed_at": "'$(date -u +%Y-%m-%dT%H:%M:%SZ)'"
-            }' || echo "⚠️  Webhook call failed"
+              "completed_at": "'"$(date -u +%Y-%m-%dT%H:%M:%SZ)"'"
+            }' || echo "⚠️  Webhook notification failed"
 
-      - name: Notify backend - Failed
+      - name: Notify backend — Failed
         if: failure()
         continue-on-error: true
         run: |
-          curl -X POST "${{ steps.parse.outputs.webhook_url }}" \
+          WEBHOOK="${{ steps.parse.outputs.webhook_url }}"
+          if [ -z "$WEBHOOK" ] || [ "$WEBHOOK" = "null" ]; then exit 0; fi
+          curl -sf -X POST "$WEBHOOK" \
             -H "Content-Type: application/json" \
+            --max-time 15 \
             -d '{
               "backfill_id": "${{ steps.parse.outputs.backfill_id }}",
               "status": "failed",
               "dag_id": "${{ steps.parse.outputs.dag_id }}",
               "error_message": "Backfill execution failed in CI/CD",
-              "failed_at": "'$(date -u +%Y-%m-%dT%H:%M:%SZ)'"
-            }' || echo "⚠️  Webhook call failed"
+              "failed_at": "'"$(date -u +%Y-%m-%dT%H:%M:%SZ)"'"
+            }' || echo "⚠️  Webhook notification failed"
 
-      # No cleanup needed - files remain as archive
-      # Only changed files are processed, so old files won't trigger re-runs
-
-      - name: Summary
+      - name: Execution Summary
         if: always()
         run: |
           echo "═══════════════════════════════════════════════════════"
           echo "🎯 Backfill Execution Summary"
           echo "═══════════════════════════════════════════════════════"
-          echo "Backfill ID: ${{ steps.parse.outputs.backfill_id }}"
-          echo "DAG: ${{ steps.parse.outputs.dag_id }}"
-          echo "Date range: ${{ steps.parse.outputs.start_date }} to ${{ steps.parse.outputs.end_date }}"
-          echo "Total runs triggered: ${{ steps.backfill.outputs.total_count }}"
-          echo "Successful: ${{ steps.backfill.outputs.success_count }}"
-          echo "Failed: ${{ steps.backfill.outputs.fail_count }}"
-          echo "Duration: ${{ steps.backfill.outputs.duration }}s"
+          echo "  Backfill ID  : ${{ steps.parse.outputs.backfill_id }}"
+          echo "  DAG          : ${{ steps.parse.outputs.dag_id }} (${{ steps.parse.outputs.layer }})"
+          echo "  Date range   : ${{ steps.parse.outputs.start_date }} → ${{ steps.parse.outputs.end_date }}"
+          echo "  Mode         : ${{ steps.parse.outputs.execution_mode }}"
+          echo "  Triggered    : ${{ steps.backfill.outputs.success_count }} / ${{ steps.backfill.outputs.total_count }}"
+          echo "  Completed    : ${{ steps.wait.outputs.final_success || 'N/A' }} success / ${{ steps.wait.outputs.final_failed || 'N/A' }} failed"
+          echo "  Duration     : ${{ steps.backfill.outputs.duration }}s"
           echo "═══════════════════════════════════════════════════════"

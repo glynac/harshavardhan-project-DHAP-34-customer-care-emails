@@ -27,7 +27,6 @@
 #   silver-tests        needs: detect-changes           [BLOCKING]
 #   gold-tests          needs: detect-changes           [BLOCKING]
 #   sql-tests           needs: detect-changes+sql-valid [BLOCKING]
-#   backfill-tests      needs: detect-changes           [advisory]
 #   sql-extractor-tests needs: detect-changes+security  [advisory]
 #   generator-compat    needs: detect-changes+integrity [advisory]
 #   timeline-tests      needs: detect-changes           [advisory]
@@ -37,11 +36,16 @@
 #   silver-tests:        has_silver OR has_tests OR has_utils
 #   gold-tests:          has_gold   OR has_tests OR has_utils
 #   sql-tests:           has_sql    OR has_tests
-#   backfill-tests:      has_backfill OR has_tests
 #   sql-extractor-tests: has_extractor OR has_tests OR has_utils
 #   generator-compat:    has_silver OR has_tests   (silver → generator)
 #   timeline-tests:      has_timeline OR has_tests OR has_utils
 #   schedule/dispatch:   all layers = true (full sweep always)
+#
+#  NOTE — backfill validation has moved to execute-backfill.yml:
+#   This workflow still runs security scan + YAML lint on backfill_requests/
+#   at PR time, but schema/pre-flight validation and execution are owned by
+#   execute-backfill.yml (detect → validate → execute). There is no longer
+#   a separate backfill-tests advisory job here.
 #
 # ── BLOCKING vs ADVISORY ─────────────────────────────────────────────────────
 #
@@ -152,7 +156,6 @@ jobs:
       has_timeline:  ${{ steps.detect.outputs.has_timeline }}
       has_sql:       ${{ steps.detect.outputs.has_sql }}
       has_extractor: ${{ steps.detect.outputs.has_extractor }}
-      has_backfill:  ${{ steps.detect.outputs.has_backfill }}
       has_tests:     ${{ steps.detect.outputs.has_tests }}
       has_utils:     ${{ steps.detect.outputs.has_utils }}
 
@@ -171,7 +174,7 @@ jobs:
                 "${{ github.event_name }}" == "workflow_dispatch" ]]; then
             echo "Full sweep (${{ github.event_name }}) — all layers marked as changed"
             for key in has_bronze has_silver has_gold has_timeline \
-                       has_sql has_extractor has_backfill has_tests has_utils; do
+                       has_sql has_extractor has_tests has_utils; do
               echo "${key}=true" >> $GITHUB_OUTPUT
             done
             exit 0
@@ -209,7 +212,6 @@ jobs:
           detect_layer "has_timeline"  "^config/timeline/"
           detect_layer "has_sql"       "\.sql$"
           detect_layer "has_extractor" "^sql-extractor/"
-          detect_layer "has_backfill"  "^backfill_requests/"
           detect_layer "has_tests"     "^tests/"
           detect_layer "has_utils"     "^utils/"
           echo "========================"
@@ -805,60 +807,11 @@ jobs:
           retention-days: 30
 
 # =============================================================================
-# JOB 10: Backfill Tests  [ADVISORY]
-# =============================================================================
-  backfill-tests:
-    name: Backfill Tests
-    runs-on: self-hosted
-    timeout-minutes: 10
-    needs: [detect-changes]
-
-    steps:
-      - name: Gate — skip if no backfill/tests changes
-        id: gate
-        run: |
-          if [[ "${{ needs.detect-changes.outputs.has_backfill }}" != "true" && \
-                "${{ needs.detect-changes.outputs.has_tests }}"    != "true" ]]; then
-            echo "skip=true" >> $GITHUB_OUTPUT
-            echo "::notice::Backfill Tests skipped — no backfill_requests/ or tests/ changes detected."
-          else
-            echo "skip=false" >> $GITHUB_OUTPUT
-          fi
-
-      - uses: actions/checkout@v4
-        if: steps.gate.outputs.skip != 'true'
-
-      - name: Set up Python
-        if: steps.gate.outputs.skip != 'true'
-        uses: actions/setup-python@v5
-        with:
-          python-version: ${{ env.PYTHON_VERSION }}
-          cache: pip
-          cache-dependency-path: tests/requirements.txt
-
-      - name: Install test dependencies
-        if: steps.gate.outputs.skip != 'true'
-        run: pip install --quiet --cache-dir ${{ env.PIP_CACHE }} -r tests/requirements.txt
-
-      - name: Run backfill validation tests
-        if: steps.gate.outputs.skip != 'true'
-        run: |
-          mkdir -p test-results
-          pytest tests/test_backfill_validation.py \
-            -v --timeout=60 --tb=short \
-            --junit-xml=test-results/backfill.xml \
-            --no-header
-
-      - name: Upload test results
-        if: always() && steps.gate.outputs.skip != 'true'
-        uses: actions/upload-artifact@v4
-        with:
-          name: backfill-results-${{ github.run_id }}
-          path: test-results/backfill.xml
-          retention-days: 30
-
-# =============================================================================
-# JOB 11: SQL Extractor Tests  [ADVISORY]
+# JOB 10: SQL Extractor Tests  [ADVISORY]
+# NOTE: Backfill validation has moved to execute-backfill.yml (JOB 2:
+# validate-backfill). That workflow now owns the complete backfill lifecycle:
+# PR validation → pre-execution validation → execution. Security scan and
+# YAML lint in THIS workflow still cover backfill_requests/ at PR time.
 # =============================================================================
   sql-extractor-tests:
     name: SQL Extractor Tests
@@ -1221,7 +1174,6 @@ jobs:
       - silver-tests
       - gold-tests
       - sql-tests
-      - backfill-tests
       - sql-extractor-tests
       - timeline-tests
       - generator-compat
@@ -1246,7 +1198,6 @@ jobs:
           SLV="${{ needs.silver-tests.result }}"
           GLD="${{ needs.gold-tests.result }}"
           SQLT="${{ needs.sql-tests.result }}"
-          BFT="${{ needs.backfill-tests.result }}"
           EXT="${{ needs.sql-extractor-tests.result }}"
           TL="${{ needs.timeline-tests.result }}"
           GEN="${{ needs.generator-compat.result }}"
@@ -1277,7 +1228,6 @@ jobs:
           | Silver Tests | $(icon $SLV) \`$SLV\` | 🔴 BLOCKING |
           | Gold Tests | $(icon $GLD) \`$GLD\` | 🔴 BLOCKING |
           | SQL Validation Tests | $(icon $SQLT) \`$SQLT\` | 🔴 BLOCKING |
-          | Backfill Tests | $(icon $BFT) \`$BFT\` | 🟡 ADVISORY |
           | SQL Extractor Tests | $(icon $EXT) \`$EXT\` | 🟡 ADVISORY |
           | Timeline Tests | $(icon $TL) \`$TL\` | 🟡 ADVISORY |
           | Generator Compat | $(icon $GEN) \`$GEN\` | 🟡 ADVISORY |
