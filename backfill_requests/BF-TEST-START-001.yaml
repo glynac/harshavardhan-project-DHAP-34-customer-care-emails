@@ -1,0 +1,37 @@
+version: "1.0"
+backfill_id: BF-TEST-START-001
+
+# ── Metadata ──────────────────────────────────────────────────────────────────
+metadata:
+  requested_by: nurdin@glynac.ai
+  requested_at: "2026-04-10T08:00:00Z"
+  approved_by: nurdin@glynac.ai
+  approved_at: "2026-04-10T08:05:00Z"
+  reason: >
+    Testing full E2E CI/CD backfill pipeline — validating all 6 pipeline jobs:
+    detect, unit-test, integrity-test, validate (schema+preflight), dry-run,
+    and execute. Silver microsoft email layer, 2-day range for fast validation.
+  priority: normal
+
+# ── Target DAG ────────────────────────────────────────────────────────────────
+dag:
+  dag_id: silver_microsoft_email   # Derived from config/silver/microsoft/email/
+  layer: silver
+
+# ── Date range ────────────────────────────────────────────────────────────────
+# Intentionally short (2 days) for fast CI testing.
+date_range:
+  start: "2026-01-01"
+  end: "2026-01-02"
+
+# ── Execution ─────────────────────────────────────────────────────────────────
+execution:
+  mode: sequential
+  clear_existing: false  # Never clear in test runs — avoids destructive ops
+
+# ── Webhook ───────────────────────────────────────────────────────────────────
+webhook:
+  url: "https://your-backend.com/api/v1/webhooks/backfill-status"  # pragma: allowlist secret
+  on_start: true
+  on_complete: true
+  on_failure: true
