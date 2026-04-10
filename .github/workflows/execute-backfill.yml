@@ -482,6 +482,12 @@ jobs:
               print("::warning::dag.dag_id empty — skipping Airflow pre-flight")
               sys.exit(0)
 
+          # CI test fixtures (BF-TEST-*) are schema-only — no live DAG required.
+          bf_id = str(data.get("backfill_id","")).strip().upper()
+          if bf_id.startswith("BF-TEST") or bf_id.startswith("BF_TEST"):
+              print(f"::notice file={FILE}::Airflow pre-flight skipped for CI test fixture (backfill_id='{bf_id}')")
+              sys.exit(0)
+
           url  = os.environ.get("AIRFLOW_URL","http://localhost:8080").rstrip("/")
           user = os.environ.get("AIRFLOW_USERNAME","admin")
           pwd  = os.environ.get("AIRFLOW_PASSWORD","admin")
@@ -941,6 +947,16 @@ jobs:
             TARGET_DISPLAY="$TARGET_TABLE"
           fi
 
+          # CI test fixtures (BF-TEST-*) must never trigger live DAG runs.
+          case "${BACKFILL_ID^^}" in
+            BF-TEST*|BF_TEST*)
+              echo "::notice::Stage 5 SKIPPED — '$BACKFILL_ID' is a CI test fixture. No DAG runs triggered."
+              echo "is_test_fixture=true" >> $GITHUB_OUTPUT
+              exit 0
+              ;;
+          esac
+          echo "is_test_fixture=false" >> $GITHUB_OUTPUT
+
           echo "backfill_id=$BACKFILL_ID"               >> $GITHUB_OUTPUT
           echo "dag_id=$DAG_ID"                          >> $GITHUB_OUTPUT
           echo "layer=$LAYER"                            >> $GITHUB_OUTPUT
@@ -966,6 +982,7 @@ jobs:
           echo "  Reason       : $REASON"
 
       - name: Notify backend — Started
+        if: steps.parse.outputs.is_test_fixture != 'true'
         continue-on-error: true
         run: |
           WEBHOOK="${{ steps.parse.outputs.webhook_url }}"
@@ -981,6 +998,7 @@ jobs:
 
       - name: Execute Airflow Backfill
         id: backfill
+        if: steps.parse.outputs.is_test_fixture != 'true'
         env:
           AIRFLOW_URL:         ${{ secrets.AIRFLOW_URL || 'http://localhost:8080' }}
           AIRFLOW_USERNAME:    ${{ secrets.AIRFLOW_USERNAME || 'admin' }}
@@ -1099,6 +1117,7 @@ jobs:
 
       - name: Wait for DAG runs to complete
         id: wait
+        if: steps.parse.outputs.is_test_fixture != 'true'
         continue-on-error: true
         env:
           AIRFLOW_URL:      ${{ secrets.AIRFLOW_URL || 'http://localhost:8080' }}
@@ -1126,7 +1145,7 @@ jobs:
           [ $elapsed -ge $max_wait ] && echo "⚠️  Timeout — some runs still in progress. Check Airflow UI."
 
       - name: Notify backend — Completed
-        if: success()
+        if: success() && steps.parse.outputs.is_test_fixture != 'true'
         continue-on-error: true
         run: |
           WEBHOOK="${{ steps.parse.outputs.webhook_url }}"
@@ -1145,7 +1164,7 @@ jobs:
             }' || echo "⚠️  Webhook failed"
 
       - name: Notify backend — Failed
-        if: failure()
+        if: failure() && steps.parse.outputs.is_test_fixture != 'true'
         continue-on-error: true
         run: |
           WEBHOOK="${{ steps.parse.outputs.webhook_url }}"
