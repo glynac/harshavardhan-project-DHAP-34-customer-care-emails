@@ -146,7 +146,9 @@ class TestBackfillIDUniqueness:
 # 2. Backfill ID Format
 # =============================================================================
 
-_BF_ID_RE = re.compile(r"^BF[-_]\d{4}[-_]\d+$", re.I)
+# Production format: BF-YYYY-NNN  (e.g. BF-2026-001)
+# Test/CI format:    BF-TEST-NNN or BF-TEST-LABEL-NNN  (e.g. BF-TEST-001, BF-TEST-START-001)
+_BF_ID_RE = re.compile(r"^BF[-_](\d{4}|TEST[-_\w]*)[-_]\d+$", re.I)
 _BF_ID_RECOMMENDED_RE = re.compile(r"^BF-\d{4}-\d{3,}$")
 
 
@@ -154,9 +156,10 @@ _BF_ID_RECOMMENDED_RE = re.compile(r"^BF-\d{4}-\d{3,}$")
 @pytest.mark.parametrize("bf_file", _BF_FILES, ids=[_bf_id(f) for f in _BF_FILES])
 def test_backfill_id_format(bf_file: Path):
     """
-    backfill_id must follow BF-YYYY-NNN format.
-    BF-YYYY-NNN is the canonical format (e.g. BF-2026-001).
-    Variants with underscores or different separators are tolerated but warned.
+    backfill_id must follow BF-YYYY-NNN (production) or BF-TEST-*-NNN (CI test) format.
+    BF-YYYY-NNN is the canonical production format (e.g. BF-2026-001).
+    BF-TEST-NNN and BF-TEST-LABEL-NNN are valid for CI test fixtures (e.g. BF-TEST-001, BF-TEST-START-001).
+    Variants with underscores or different separators are tolerated but warned via xfail.
     """
     data = _load_yaml(bf_file)
     bf_id = str(data.get("backfill_id", "")).strip()
