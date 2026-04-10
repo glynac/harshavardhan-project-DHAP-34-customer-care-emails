@@ -1,0 +1,26 @@
+version: "1.0"
+backfill_id: BF-TEST-004
+
+# Metadata
+metadata:
+  requested_by: nurdin@glynac.ai
+  requested_at: "2026-01-01T12:00:00Z"
+  approved_by: nurdin@glynac.ai
+  approved_at: "2026-01-01T12:05:00Z"
+  reason: "Testing backfill system for Silver layer - validating Silver DAG support"
+  priority: normal
+
+# Target DAG and specific table
+dag:
+  dag_id: silver_mautic_audit_log
+  layer: silver
+
+# Date range to backfill
+date_range:
+  start: "2025-12-01"
+  end: "2025-12-03"
+
+# Execution config
+execution:
+  mode: sequential
+  clear_existing: false
