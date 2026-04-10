@@ -12,7 +12,7 @@ metadata:
 
 # Target DAG and specific table
 dag:
-  dag_id: gold_mautic-metrics_leads_daily_stats
+  dag_id: gold_mautic_metrics_leads_daily_stats
   layer: gold
 
 # Date range to backfill

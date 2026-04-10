@@ -72,6 +72,10 @@ def _known_config_dag_ids() -> set[str]:
     Convention: config/{layer}/{source}/{table}/ → {layer}_{source}_{table}
     Any directory 3 levels deep under config/ with a dag.yaml is a known DAG.
     Also check for config.yaml (auto-mode) as alternative marker.
+
+    Directory names may contain hyphens (e.g. mautic-metrics/) but dag_ids must
+    use only lowercase letters, digits, and underscores per Airflow convention.
+    Hyphens in directory names are normalized to underscores in the derived dag_id.
     """
     dag_ids: set[str] = set()
     if not CONFIG_DIR.exists():
@@ -93,7 +97,9 @@ def _known_config_dag_ids() -> set[str]:
                 table = table_dir.name
                 # Check both MANUAL (dag.yaml) and AUTO (config.yaml) modes
                 if (table_dir / "dag.yaml").exists() or (table_dir / "config.yaml").exists():
-                    dag_ids.add(f"{layer}_{source}_{table}")
+                    # Normalize hyphens → underscores to match Airflow dag_id convention
+                    dag_id = f"{layer}_{source}_{table}".replace("-", "_")
+                    dag_ids.add(dag_id)
 
     return dag_ids
 
