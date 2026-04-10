@@ -613,7 +613,7 @@ jobs:
         id: parse
         run: |
           python3 - "${{ matrix.backfill_file }}" << 'PYEOF'
-          import sys
+          import os, sys
           from pathlib import Path
           import yaml
 
@@ -637,10 +637,10 @@ jobs:
             f"requested_by={meta.get('requested_by','')}",
             f"reason={meta.get('reason','')}",
           ]
-          with open(os.environ.get('GITHUB_OUTPUT',''), 'a') as gh:
-              for line in lines: gh.write(line + '\n')
-
-          import os
+          gh_out = os.environ.get('GITHUB_OUTPUT', '')
+          if gh_out:
+              with open(gh_out, 'a') as gh:
+                  for line in lines: gh.write(line + '\n')
           for line in lines: print(line)
           PYEOF
 
