@@ -1,9 +1,5 @@
 # CI/CD — airflow-dag-configs
 
-> **Gold Standard 2026 | DevOpsSec Quality**
->
-> 6 workflows, 23 total jobs, protecting the Glynac data platform config layer.
-
 ---
 
 ## How It Works
