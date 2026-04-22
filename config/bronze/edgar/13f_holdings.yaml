@@ -1,0 +1,37 @@
+version: "1.0"
+layer: bronze
+database: edgar
+view: 13f_holdings_raw
+
+metadata:
+  description: "Raw Edgar 13F holding data from MinIO"
+  owner: data-engineering
+  tags:
+    - bronze
+    - edgar
+    - 13f
+    - holdings
+
+source:
+  type: minio
+  bucket: main-data
+  path: edgar/13f_holdings
+  format: parquet
+
+  partitions:
+    - name: report_period
+      type: Date
+
+clickhouse:
+  engine: S3
+  settings:
+    input_format_parquet_allow_missing_columns: 1
+
+schema:
+  mode: auto
+
+validation:
+  enabled: true
+  checks:
+    - name: not_empty
+      query: "SELECT count() > 0 FROM {database}.{table}"

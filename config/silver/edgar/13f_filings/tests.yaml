@@ -1,0 +1,115 @@
+version: "1.0"
+
+tests:
+  - name: required_columns_not_null
+    type: schema
+    description: "Required columns must not be NULL"
+    severity: error
+    query: |
+      SELECT
+        countIf(accession_no IS NULL) as null_accession_no,
+        countIf(accession_no = '') as empty_accession_no,
+        countIf(cik IS NULL) as null_cik,
+        countIf(cik = '') as empty_cik,
+        countIf(manager_name IS NULL) as null_manager_name,
+        countIf(form_type IS NULL) as null_form_type,
+        countIf(report_period IS NULL) as null_report_period,
+        countIf(filed_at IS NULL) as null_filed_at
+      FROM edgar_silver.`13f_filings`
+      WHERE report_period = toDate('{{ ds }}')
+    expect:
+      null_accession_no: 0
+      empty_accession_no: 0
+      null_cik: 0
+      empty_cik: 0
+      null_manager_name: 0
+      null_form_type: 0
+      null_report_period: 0
+      null_filed_at: 0
+
+  - name: accession_no_unique
+    type: uniqueness
+    description: "accession_no should be globally unique (after dedup)"
+    severity: error
+    query: |
+      SELECT accession_no, count() as cnt
+      FROM edgar_silver.`13f_filings`
+      WHERE report_period = toDate('{{ ds }}')
+      GROUP BY accession_no
+      HAVING cnt > 1
+    expect_empty: true
+
+  - name: all_filings_exist_in_bronze
+    type: referential_integrity
+    description: "All Silver filings should exist in Bronze source"
+    severity: warning
+    query: |
+      SELECT count() as orphaned_filings
+      FROM edgar_silver.`13f_filings` s
+      LEFT JOIN edgar.`13f_filings_raw` b
+        ON s.accession_no = b.accession_no
+      WHERE s.report_period = toDate('{{ ds }}')
+        AND b.accession_no IS NULL
+    expect:
+      orphaned_filings: 0
+
+  - name: holdings_and_value_non_negative
+    type: assertion
+    description: "Holdings count and total value should not be negative"
+    severity: error
+    query: |
+      SELECT count() as invalid_count
+      FROM edgar_silver.`13f_filings`
+      WHERE report_period = toDate('{{ ds }}')
+        AND (total_holdings_count < 0 OR total_value_usd < 0)
+    expect:
+      invalid_count: 0
+
+  - name: amendment_references_accession
+    type: assertion
+    description: "Amendment filings should reference a prior accession number"
+    severity: warning
+    query: |
+      SELECT count() as invalid_count
+      FROM edgar_silver.`13f_filings`
+      WHERE report_period = toDate('{{ ds }}')
+        AND is_amendment = true
+        AND (amends_accession IS NULL OR amends_accession = '')
+    expect:
+      invalid_count: 0
+
+  - name: filed_at_not_future
+    type: assertion
+    description: "Filed-at timestamp should not be in the future"
+    severity: error
+    query: |
+      SELECT count() as invalid_count
+      FROM edgar_silver.`13f_filings`
+      WHERE report_period = toDate('{{ ds }}')
+        AND filed_at > now()
+    expect:
+      invalid_count: 0
+
+  - name: report_period_not_future
+    type: assertion
+    description: "Report period should not be in the future"
+    severity: error
+    query: |
+      SELECT count() as invalid_count
+      FROM edgar_silver.`13f_filings`
+      WHERE report_period = toDate('{{ ds }}')
+        AND report_period > today()
+    expect:
+      invalid_count: 0
+
+  - name: dedup_validation_check
+    type: uniqueness
+    description: "No duplicates after dedup — matches QUALIFY PARTITION BY in query.sql"
+    severity: error
+    query: |
+      SELECT accession_no, count() as cnt
+      FROM edgar_silver.`13f_filings`
+      WHERE report_period = toDate('{{ ds }}')
+      GROUP BY accession_no
+      HAVING cnt > 1
+    expect_empty: true

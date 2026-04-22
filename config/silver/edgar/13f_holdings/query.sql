@@ -1,0 +1,53 @@
+SELECT
+    -- Filing identifier
+    trim(COALESCE(accession_no, '')) as accession_no,
+
+    -- Filer identifiers
+    trim(COALESCE(cik, '')) as cik,
+    trim(COALESCE(manager_name, '')) as manager_name,
+
+    -- Filing period and form metadata
+    report_period,
+    trim(COALESCE(form_type, '')) as form_type,
+    COALESCE(is_amendment, false) as is_amendment,
+    filed_at,
+    amends_accession,
+
+    -- Security identifiers
+    cusip,
+    trim(COALESCE(issuer, '')) as issuer,
+    ticker,
+    share_class,
+
+    -- Position details
+    value_usd,
+    shares,
+    holding_type,
+    put_call,
+    investment_discretion,
+
+    -- Voting authority
+    voting_sole,
+    voting_shared,
+    voting_none,
+
+    -- Source tracking
+    ingested_at,
+
+    -- System columns
+    now() as _loaded_at,
+    'edgar.13f_holdings_raw' as _source_table,
+    ingested_at as _source_timestamp
+
+FROM edgar.13f_holdings_raw
+WHERE accession_no IS NOT NULL
+  AND accession_no != ''
+  AND cik IS NOT NULL
+  AND cik != ''
+QUALIFY ROW_NUMBER() OVER (
+    PARTITION BY
+        accession_no, cik, manager_name, report_period, form_type, is_amendment, filed_at, amends_accession,
+        cusip, issuer, ticker, share_class, value_usd, shares, holding_type, put_call, investment_discretion,
+        voting_sole, voting_shared, voting_none
+    ORDER BY ingested_at DESC
+) = 1

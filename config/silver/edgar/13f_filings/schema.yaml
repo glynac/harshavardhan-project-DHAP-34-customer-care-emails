@@ -1,0 +1,197 @@
+version: "1.0"
+layer: silver
+database: edgar_silver
+table: 13f_filings
+
+metadata:
+  display_name: "Edgar 13F Filings (Cleaned)"
+  description: |
+    Cleaned and transformed Edgar 13F filings from Bronze layer.
+    Includes filer identifiers, form metadata, address, signer info, and holdings summary.
+
+  owner: data-team
+  domain: edgar
+  tags:
+    - edgar
+    - 13f_filings
+    - financial
+    - silver
+  data_classification: public
+  contains_pii: false
+  update_frequency: daily
+  retention_days: 2555  # ~7 years for financial records
+  upstream_dependencies:
+    - edgar.13f_filings_raw
+  downstream_dependencies: []
+
+clickhouse:
+  engine: ReplacingMergeTree
+  engine_params:
+    version_column: _loaded_at
+  partition_by: toYYYYMM(report_period)
+  order_by:
+    - report_period
+    - cik
+    - accession_no
+  primary_key:
+    - accession_no
+  ttl: "report_period + INTERVAL 2555 DAY"
+  settings:
+    index_granularity: 8192
+  indexes:
+    - name: accession_no_idx
+      expression: accession_no
+      type: bloom_filter
+      granularity: 1
+    - name: cik_idx
+      expression: cik
+      type: bloom_filter
+      granularity: 1
+    - name: filed_at_idx
+      expression: filed_at
+      type: minmax
+      granularity: 2
+
+columns:
+  - name: accession_no
+    type: String
+    nullable: false
+    description: "SEC filing accession number (unique filing identifier)"
+    primary_key: true
+    example: "0001234567-25-000123"
+
+  - name: cik
+    type: String
+    nullable: false
+    description: "SEC Central Index Key for the filing manager"
+    example: "0001234567"
+
+  - name: manager_name
+    type: String
+    nullable: false
+    description: "Name of the institutional investment manager"
+    example: "Example Capital Management LLC"
+
+  - name: form_type
+    type: String
+    nullable: false
+    description: "SEC form type (e.g., 13F-HR, 13F-HR/A, 13F-NT)"
+    example: "13F-HR"
+
+  - name: is_amendment
+    type: Bool
+    nullable: false
+    description: "Whether this filing is an amendment to a prior filing"
+    example: false
+
+  - name: amends_accession
+    type: Nullable(String)
+    nullable: true
+    description: "Accession number of the filing being amended (if is_amendment)"
+    example: "0001234567-25-000100"
+
+  - name: filed_at
+    type: DateTime64(6, 'UTC')
+    nullable: false
+    description: "Timestamp when the filing was submitted to SEC"
+    example: "2025-11-15 14:30:45.123456"
+
+  - name: report_period
+    type: Date32
+    nullable: false
+    description: "Report period end date (partition key)"
+    partition_key: true
+    example: "2025-09-30"
+
+  - name: street1
+    type: Nullable(String)
+    nullable: true
+    description: "Filer address line 1"
+    example: "123 Wall Street"
+
+  - name: street2
+    type: Nullable(String)
+    nullable: true
+    description: "Filer address line 2"
+    example: "Suite 500"
+
+  - name: city
+    type: Nullable(String)
+    nullable: true
+    description: "Filer address city"
+    example: "New York"
+
+  - name: state
+    type: Nullable(String)
+    nullable: true
+    description: "Filer address state code"
+    example: "NY"
+
+  - name: zipcode
+    type: Nullable(String)
+    nullable: true
+    description: "Filer address ZIP code"
+    example: "10005"
+
+  - name: signer_name
+    type: Nullable(String)
+    nullable: true
+    description: "Name of person who signed the filing"
+    example: "Jane Doe"
+
+  - name: signer_title
+    type: Nullable(String)
+    nullable: true
+    description: "Title of the signer"
+    example: "Chief Compliance Officer"
+
+  - name: signer_phone
+    type: Nullable(String)
+    nullable: true
+    description: "Signer phone number"
+    example: "+1-212-555-0100"
+
+  - name: total_holdings_count
+    type: Nullable(Int32)
+    nullable: true
+    description: "Total number of holdings reported in the filing"
+    example: 125
+
+  - name: total_value_usd
+    type: Nullable(Int64)
+    nullable: true
+    description: "Total aggregate market value reported in USD"
+    example: 1500000000
+
+  - name: raw_sgml_path
+    type: String
+    nullable: false
+    description: "Path to raw SGML source file in object storage"
+    example: "edgar/13f/2025/0001234567-25-000123.sgml"
+
+  - name: ingested_at
+    type: DateTime64(6, 'UTC')
+    nullable: false
+    description: "Timestamp when the filing was ingested into Bronze"
+    example: "2025-11-15 15:00:00.000000"
+
+  - name: _loaded_at
+    type: DateTime
+    nullable: false
+    description: "Timestamp when loaded into Silver layer"
+    system_column: true
+    example: "2025-11-18 15:30:45"
+
+  - name: _source_table
+    type: String
+    nullable: false
+    description: "Source table name"
+    system_column: true
+    example: "edgar.13f_filings_raw"
+
+  - name: _source_timestamp
+    type: Nullable(DateTime64(6, 'UTC'))
+    nullable: true
+    description: "Source ingestion timestamp"
+    system_column: true
+    example: "2025-11-15 15:00:00.000000"

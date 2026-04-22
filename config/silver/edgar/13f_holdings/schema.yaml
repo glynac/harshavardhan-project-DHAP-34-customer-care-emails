@@ -1,0 +1,214 @@
+version: "1.0"
+layer: silver
+database: edgar_silver
+table: 13f_holdings
+
+metadata:
+  display_name: "Edgar 13F Holdings (Cleaned)"
+  description: |
+    Cleaned and transformed Edgar 13F holdings from Bronze layer.
+    Includes security identifiers, position details, and voting authority per filing.
+
+  owner: data-team
+  domain: edgar
+  tags:
+    - edgar
+    - 13f_holdings
+    - financial
+    - silver
+  data_classification: public
+  contains_pii: false
+  update_frequency: daily
+  retention_days: 2555  # ~7 years for financial records
+  upstream_dependencies:
+    - edgar.13f_holdings_raw
+  downstream_dependencies: []
+
+clickhouse:
+  engine: ReplacingMergeTree
+  engine_params:
+    version_column: _loaded_at
+  partition_by: toYYYYMM(report_period)
+  order_by:
+    - report_period
+    - cik
+    - accession_no
+    - cusip
+  primary_key:
+    - accession_no
+    - cusip
+  ttl: "report_period + INTERVAL 2555 DAY"
+  settings:
+    index_granularity: 8192
+  indexes:
+    - name: accession_no_idx
+      expression: accession_no
+      type: bloom_filter
+      granularity: 1
+    - name: cik_idx
+      expression: cik
+      type: bloom_filter
+      granularity: 1
+    - name: cusip_idx
+      expression: cusip
+      type: bloom_filter
+      granularity: 1
+    - name: ticker_idx
+      expression: ticker
+      type: bloom_filter
+      granularity: 1
+    - name: filed_at_idx
+      expression: filed_at
+      type: minmax
+      granularity: 2
+
+columns:
+  - name: accession_no
+    type: String
+    nullable: false
+    description: "SEC filing accession number (parent filing identifier)"
+    primary_key: true
+    example: "0001234567-25-000123"
+
+  - name: cik
+    type: String
+    nullable: false
+    description: "SEC Central Index Key for the filing manager"
+    example: "0001234567"
+
+  - name: manager_name
+    type: String
+    nullable: false
+    description: "Name of the institutional investment manager"
+    example: "Example Capital Management LLC"
+
+  - name: report_period
+    type: Date32
+    nullable: false
+    description: "Report period end date (partition key)"
+    partition_key: true
+    example: "2025-09-30"
+
+  - name: form_type
+    type: String
+    nullable: false
+    description: "SEC form type (e.g., 13F-HR, 13F-HR/A)"
+    example: "13F-HR"
+
+  - name: is_amendment
+    type: Bool
+    nullable: false
+    description: "Whether the parent filing is an amendment"
+    example: false
+
+  - name: filed_at
+    type: DateTime64(6, 'UTC')
+    nullable: false
+    description: "Timestamp when the parent filing was submitted to SEC"
+    example: "2025-11-15 14:30:45.123456"
+
+  - name: amends_accession
+    type: Nullable(String)
+    nullable: true
+    description: "Accession number of the filing being amended (if is_amendment)"
+    example: "0001234567-25-000100"
+
+  - name: cusip
+    type: Nullable(String)
+    nullable: true
+    description: "CUSIP identifier for the security"
+    primary_key: true
+    example: "037833100"
+
+  - name: issuer
+    type: String
+    nullable: false
+    description: "Issuer name of the security"
+    example: "APPLE INC"
+
+  - name: ticker
+    type: Nullable(String)
+    nullable: true
+    description: "Ticker symbol for the security"
+    example: "AAPL"
+
+  - name: share_class
+    type: Nullable(String)
+    nullable: true
+    description: "Share class / title of class (e.g., COM, PUT)"
+    example: "COM"
+
+  - name: value_usd
+    type: Nullable(Int64)
+    nullable: true
+    description: "Aggregate market value of the holding in USD"
+    example: 125000000
+
+  - name: shares
+    type: Nullable(Int64)
+    nullable: true
+    description: "Number of shares or principal amount held"
+    example: 500000
+
+  - name: holding_type
+    type: Nullable(String)
+    nullable: true
+    description: "Holding type (e.g., SH for shares, PRN for principal)"
+    example: "SH"
+
+  - name: put_call
+    type: Nullable(String)
+    nullable: true
+    description: "Option type (Put or Call) if the position is an option"
+    example: "Call"
+
+  - name: investment_discretion
+    type: Nullable(String)
+    nullable: true
+    description: "Investment discretion category (SOLE, DFND, OTR)"
+    example: "SOLE"
+
+  - name: voting_sole
+    type: Nullable(Int64)
+    nullable: true
+    description: "Shares with sole voting authority"
+    example: 500000
+
+  - name: voting_shared
+    type: Nullable(Int64)
+    nullable: true
+    description: "Shares with shared voting authority"
+    example: 0
+
+  - name: voting_none
+    type: Nullable(Int64)
+    nullable: true
+    description: "Shares with no voting authority"
+    example: 0
+
+  - name: ingested_at
+    type: DateTime64(6, 'UTC')
+    nullable: false
+    description: "Timestamp when the holding was ingested into Bronze"
+    example: "2025-11-15 15:00:00.000000"
+
+  - name: _loaded_at
+    type: DateTime
+    nullable: false
+    description: "Timestamp when loaded into Silver layer"
+    system_column: true
+    example: "2025-11-18 15:30:45"
+
+  - name: _source_table
+    type: String
+    nullable: false
+    description: "Source table name"
+    system_column: true
+    example: "edgar.13f_holdings_raw"
+
+  - name: _source_timestamp
+    type: Nullable(DateTime64(6, 'UTC'))
+    nullable: true
+    description: "Source ingestion timestamp"
+    system_column: true
+    example: "2025-11-15 15:00:00.000000"

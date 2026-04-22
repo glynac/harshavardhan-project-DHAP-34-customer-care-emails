@@ -1,5 +1,12 @@
 version: "1.0"
 
+storage:
+  partitions:
+    - name: glynac_organization_id
+      type: String
+    - name: processing_date
+      type: Date
+
 dag:
   description: "Transform and clean Black Diamond account details"
   schedule_interval: "dataset"
