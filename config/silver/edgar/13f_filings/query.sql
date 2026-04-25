@@ -9,6 +9,7 @@ SELECT
     -- Form metadata
     trimBoth(COALESCE(form_type, '')) as form_type,
     COALESCE(is_amendment, false) as is_amendment,
+    amendment_no,
     amends_accession,
 
     -- Filing dates

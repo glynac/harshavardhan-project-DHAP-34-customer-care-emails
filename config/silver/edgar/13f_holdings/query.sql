@@ -10,6 +10,7 @@ SELECT
     report_period,
     trim(COALESCE(form_type, '')) as form_type,
     COALESCE(is_amendment, false) as is_amendment,
+    amendment_no,
     filed_at,
     amends_accession,
 
@@ -46,7 +47,7 @@ WHERE accession_no IS NOT NULL
   AND cik != ''
 QUALIFY ROW_NUMBER() OVER (
     PARTITION BY
-        accession_no, cik, manager_name, report_period, form_type, is_amendment, filed_at, amends_accession,
+        accession_no, cik, manager_name, report_period, form_type, is_amendment, amendment_no, filed_at, amends_accession,
         cusip, issuer, ticker, share_class, value_usd, shares, holding_type, put_call, investment_discretion,
         voting_sole, voting_shared, voting_none
     ORDER BY ingested_at DESC

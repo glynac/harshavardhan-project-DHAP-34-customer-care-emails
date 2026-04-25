@@ -101,6 +101,12 @@ columns:
     description: "Whether the parent filing is an amendment"
     example: false
 
+  - name: amendment_no
+    type: Nullable(Int32)
+    nullable: true
+    description: "Amendment sequence number from the parent filing (NULL for originals)"
+    example: 1
+
   - name: filed_at
     type: DateTime64(6, 'UTC')
     nullable: false

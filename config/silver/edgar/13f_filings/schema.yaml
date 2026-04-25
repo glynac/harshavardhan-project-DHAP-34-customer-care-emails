@@ -84,6 +84,12 @@ columns:
     description: "Whether this filing is an amendment to a prior filing"
     example: false
 
+  - name: amendment_no
+    type: Nullable(Int32)
+    nullable: true
+    description: "Amendment sequence number (NULL for original filings)"
+    example: 1
+
   - name: amends_accession
     type: Nullable(String)
     nullable: true
