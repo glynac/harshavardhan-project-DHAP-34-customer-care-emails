@@ -15,7 +15,7 @@ metadata:
 source:
   type: minio
   bucket: main-data
-  path: edgar/13f_holdings
+  path: edgar/form_13f_holdings
   format: parquet
 
   partitions:
