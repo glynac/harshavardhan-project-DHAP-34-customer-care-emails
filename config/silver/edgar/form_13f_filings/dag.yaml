@@ -14,7 +14,7 @@ dag:
   tags:
     - silver
     - edgar
-    - 13f_filings
+    - form_13f_filings
     - financial
     - dataset-aware
   default_args:
@@ -32,7 +32,7 @@ dag:
   max_active_tasks_per_dag: 1
 
 task:
-  task_id: "transform_edgar_13f_filings"
+  task_id: "transform_edgar_form_13f_filings"
   task_type: clickhouse_transformation
   incremental:
     enabled: true

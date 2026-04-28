@@ -12,10 +12,10 @@ tests:
         countIf(cik IS NULL) as null_cik,
         countIf(cik = '') as empty_cik,
         countIf(manager_name IS NULL) as null_manager_name,
-        countIf(issuer IS NULL) as null_issuer,
+        countIf(form_type IS NULL) as null_form_type,
         countIf(report_period IS NULL) as null_report_period,
         countIf(filed_at IS NULL) as null_filed_at
-      FROM edgar_silver.`13f_holdings`
+      FROM edgar_silver.form_13f_filings
       WHERE report_period = toDate('{{ ds }}')
     expect:
       null_accession_no: 0
@@ -23,84 +23,58 @@ tests:
       null_cik: 0
       empty_cik: 0
       null_manager_name: 0
-      null_issuer: 0
+      null_form_type: 0
       null_report_period: 0
       null_filed_at: 0
 
-  - name: holding_unique_per_filing
+  - name: accession_no_unique
     type: uniqueness
-    description: "(accession_no, cusip, put_call) should be unique (after dedup)"
+    description: "accession_no should be globally unique (after dedup)"
     severity: error
     query: |
-      SELECT accession_no, cusip, put_call, count() as cnt
-      FROM edgar_silver.`13f_holdings`
+      SELECT accession_no, count() as cnt
+      FROM edgar_silver.form_13f_filings
       WHERE report_period = toDate('{{ ds }}')
-      GROUP BY accession_no, cusip, put_call
+      GROUP BY accession_no
       HAVING cnt > 1
     expect_empty: true
 
-  - name: all_holdings_exist_in_bronze
+  - name: all_filings_exist_in_bronze
     type: referential_integrity
-    description: "All Silver holdings should exist in Bronze source"
+    description: "All Silver filings should exist in Bronze source"
     severity: warning
     query: |
-      SELECT count() as orphaned_holdings
-      FROM edgar_silver.`13f_holdings` s
-      LEFT JOIN edgar.`13f_holdings_raw` b
+      SELECT count() as orphaned_filings
+      FROM edgar_silver.form_13f_filings s
+      LEFT JOIN edgar.form_13f_filings_raw b
         ON s.accession_no = b.accession_no
-        AND s.cusip = b.cusip
       WHERE s.report_period = toDate('{{ ds }}')
         AND b.accession_no IS NULL
     expect:
-      orphaned_holdings: 0
+      orphaned_filings: 0
 
-  - name: value_and_shares_non_negative
+  - name: holdings_and_value_non_negative
     type: assertion
-    description: "value_usd and shares should not be negative"
+    description: "Holdings count and total value should not be negative"
     severity: error
     query: |
       SELECT count() as invalid_count
-      FROM edgar_silver.`13f_holdings`
+      FROM edgar_silver.form_13f_filings
       WHERE report_period = toDate('{{ ds }}')
-        AND (value_usd < 0 OR shares < 0)
+        AND (total_holdings_count < 0 OR total_value_usd < 0)
     expect:
       invalid_count: 0
 
-  - name: voting_shares_non_negative
+  - name: amendment_references_accession
     type: assertion
-    description: "Voting authority counts should not be negative"
-    severity: error
-    query: |
-      SELECT count() as invalid_count
-      FROM edgar_silver.`13f_holdings`
-      WHERE report_period = toDate('{{ ds }}')
-        AND (voting_sole < 0 OR voting_shared < 0 OR voting_none < 0)
-    expect:
-      invalid_count: 0
-
-  - name: voting_sum_matches_shares
-    type: assertion
-    description: "voting_sole + voting_shared + voting_none should equal shares"
+    description: "Amendment filings should reference a prior accession number"
     severity: warning
     query: |
       SELECT count() as invalid_count
-      FROM edgar_silver.`13f_holdings`
+      FROM edgar_silver.form_13f_filings
       WHERE report_period = toDate('{{ ds }}')
-        AND shares IS NOT NULL
-        AND (COALESCE(voting_sole, 0) + COALESCE(voting_shared, 0) + COALESCE(voting_none, 0)) != shares
-    expect:
-      invalid_count: 0
-
-  - name: put_call_valid_values
-    type: assertion
-    description: "put_call must be NULL, 'Put', or 'Call'"
-    severity: error
-    query: |
-      SELECT count() as invalid_count
-      FROM edgar_silver.`13f_holdings`
-      WHERE report_period = toDate('{{ ds }}')
-        AND put_call IS NOT NULL
-        AND put_call NOT IN ('Put', 'Call')
+        AND is_amendment = true
+        AND (amends_accession IS NULL OR amends_accession = '')
     expect:
       invalid_count: 0
 
@@ -110,7 +84,7 @@ tests:
     severity: error
     query: |
       SELECT count() as invalid_count
-      FROM edgar_silver.`13f_holdings`
+      FROM edgar_silver.form_13f_filings
       WHERE report_period = toDate('{{ ds }}')
         AND filed_at > now()
     expect:
@@ -122,7 +96,7 @@ tests:
     severity: error
     query: |
       SELECT count() as invalid_count
-      FROM edgar_silver.`13f_holdings`
+      FROM edgar_silver.form_13f_filings
       WHERE report_period = toDate('{{ ds }}')
         AND report_period > today()
     expect:
@@ -133,9 +107,9 @@ tests:
     description: "No duplicates after dedup — matches QUALIFY PARTITION BY in query.sql"
     severity: error
     query: |
-      SELECT accession_no, cusip, put_call, count() as cnt
-      FROM edgar_silver.`13f_holdings`
+      SELECT accession_no, count() as cnt
+      FROM edgar_silver.form_13f_filings
       WHERE report_period = toDate('{{ ds }}')
-      GROUP BY accession_no, cusip, put_call
+      GROUP BY accession_no
       HAVING cnt > 1
     expect_empty: true

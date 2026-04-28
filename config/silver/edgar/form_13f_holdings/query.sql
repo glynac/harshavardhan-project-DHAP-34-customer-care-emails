@@ -37,10 +37,10 @@ SELECT
 
     -- System columns
     now() as _loaded_at,
-    'edgar.13f_holdings_raw' as _source_table,
+    'edgar.form_13f_holdings_raw' as _source_table,
     ingested_at as _source_timestamp
 
-FROM edgar.13f_holdings_raw
+FROM edgar.form_13f_holdings_raw
 WHERE accession_no IS NOT NULL
   AND accession_no != ''
   AND cik IS NOT NULL

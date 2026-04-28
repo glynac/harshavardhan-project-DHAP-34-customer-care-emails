@@ -1,7 +1,7 @@
 version: "1.0"
 layer: silver
 database: edgar_silver
-table: 13f_holdings
+table: form_13f_holdings
 
 metadata:
   display_name: "Edgar 13F Holdings (Cleaned)"
@@ -13,7 +13,7 @@ metadata:
   domain: edgar
   tags:
     - edgar
-    - 13f_holdings
+    - form_13f_holdings
     - financial
     - silver
   data_classification: public
@@ -21,7 +21,7 @@ metadata:
   update_frequency: daily
   retention_days: 2555  # ~7 years for financial records
   upstream_dependencies:
-    - edgar.13f_holdings_raw
+    - edgar.form_13f_holdings_raw
   downstream_dependencies: []
 
 clickhouse:
@@ -210,7 +210,7 @@ columns:
     nullable: false
     description: "Source table name"
     system_column: true
-    example: "edgar.13f_holdings_raw"
+    example: "edgar.form_13f_holdings_raw"
 
   - name: _source_timestamp
     type: Nullable(DateTime64(6, 'UTC'))

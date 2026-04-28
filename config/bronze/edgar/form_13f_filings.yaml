@@ -1,21 +1,21 @@
 version: "1.0"
 layer: bronze
 database: edgar
-view: 13f_holdings_raw
+view: form_13f_filings_raw
 
 metadata:
-  description: "Raw Edgar 13F holding data from MinIO"
+  description: "Raw Edgar 13F filing data from MinIO"
   owner: data-engineering
   tags:
     - bronze
     - edgar
     - 13f
-    - holdings
+    - filings
 
 source:
   type: minio
   bucket: main-data
-  path: edgar/13f_holdings
+  path: edgar/13f_filings
   format: parquet
 
   partitions:
