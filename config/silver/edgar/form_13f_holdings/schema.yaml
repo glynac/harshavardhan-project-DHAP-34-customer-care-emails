@@ -192,6 +192,66 @@ columns:
     description: "Shares with no voting authority"
     example: 0
 
+  - name: figi
+    type: Nullable(String)
+    nullable: true
+    description: "Bloomberg FIGI for the specific security instance"
+    example: "BBG000B9XRY4"
+
+  - name: composite_figi
+    type: Nullable(String)
+    nullable: true
+    description: "Country-level composite FIGI"
+    example: "BBG000B9Y5X2"
+
+  - name: share_class_figi
+    type: Nullable(String)
+    nullable: true
+    description: "Global share-class FIGI"
+    example: "BBG001S5N8V8"
+
+  - name: figi_name
+    type: Nullable(String)
+    nullable: true
+    description: "Security name as reported by FIGI mapping"
+    example: "APPLE INC"
+
+  - name: figi_ticker
+    type: Nullable(String)
+    nullable: true
+    description: "Ticker as reported by FIGI mapping"
+    example: "AAPL"
+
+  - name: figi_exch_code
+    type: Nullable(String)
+    nullable: true
+    description: "Exchange code from FIGI mapping"
+    example: "US"
+
+  - name: security_type
+    type: Nullable(String)
+    nullable: true
+    description: "Primary security type classification"
+    example: "Common Stock"
+
+  - name: security_type2
+    type: Nullable(String)
+    nullable: true
+    description: "Secondary security type classification"
+    example: "Common Stock"
+
+  - name: market_sector
+    type: Nullable(String)
+    nullable: true
+    description: "Market sector classification (e.g., Equity, Corp, Govt)"
+    example: "Equity"
+
+  - name: security_description
+    type: Nullable(String)
+    nullable: true
+    description: "Free-form security description"
+    example: "APPLE INC COMMON STOCK"
+
   - name: ingested_at
     type: DateTime64(6, 'UTC')
     nullable: false

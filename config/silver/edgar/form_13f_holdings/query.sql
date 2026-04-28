@@ -32,6 +32,20 @@ SELECT
     voting_shared,
     voting_none,
 
+    -- FIGI / Bloomberg identifiers
+    figi,
+    composite_figi,
+    share_class_figi,
+    figi_name,
+    figi_ticker,
+    figi_exch_code,
+
+    -- Security classification
+    security_type,
+    security_type2,
+    market_sector,
+    security_description,
+
     -- Source tracking
     ingested_at,
 
@@ -49,6 +63,8 @@ QUALIFY ROW_NUMBER() OVER (
     PARTITION BY
         accession_no, cik, manager_name, report_period, form_type, is_amendment, amendment_no, filed_at, amends_accession,
         cusip, issuer, ticker, share_class, value_usd, shares, holding_type, put_call, investment_discretion,
-        voting_sole, voting_shared, voting_none
+        voting_sole, voting_shared, voting_none,
+        figi, composite_figi, share_class_figi, figi_name, figi_ticker, figi_exch_code,
+        security_type, security_type2, market_sector, security_description
     ORDER BY ingested_at DESC
 ) = 1
