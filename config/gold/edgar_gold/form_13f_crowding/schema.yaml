@@ -1,0 +1,104 @@
+version: "1.0"
+layer: gold
+database: edgar_gold
+table: form_13f_crowding
+
+metadata:
+  display_name: "13F Crowding Metrics"
+  description: |
+    Cross-filer crowding signal per security per quarter.
+    Captures institutional holder count, total reported ownership value,
+    QoQ holder momentum, and Herfindahl-Hirschman Index (HHI) for
+    ownership concentration.
+    Powers: thirteenf_crowding_metrics tool.
+    Note: 45-day filing lag means crowding signals reflect quarter-end
+    positions, not real-time. Suitable for structural risk assessment,
+    not intraday signals.
+  owner: data-engineering
+  domain: edgar
+  tags: [gold, edgar, 13f, crowding, risk, quarterly]
+  refresh_frequency: quarterly
+  pii: false
+  upstream_dependencies:
+    - edgar_silver.form_13f_holdings
+    - edgar_silver.form_13f_filings
+  downstream_dependencies: []
+
+clickhouse:
+  engine: ReplacingMergeTree
+  engine_params:
+    version_column: _computed_at
+  partition_by: toYYYYMM(report_period)
+  order_by:
+    - report_period
+    - cusip
+  primary_key:
+    - cusip
+    - report_period
+  settings:
+    index_granularity: 8192
+
+materialized_view:
+  enabled: false  # Full refresh — HHI and QoQ delta require cross-period window function
+
+schema:
+  columns:
+    - name: cusip
+      type: String
+      nullable: false
+      description: "9-character CUSIP security identifier"
+
+    - name: report_period
+      type: Date32
+      nullable: false
+      description: "Quarter end date"
+
+    - name: holder_count
+      type: UInt32
+      nullable: false
+      description: "Number of distinct institutional managers holding this security this quarter"
+
+    - name: total_institutional_value_usd
+      type: Int64
+      nullable: false
+      description: "Sum of all reported institutional position values for this security this quarter"
+
+    - name: prev_holder_count
+      type: Nullable(UInt32)
+      nullable: true
+      description: "Holder count in immediately preceding quarter — null for first observed quarter"
+
+    - name: holder_count_delta
+      type: Int32
+      nullable: false
+      description: "holder_count - prev_holder_count (positive = more institutions accumulating)"
+
+    - name: prev_total_value_usd
+      type: Nullable(Int64)
+      nullable: true
+      description: "Total institutional value in preceding quarter"
+
+    - name: herfindahl_index
+      type: Float64
+      nullable: false
+      description: |
+        Herfindahl-Hirschman Index of ownership concentration.
+        Range 0–10000. Higher = fewer institutions dominate the position.
+        < 1500: Unconcentrated. 1500–2500: Moderate. > 2500: Highly concentrated.
+
+    - name: _computed_at
+      type: DateTime64(6, 'UTC')
+      nullable: false
+      description: "Timestamp when this row was computed"
+
+    - name: _execution_date
+      type: String
+      nullable: false
+      description: "Airflow execution date that triggered this computation"
+
+validation:
+  checks:
+    - name: has_data
+      query: "SELECT count() > 0 FROM {database}.{table}"
+    - name: hhi_in_valid_range
+      query: "SELECT count() = 0 FROM {database}.{table} WHERE herfindahl_index < 0 OR herfindahl_index > 10000"

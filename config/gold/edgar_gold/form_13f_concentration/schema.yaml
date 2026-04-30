@@ -1,0 +1,116 @@
+version: "1.0"
+layer: gold
+database: edgar_gold
+table: form_13f_concentration
+
+metadata:
+  display_name: "13F Portfolio Concentration"
+  description: |
+    Asset class and market sector concentration per institutional manager per quarter.
+    One row per (cik, report_period, dimension, dimension_value) — flexible structure
+    that allows the agent to filter by any dimension without schema changes.
+
+    Current dimensions:
+      market_sector : Equity / Fixed Income / Commodity / Currency (from FIGI)
+      security_type : Common Stock / ETP / ADR / Mutual Fund etc. (from FIGI)
+
+    Note: GICS industry-level sector (Technology, Healthcare, Energy etc.) is not
+    available in the current pipeline. market_sector and security_type provide
+    asset class level concentration only. GICS enrichment is a planned future
+    enhancement — when added, a new dimension value will be introduced here
+    without requiring a schema change.
+
+    Powers: thirteenf_concentration_metrics tool.
+  owner: data-engineering
+  domain: edgar
+  tags: [gold, edgar, 13f, concentration, quarterly]
+  refresh_frequency: quarterly
+  pii: false
+  upstream_dependencies:
+    - edgar_silver.form_13f_holdings
+    - edgar_silver.form_13f_filings
+    - edgar_gold.form_13f_manager_aum
+  downstream_dependencies:
+    - edgar_gold.form_13f_sector_exposure
+
+clickhouse:
+  engine: ReplacingMergeTree
+  engine_params:
+    version_column: _computed_at
+  partition_by: toYYYYMM(report_period)
+  order_by:
+    - report_period
+    - cik
+    - dimension
+    - dimension_value
+  primary_key:
+    - cik
+    - report_period
+    - dimension
+    - dimension_value
+  settings:
+    index_granularity: 8192
+
+materialized_view:
+  enabled: false
+
+schema:
+  columns:
+    - name: cik
+      type: String
+      nullable: false
+      description: "SEC CIK identifier for the filing manager"
+
+    - name: manager_name
+      type: String
+      nullable: false
+      description: "Institutional manager name"
+
+    - name: report_period
+      type: Date32
+      nullable: false
+      description: "Quarter end date"
+
+    - name: dimension
+      type: String
+      nullable: false
+      description: "Classification dimension — 'market_sector' or 'security_type'"
+
+    - name: dimension_value
+      type: String
+      nullable: false
+      description: "Value for this dimension e.g. 'Equity', 'Common Stock', 'ETP'"
+
+    - name: total_value_usd
+      type: Int64
+      nullable: false
+      description: "Sum of position values in this dimension bucket for this manager"
+
+    - name: position_count
+      type: UInt32
+      nullable: false
+      description: "Number of distinct positions in this dimension bucket"
+
+    - name: concentration_pct
+      type: Float64
+      nullable: false
+      description: "Bucket value as percentage of manager total AUM (0-100)"
+
+    - name: _computed_at
+      type: DateTime64(6, 'UTC')
+      nullable: false
+      description: "Timestamp when this row was computed"
+
+    - name: _execution_date
+      type: String
+      nullable: false
+      description: "Airflow execution date that triggered this computation"
+
+validation:
+  checks:
+    - name: has_data
+      query: "SELECT count() > 0 FROM {database}.{table}"
+    - name: concentration_per_dimension_sums_to_100
+      query: "SELECT max(abs(total - 100)) < 0.1 FROM (SELECT cik, report_period, dimension, sum(concentration_pct) AS total FROM {database}.{table} GROUP BY cik, report_period, dimension)"
+    - name: valid_dimensions
+      query: "SELECT count() = 0 FROM {database}.{table} WHERE dimension NOT IN ('market_sector', 'security_type')"

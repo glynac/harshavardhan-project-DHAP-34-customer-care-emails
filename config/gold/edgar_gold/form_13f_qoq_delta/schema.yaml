@@ -1,0 +1,137 @@
+version: "1.0"
+layer: gold
+database: edgar_gold
+table: form_13f_qoq_delta
+
+metadata:
+  display_name: "13F Quarter-over-Quarter Delta"
+  description: |
+    Position-level delta between each quarter and its immediately preceding quarter
+    for the same manager and security. Captures new entries, exits, and
+    changes in value and share count. Amendment-aware — always diffs against
+    the latest resolved filing per quarter.
+    Powers: thirteenf_portfolio_drift, thirteenf_new_positions, thirteenf_position_history.
+  owner: data-engineering
+  domain: edgar
+  tags: [gold, edgar, 13f, delta, qoq, quarterly]
+  refresh_frequency: quarterly
+  pii: false
+  upstream_dependencies:
+    - edgar_silver.form_13f_holdings
+    - edgar_silver.form_13f_filings
+  downstream_dependencies: []
+
+clickhouse:
+  engine: ReplacingMergeTree
+  engine_params:
+    version_column: _computed_at
+  partition_by: toYYYYMM(report_period)
+  order_by:
+    - report_period
+    - cik
+    - cusip
+    - is_exited
+  primary_key:
+    - cik
+    - report_period
+    - cusip
+    - is_exited
+  settings:
+    index_granularity: 8192
+
+materialized_view:
+  enabled: false  # Full refresh — requires full history to resolve consecutive periods
+
+schema:
+  columns:
+    - name: cik
+      type: String
+      nullable: false
+      description: "SEC CIK identifier for the filing manager"
+
+    - name: manager_name
+      type: String
+      nullable: false
+      description: "Institutional manager name"
+
+    - name: report_period
+      type: Date32
+      nullable: false
+      description: "Current quarter end date"
+
+    - name: prev_period
+      type: Nullable(Date32)
+      nullable: true
+      description: "Immediately preceding quarter end date for this manager — null for first ever quarter"
+
+    - name: cusip
+      type: String
+      nullable: false
+      description: "9-character CUSIP security identifier (rows without cusip are filtered out — sort-key requirement)"
+
+    - name: issuer
+      type: String
+      nullable: false
+      description: "Issuer name"
+
+    - name: ticker
+      type: Nullable(String)
+      nullable: true
+      description: "Resolved ticker symbol"
+
+    - name: value_usd_current
+      type: Int64
+      nullable: false
+      description: "Position market value in current quarter (0 if exited)"
+
+    - name: value_usd_prev
+      type: Nullable(Int64)
+      nullable: true
+      description: "Position market value in previous quarter (null if new)"
+
+    - name: value_delta
+      type: Int64
+      nullable: false
+      description: "value_usd_current - value_usd_prev (negative on exit)"
+
+    - name: shares_current
+      type: Int64
+      nullable: false
+      description: "Share count in current quarter (0 if exited)"
+
+    - name: shares_prev
+      type: Nullable(Int64)
+      nullable: true
+      description: "Share count in previous quarter (null if new)"
+
+    - name: shares_delta
+      type: Int64
+      nullable: false
+      description: "shares_current - shares_prev (negative on exit)"
+
+    - name: is_new
+      type: UInt8
+      nullable: false
+      description: "1 if position did not exist in previous quarter, 0 otherwise"
+
+    - name: is_exited
+      type: UInt8
+      nullable: false
+      description: "1 if position existed in previous quarter but not current, 0 otherwise"
+
+    - name: _computed_at
+      type: DateTime64(6, 'UTC')
+      nullable: false
+      description: "Timestamp when this row was computed"
+
+    - name: _execution_date
+      type: String
+      nullable: false
+      description: "Airflow execution date that triggered this computation"
+
+validation:
+  checks:
+    - name: has_data
+      query: "SELECT count() > 0 FROM {database}.{table}"
+    - name: is_new_and_is_exited_mutually_exclusive
+      query: "SELECT count() = 0 FROM {database}.{table} WHERE is_new = 1 AND is_exited = 1"

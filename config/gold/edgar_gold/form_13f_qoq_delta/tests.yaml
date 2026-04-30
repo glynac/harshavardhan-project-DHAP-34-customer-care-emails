@@ -1,0 +1,37 @@
+version: "1.0"
+
+tests:
+  - name: not_empty
+    description: "Table must have data after each run"
+    query: "SELECT count() > 0 FROM {database}.{table}"
+    severity: error
+
+  - name: is_new_and_is_exited_mutually_exclusive
+    description: "A position cannot be both new and exited in the same row"
+    query: "SELECT count() = 0 FROM {database}.{table} WHERE is_new = 1 AND is_exited = 1"
+    severity: error
+
+  - name: exited_positions_have_zero_current_value
+    description: "Exited positions must have value_usd_current = 0"
+    query: "SELECT count() = 0 FROM {database}.{table} WHERE is_exited = 1 AND value_usd_current != 0"
+    severity: error
+
+  - name: new_positions_have_null_prev_value
+    description: "New positions must have no previous value"
+    query: "SELECT count() = 0 FROM {database}.{table} WHERE is_new = 1 AND isNotNull(value_usd_prev)"
+    severity: error
+
+  - name: value_delta_consistency
+    description: "value_delta must equal value_usd_current - coalesce(value_usd_prev, 0)"
+    query: "SELECT count() = 0 FROM {database}.{table} WHERE abs(value_delta - (value_usd_current - COALESCE(value_usd_prev, 0))) > 1"
+    severity: error
+
+  - name: no_orphan_exited_rows
+    description: "Exited rows must reference a valid prev_period"
+    query: "SELECT count() = 0 FROM {database}.{table} WHERE is_exited = 1 AND isNull(prev_period)"
+    severity: error
+
+  - name: new_positions_ratio_sanity
+    description: "New positions should not exceed 50% of total per quarter — high ratio may indicate ingestion issue"
+    query: "SELECT max(new_ratio) < 0.5 FROM (SELECT report_period, countIf(is_new=1) * 1.0 / count() AS new_ratio FROM {database}.{table} GROUP BY report_period)"
+    severity: warning

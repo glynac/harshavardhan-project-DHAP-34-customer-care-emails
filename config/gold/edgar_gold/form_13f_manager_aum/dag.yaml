@@ -1,0 +1,32 @@
+version: "1.0"
+# Gold: 13F Manager AUM
+# Execution level: 1 (foundation — runs first)
+# Depends on: edgar_silver.form_13f_holdings, edgar_silver.form_13f_filings
+# Must complete before: every other Gold table
+
+dag_id: gold_form_13f_manager_aum
+description: "Total reported AUM per institutional manager per quarter — amendment-resolved"
+
+schedule_interval: dataset  # Triggered when edgar_silver.form_13f_holdings or form_13f_filings updates
+
+catchup: false
+max_active_runs: 1
+
+tags:
+  - gold
+  - edgar
+  - 13f
+  - aum
+  - quarterly
+
+task:
+  task_type: scheduled_insert
+  refresh_mode: full       # Full recompute — amendments can correct any prior quarter
+  truncate_before_insert: true
+
+default_args:
+  owner: data-engineering
+  retries: 2
+  retry_delay_minutes: 10
+
+execution_timeout: 3600    # 1 hour — full recompute across all quarters

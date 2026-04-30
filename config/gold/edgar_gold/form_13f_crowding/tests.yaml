@@ -1,0 +1,37 @@
+version: "1.0"
+
+tests:
+  - name: not_empty
+    description: "Table must have data after each run"
+    query: "SELECT count() > 0 FROM {database}.{table}"
+    severity: error
+
+  - name: hhi_in_valid_range
+    description: "HHI must be between 0 and 10000 — values outside indicate division error"
+    query: "SELECT count() = 0 FROM {database}.{table} WHERE herfindahl_index < 0 OR herfindahl_index > 10000"
+    severity: error
+
+  - name: holder_count_positive
+    description: "Every security must have at least one institutional holder"
+    query: "SELECT count() = 0 FROM {database}.{table} WHERE holder_count <= 0"
+    severity: error
+
+  - name: total_value_positive
+    description: "Total institutional value must be positive"
+    query: "SELECT count() = 0 FROM {database}.{table} WHERE total_institutional_value_usd <= 0"
+    severity: error
+
+  - name: no_duplicate_cusip_period
+    description: "Each (cusip, report_period) must appear exactly once"
+    query: "SELECT count() = 0 FROM (SELECT cusip, report_period, count() AS cnt FROM {database}.{table} GROUP BY cusip, report_period HAVING cnt > 1)"
+    severity: error
+
+  - name: hhi_single_holder_is_10000
+    description: "Securities with only 1 holder must have HHI = 10000"
+    query: "SELECT count() = 0 FROM {database}.{table} WHERE holder_count = 1 AND abs(herfindahl_index - 10000) > 1"
+    severity: error
+
+  - name: holder_count_delta_null_for_first_period
+    description: "First observed quarter for any security must have prev_holder_count as null"
+    query: "SELECT count() = 0 FROM {database}.{table} WHERE prev_holder_count IS NULL AND holder_count_delta != 0"
+    severity: warning

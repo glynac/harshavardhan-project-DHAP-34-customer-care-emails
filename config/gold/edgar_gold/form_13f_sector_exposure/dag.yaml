@@ -1,0 +1,34 @@
+version: "1.0"
+# Gold: 13F Sector Exposure
+# Execution level: 4 (final — aggregated up from concentration)
+# Depends on: edgar_gold.form_13f_concentration
+
+dag_id: gold_form_13f_sector_exposure
+description: "Cross-filer sector and asset class exposure with QoQ flow delta per quarter"
+
+schedule_interval: dataset
+
+catchup: false
+max_active_runs: 1
+
+tags:
+  - gold
+  - edgar
+  - 13f
+  - sector
+  - exposure
+  - quarterly
+
+task:
+  task_type: scheduled_insert
+  refresh_mode: full
+  truncate_before_insert: true
+  depends_on:
+    - gold_form_13f_concentration   # Hard dependency — aggregated from concentration table
+
+default_args:
+  owner: data-engineering
+  retries: 2
+  retry_delay_minutes: 10
+
+execution_timeout: 1800   # Lighter than other tables — single aggregation over concentration

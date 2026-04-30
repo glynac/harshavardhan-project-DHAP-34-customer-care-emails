@@ -1,0 +1,35 @@
+version: "1.0"
+# Gold: 13F Portfolio Concentration
+# Execution level: 3 (parallel with clone_similarity, crowding, qoq_delta)
+# Depends on: edgar_silver.form_13f_holdings, edgar_silver.form_13f_filings, edgar_gold.form_13f_manager_aum
+# Must complete before: form_13f_sector_exposure
+
+dag_id: gold_form_13f_concentration
+description: "Asset class and market sector concentration per manager per quarter"
+
+schedule_interval: dataset
+
+catchup: false
+max_active_runs: 1
+
+tags:
+  - gold
+  - edgar
+  - 13f
+  - concentration
+  - quarterly
+
+task:
+  task_type: scheduled_insert
+  refresh_mode: full
+  truncate_before_insert: true
+  depends_on:
+    - gold_form_13f_manager_aum
+    - gold_form_13f_position_weights   # Soft sync barrier — places this in level-3 alongside clone_similarity/crowding/qoq_delta
+
+default_args:
+  owner: data-engineering
+  retries: 2
+  retry_delay_minutes: 10
+
+execution_timeout: 3600

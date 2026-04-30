@@ -1,0 +1,118 @@
+version: "1.0"
+layer: gold
+database: edgar_gold
+table: form_13f_clone_similarity
+
+metadata:
+  display_name: "13F Clone Similarity"
+  description: |
+    Pairwise weighted Jaccard similarity scores between institutional managers
+    within the same AUM tier per quarter. Captures portfolio overlap to detect
+    shadow-tracking and crowded strategy risk.
+
+    AUM Tiers (hardcoded):
+      Mega  : total_aum_usd >  100,000,000,000  (> $100B)
+      Large : total_aum_usd >   10,000,000,000  ($10B – $100B)
+      Mid   : total_aum_usd >    1,000,000,000  ($1B – $10B)
+      Small : total_aum_usd >=     100,000,000  ($100M – $1B)
+
+    Comparison is scoped within tier only — cross-tier pairs are excluded.
+    Powers: thirteenf_clone_risk tool.
+
+  owner: data-engineering
+  domain: edgar
+  tags: [gold, edgar, 13f, clone, similarity, risk, quarterly]
+  refresh_frequency: quarterly
+  pii: false
+  upstream_dependencies:
+    - edgar_gold.form_13f_position_weights
+    - edgar_gold.form_13f_manager_aum
+  downstream_dependencies: []
+
+clickhouse:
+  engine: ReplacingMergeTree
+  engine_params:
+    version_column: _computed_at
+  partition_by: toYYYYMM(report_period)
+  order_by:
+    - report_period
+    - cik_a
+    - cik_b
+  primary_key:
+    - cik_a
+    - cik_b
+    - report_period
+  settings:
+    index_granularity: 8192
+
+materialized_view:
+  enabled: false  # Full refresh — cross-join across filer pairs requires scheduled INSERT
+
+schema:
+  columns:
+    - name: cik_a
+      type: String
+      nullable: false
+      description: "CIK of the first manager in the pair (lexicographically smaller — ensures no duplicate pairs)"
+
+    - name: manager_name_a
+      type: String
+      nullable: false
+      description: "Manager name for cik_a"
+
+    - name: cik_b
+      type: String
+      nullable: false
+      description: "CIK of the second manager in the pair"
+
+    - name: manager_name_b
+      type: String
+      nullable: false
+      description: "Manager name for cik_b"
+
+    - name: report_period
+      type: Date32
+      nullable: false
+      description: "Quarter end date"
+
+    - name: aum_tier
+      type: String
+      nullable: false
+      description: "AUM tier both managers belong to: mega, large, mid, small"
+
+    - name: similarity_score
+      type: Float64
+      nullable: false
+      description: "Weighted Jaccard similarity score in range [0, 1]. 1 = identical portfolios."
+
+    - name: overlapping_cusips
+      type: UInt32
+      nullable: false
+      description: "Number of CUSIPs held by both managers this quarter"
+
+    - name: total_cusips_a
+      type: UInt32
+      nullable: false
+      description: "Total distinct CUSIPs held by cik_a this quarter"
+
+    - name: total_cusips_b
+      type: UInt32
+      nullable: false
+      description: "Total distinct CUSIPs held by cik_b this quarter"
+
+    - name: _computed_at
+      type: DateTime64(6, 'UTC')
+      nullable: false
+      description: "Timestamp when this row was computed"
+
+    - name: _execution_date
+      type: String
+      nullable: false
+      description: "Airflow execution date that triggered this computation"
+
+validation:
+  checks:
+    - name: has_data
+      query: "SELECT count() > 0 FROM {database}.{table}"
+    - name: similarity_in_valid_range
+      query: "SELECT count() = 0 FROM {database}.{table} WHERE similarity_score < 0 OR similarity_score > 1"

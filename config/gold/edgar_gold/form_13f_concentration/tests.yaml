@@ -1,0 +1,37 @@
+version: "1.0"
+
+tests:
+  - name: not_empty
+    description: "Table must have data after each run"
+    query: "SELECT count() > 0 FROM {database}.{table}"
+    severity: error
+
+  - name: concentration_per_dimension_sums_to_100
+    description: "Concentration pct per (cik, report_period, dimension) must sum to ~100%"
+    query: "SELECT max(abs(total - 100)) < 0.1 FROM (SELECT cik, report_period, dimension, sum(concentration_pct) AS total FROM {database}.{table} GROUP BY cik, report_period, dimension)"
+    severity: error
+
+  - name: no_concentration_above_100
+    description: "No single bucket can exceed 100% concentration"
+    query: "SELECT count() = 0 FROM {database}.{table} WHERE concentration_pct > 100"
+    severity: error
+
+  - name: no_zero_or_negative_concentration
+    description: "All concentration values must be positive"
+    query: "SELECT count() = 0 FROM {database}.{table} WHERE concentration_pct <= 0"
+    severity: error
+
+  - name: valid_dimensions
+    description: "Only known dimension values are present"
+    query: "SELECT count() = 0 FROM {database}.{table} WHERE dimension NOT IN ('market_sector', 'security_type')"
+    severity: error
+
+  - name: both_dimensions_present_per_manager
+    description: "Every (cik, report_period) must have both dimensions computed"
+    query: "SELECT count() = 0 FROM (SELECT cik, report_period, uniqExact(dimension) AS dim_count FROM {database}.{table} GROUP BY cik, report_period HAVING dim_count < 2)"
+    severity: warning
+
+  - name: no_null_dimension_values
+    description: "dimension_value must never be null — Unknown bucket used as fallback"
+    query: "SELECT count() = 0 FROM {database}.{table} WHERE isNull(dimension_value) OR dimension_value = ''"
+    severity: error
