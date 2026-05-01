@@ -17,22 +17,24 @@
 -- Sources:
 --   edgar_silver.form_13f_holdings
 --   edgar_silver.form_13f_filings
---   edgar_gold.form_13f_manager_aum
+--   edgar_gold.form_13f_position_weights   ← replaces form_13f_manager_aum
 --
 -- Refresh mode: FULL — amendments may revise any prior quarter.
 --
 -- Implementation note:
 --   Uses ARRAY JOIN to fan each holding row into one row per
---   dimension. This is a single pass through silver holdings,
---   avoiding the duplicated scan + UNION ALL of the prior version.
+--   dimension. concentration_pct is SUM(position_weight_pct) per
+--   bucket — weights already sum to 100% per manager so no AUM
+--   denominator is needed. form_13f_manager_aum dependency removed.
 --
 -- ============================================================
 -- Mathematical Formula (LaTeX):
 --
 --   \text{concentration\_pct}_{cik,\, period,\, dim,\, val}
---       = \frac{\displaystyle\sum_{i \in \text{bucket}} \text{value\_usd}_{i}}
---              {\text{AUM}_{cik,\, period}}
---         \times 100
+--       = \sum_{i \in \text{bucket}} w_{i}
+--
+--   where w_{i} = \text{position\_weight\_pct from form\_13f\_position\_weights}
+--   and bucket  = all positions for (cik, period) sharing dimension\_value
 --
 -- ============================================================
 
@@ -47,22 +49,29 @@ WITH latest_filings AS (
 ),
 
 holdings_long AS (
-    -- Single pass through holdings: emit one row per (holding, dimension).
-    -- Nulls/blanks bucketed into 'Unknown' so they aren't silently dropped.
-    -- Columns aliased explicitly so qualifiers don't leak through to the
-    -- outer SELECT (the new analyzer is strict about implicit name propagation).
+    -- Single pass through holdings joined with pre-computed weights.
+    -- ARRAY JOIN fans each holding into one row per dimension.
+    -- Nulls/blanks bucketed into 'Unknown' so they are never silently dropped.
+    -- Explicit aliases prevent qualifier leakage under the new analyzer.
     SELECT
-        h.cik              AS cik,
-        h.manager_name     AS manager_name,
-        h.report_period    AS report_period,
-        h.value_usd        AS value_usd,
-        dim.1              AS dimension,
-        dim.2              AS dimension_value
+        h.cik               AS cik,
+        h.manager_name      AS manager_name,
+        h.report_period     AS report_period,
+        h.value_usd         AS value_usd,
+        -- position_weight_pct from Gold — no AUM recomputation needed
+        COALESCE(pw.position_weight_pct, 0.0) AS position_weight_pct,
+        dim.1               AS dimension,
+        dim.2               AS dimension_value
     FROM edgar_silver.form_13f_holdings h
     INNER JOIN latest_filings lf
         ON  h.cik           = lf.cik
         AND h.report_period = lf.report_period
         AND h.accession_no  = lf.latest_accession_no
+    -- Join pre-computed weights — same (cik, cusip, report_period) key
+    LEFT JOIN edgar_gold.form_13f_position_weights pw
+        ON  pw.cik          = h.cik
+        AND pw.report_period = h.report_period
+        AND pw.cusip         = h.cusip
     ARRAY JOIN [
         ('market_sector', COALESCE(nullIf(trim(h.market_sector), ''), 'Unknown')),
         ('security_type', COALESCE(nullIf(trim(h.security_type), ''), 'Unknown'))
@@ -70,33 +79,34 @@ holdings_long AS (
     WHERE h.value_usd > 0
 )
 
-SELECT
-    h.cik,
-    h.manager_name,
-    h.report_period,
-    h.dimension,
-    h.dimension_value,
+SELECT *
+FROM (
+    SELECT
+        cik,
+        any(manager_name)                           AS manager_name,
+        report_period,
+        dimension,
+        dimension_value,
 
-    CAST(SUM(h.value_usd) AS Int64)             AS total_value_usd,
-    toUInt32(COUNT())                           AS position_count,
+        CAST(SUM(value_usd) AS Int64)               AS total_value_usd,
+        toUInt32(COUNT())                           AS position_count,
 
-    round(
-        SUM(h.value_usd) / nullIf(aum.total_aum_usd, 0) * 100,
-        6
-    )                                           AS concentration_pct,
+        -- concentration_pct = sum of pre-computed weights in this bucket
+        -- weights sum to 100 per (cik, report_period) so this is exact
+        round(SUM(position_weight_pct), 6)          AS concentration_pct,
 
-    now()                                       AS _computed_at,
-    '{{ ds }}'                                  AS _execution_date
+        now()                                       AS _computed_at,
+        '{{ ds }}'                                  AS _execution_date
 
-FROM holdings_long h
-INNER JOIN edgar_gold.form_13f_manager_aum aum
-    ON  h.cik           = aum.cik
-    AND h.report_period = aum.report_period
+    FROM holdings_long
 
-GROUP BY
-    h.cik,
-    h.manager_name,
-    h.report_period,
-    h.dimension,
-    h.dimension_value,
-    aum.total_aum_usd
+    -- GROUP BY natural key only. manager_name resolved via any() — it is
+    -- functionally determined by cik post amendment-resolution.
+    GROUP BY cik, report_period, dimension, dimension_value
+)
+-- Terminal dedup: defense-in-depth against any duplicate that slipped past
+-- the GROUP BY.
+QUALIFY ROW_NUMBER() OVER (
+    PARTITION BY cik, report_period, dimension, dimension_value
+    ORDER BY _computed_at DESC
+) = 1

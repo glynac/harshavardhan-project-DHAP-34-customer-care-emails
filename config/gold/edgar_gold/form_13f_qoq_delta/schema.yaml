@@ -19,6 +19,7 @@ metadata:
   upstream_dependencies:
     - edgar_silver.form_13f_holdings
     - edgar_silver.form_13f_filings
+    - edgar_gold.form_13f_position_weights
   downstream_dependencies: []
 
 clickhouse:
@@ -118,6 +119,21 @@ schema:
       type: UInt8
       nullable: false
       description: "1 if position existed in previous quarter but not current, 0 otherwise"
+
+    - name: position_weight_pct
+      type: Float64
+      nullable: false
+      description: "Position weight as % of manager AUM in current quarter (0 if exited)"
+
+    - name: prev_position_weight_pct
+      type: Nullable(Float64)
+      nullable: true
+      description: "Position weight in previous quarter (null if new position)"
+
+    - name: weight_delta
+      type: Float64
+      nullable: false
+      description: "position_weight_pct - prev_position_weight_pct (negative on exit)"
 
     - name: _computed_at
       type: DateTime64(6, 'UTC')

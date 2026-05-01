@@ -35,3 +35,18 @@ tests:
     description: "New positions should not exceed 50% of total per quarter — high ratio may indicate ingestion issue"
     query: "SELECT max(new_ratio) < 0.5 FROM (SELECT report_period, countIf(is_new=1) * 1.0 / count() AS new_ratio FROM {database}.{table} GROUP BY report_period)"
     severity: warning
+
+  - name: exited_positions_have_zero_weight
+    description: "Exited positions must have position_weight_pct = 0"
+    query: "SELECT count() = 0 FROM {database}.{table} WHERE is_exited = 1 AND position_weight_pct != 0"
+    severity: error
+
+  - name: weight_delta_consistency
+    description: "weight_delta must equal position_weight_pct - coalesce(prev_position_weight_pct, 0)"
+    query: "SELECT count() = 0 FROM {database}.{table} WHERE abs(weight_delta - (position_weight_pct - COALESCE(prev_position_weight_pct, 0))) > 0.001"
+    severity: error
+
+  - name: no_duplicate_natural_key
+    description: "Each (cik, report_period, cusip, is_exited) must appear exactly once post-merge"
+    query: "SELECT count() = 0 FROM (SELECT cik, report_period, cusip, is_exited, count() AS cnt FROM {database}.{table} FINAL GROUP BY cik, report_period, cusip, is_exited HAVING cnt > 1)"
+    severity: error

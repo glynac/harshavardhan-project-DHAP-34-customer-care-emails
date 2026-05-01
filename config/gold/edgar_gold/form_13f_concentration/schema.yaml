@@ -29,7 +29,7 @@ metadata:
   upstream_dependencies:
     - edgar_silver.form_13f_holdings
     - edgar_silver.form_13f_filings
-    - edgar_gold.form_13f_manager_aum
+    - edgar_gold.form_13f_position_weights
   downstream_dependencies:
     - edgar_gold.form_13f_sector_exposure
 

@@ -40,3 +40,8 @@ tests:
     description: "aum_tier must only contain defined values"
     query: "SELECT count() = 0 FROM {database}.{table} WHERE aum_tier NOT IN ('mega', 'large', 'mid', 'small')"
     severity: error
+
+  - name: no_duplicate_pair_period
+    description: "Each (cik_a, cik_b, report_period) must appear exactly once post-merge"
+    query: "SELECT count() = 0 FROM (SELECT cik_a, cik_b, report_period, count() AS cnt FROM {database}.{table} FINAL GROUP BY cik_a, cik_b, report_period HAVING cnt > 1)"
+    severity: error

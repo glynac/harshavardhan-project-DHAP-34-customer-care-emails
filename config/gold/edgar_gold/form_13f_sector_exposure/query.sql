@@ -60,20 +60,29 @@ with_lag AS (
     )
 )
 
-SELECT
-    report_period,
-    dimension,
-    dimension_value,
-    total_value_usd,
-    holder_count,
-    prev_total_value_usd,
-    toInt64(total_value_usd) - toInt64(COALESCE(prev_total_value_usd, total_value_usd))
-                                                AS flow_delta,
-    prev_holder_count,
-    toInt32(holder_count) - toInt32(COALESCE(prev_holder_count, holder_count))
-                                                AS holder_count_delta,
+SELECT *
+FROM (
+    SELECT
+        report_period,
+        dimension,
+        dimension_value,
+        total_value_usd,
+        holder_count,
+        prev_total_value_usd,
+        toInt64(total_value_usd) - toInt64(COALESCE(prev_total_value_usd, total_value_usd))
+                                                    AS flow_delta,
+        prev_holder_count,
+        toInt32(holder_count) - toInt32(COALESCE(prev_holder_count, holder_count))
+                                                    AS holder_count_delta,
 
-    now()                                       AS _computed_at,
-    '{{ ds }}'                                  AS _execution_date
+        now()                                       AS _computed_at,
+        '{{ ds }}'                                  AS _execution_date
 
-FROM with_lag
+    FROM with_lag
+)
+-- Terminal dedup: defense-in-depth against any duplicate that slipped past
+-- the period_buckets GROUP BY.
+QUALIFY ROW_NUMBER() OVER (
+    PARTITION BY report_period, dimension, dimension_value
+    ORDER BY _computed_at DESC
+) = 1

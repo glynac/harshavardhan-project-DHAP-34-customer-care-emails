@@ -7,7 +7,14 @@ version: "1.0"
 dag_id: gold_form_13f_qoq_delta
 description: "Position-level QoQ delta per manager — new entries, exits, value and share changes"
 
-schedule_interval: dataset
+dependencies:
+  mode: dataset_aware
+  datasets:
+    # Subscribes to the gold parent's outlet. Silver freshness is guaranteed
+    # transitively (position_weights only fires after its silver subs trigger).
+    - uri: clickhouse://edgar_gold/form_13f_position_weights
+
+schedule_interval: dataset  # Triggered when edgar_gold.form_13f_position_weights' validate task succeeds
 
 catchup: false
 max_active_runs: 1
@@ -24,8 +31,6 @@ task:
   task_type: scheduled_insert
   refresh_mode: full        # Full history required — window function needs all periods to find prev_period
   truncate_before_insert: true
-  depends_on:
-    - gold_form_13f_position_weights   # Soft sync barrier — places this in level-3 alongside concentration/clone_similarity/crowding
 
 default_args:
   owner: data-engineering

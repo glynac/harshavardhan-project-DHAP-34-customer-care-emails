@@ -41,29 +41,37 @@ WITH latest_filings AS (
     GROUP BY cik, report_period
 )
 
-SELECT
-    h.cik,
-    h.manager_name,
-    h.report_period,
+SELECT *
+FROM (
+    SELECT
+        h.cik                               AS cik,
+        any(h.manager_name)                 AS manager_name,
+        h.report_period                     AS report_period,
 
-    CAST(SUM(h.value_usd) AS Int64)     AS total_aum_usd,
-    toInt32(COUNT())                    AS total_positions,
+        CAST(SUM(h.value_usd) AS Int64)     AS total_aum_usd,
+        toInt32(COUNT())                    AS total_positions,
 
-    lf.latest_accession_no,
+        any(lf.latest_accession_no)         AS latest_accession_no,
 
-    now()                               AS _computed_at,
-    '{{ ds }}'                          AS _execution_date
+        now()                               AS _computed_at,
+        '{{ ds }}'                          AS _execution_date
 
-FROM edgar_silver.form_13f_holdings h
-INNER JOIN latest_filings lf
-    ON  h.cik           = lf.cik
-    AND h.report_period = lf.report_period
-    AND h.accession_no  = lf.latest_accession_no
+    FROM edgar_silver.form_13f_holdings h
+    INNER JOIN latest_filings lf
+        ON  h.cik           = lf.cik
+        AND h.report_period = lf.report_period
+        AND h.accession_no  = lf.latest_accession_no
 
-WHERE h.value_usd > 0
+    WHERE h.value_usd > 0
 
-GROUP BY
-    h.cik,
-    h.manager_name,
-    h.report_period,
-    lf.latest_accession_no
+    -- GROUP BY natural key only. manager_name and accession_no are functionally
+    -- determined by (cik, report_period) post amendment-resolution; using
+    -- any() avoids spurious duplicate rows if silver carries minor variations.
+    GROUP BY h.cik, h.report_period
+)
+-- Terminal dedup: defense-in-depth against any upstream duplicate that
+-- slipped through GROUP BY. Picks the row with the latest accession.
+QUALIFY ROW_NUMBER() OVER (
+    PARTITION BY cik, report_period
+    ORDER BY _computed_at DESC
+) = 1

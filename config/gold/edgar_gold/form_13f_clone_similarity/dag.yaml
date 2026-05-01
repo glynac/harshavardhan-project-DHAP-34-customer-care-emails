@@ -7,7 +7,16 @@ version: "1.0"
 dag_id: gold_form_13f_clone_similarity
 description: "Pairwise weighted Jaccard similarity within AUM tiers per quarter"
 
-schedule_interval: dataset  # Triggered by edgar_gold.form_13f_position_weights dataset completion
+dependencies:
+  mode: dataset_aware
+  datasets:
+    # Subscribes to BOTH gold parents' outlets — fires only when both have refreshed
+    # (Airflow Datasets use AND semantics on a list). Silver freshness is guaranteed
+    # transitively (each gold parent only fires after its own silver subs trigger).
+    - uri: clickhouse://edgar_gold/form_13f_position_weights
+    - uri: clickhouse://edgar_gold/form_13f_manager_aum
+
+schedule_interval: dataset  # Triggered when both gold parents' validate tasks succeed
 
 catchup: false
 max_active_runs: 1
@@ -25,9 +34,6 @@ task:
   task_type: scheduled_insert
   refresh_mode: full
   truncate_before_insert: true
-  depends_on:
-    - gold_form_13f_position_weights   # Hard dependency
-    - gold_form_13f_manager_aum        # Hard dependency — tier assignment requires AUM
 
 default_args:
   owner: data-engineering

@@ -22,6 +22,7 @@ metadata:
   upstream_dependencies:
     - edgar_silver.form_13f_holdings
     - edgar_silver.form_13f_filings
+    - edgar_gold.form_13f_position_weights
   downstream_dependencies: []
 
 clickhouse:
@@ -85,6 +86,16 @@ schema:
         Herfindahl-Hirschman Index of ownership concentration.
         Range 0–10000. Higher = fewer institutions dominate the position.
         < 1500: Unconcentrated. 1500–2500: Moderate. > 2500: Highly concentrated.
+
+    - name: avg_position_weight_pct
+      type: Float64
+      nullable: false
+      description: "Average portfolio weight of this security across all institutional holders this quarter — measures how significant this holding is in the average manager's own portfolio"
+
+    - name: max_position_weight_pct
+      type: Float64
+      nullable: false
+      description: "Maximum portfolio weight of this security among all holders - identifies who has the most concentrated bet"
 
     - name: _computed_at
       type: DateTime64(6, 'UTC')

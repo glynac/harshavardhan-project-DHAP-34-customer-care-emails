@@ -96,13 +96,15 @@ manager_totals AS (
 pair_intersections AS (
     -- Within-tier pairwise intersection over shared CUSIPs only.
     -- cik_a < cik_b prevents symmetric duplicates and self-pairs.
+    -- GROUP BY natural key only; manager_name and aum_tier are
+    -- functionally determined by cik per period and resolved via any().
     SELECT
-        a.cik           AS cik_a,
-        a.manager_name  AS manager_name_a,
-        b.cik           AS cik_b,
-        b.manager_name  AS manager_name_b,
+        a.cik                       AS cik_a,
+        any(a.manager_name)         AS manager_name_a,
+        b.cik                       AS cik_b,
+        any(b.manager_name)         AS manager_name_b,
         a.report_period,
-        a.aum_tier,
+        any(a.aum_tier)             AS aum_tier,
         SUM(least(a.position_weight_pct, b.position_weight_pct)) AS sum_min_weights,
         toUInt32(COUNT())                                        AS overlapping_cusips
     FROM weights a
@@ -111,39 +113,45 @@ pair_intersections AS (
         AND a.report_period  = b.report_period
         AND a.aum_tier       = b.aum_tier
         AND a.cik            < b.cik
-    GROUP BY
-        a.cik, a.manager_name,
-        b.cik, b.manager_name,
-        a.report_period, a.aum_tier
+    GROUP BY a.cik, b.cik, a.report_period
 )
 
-SELECT
-    p.cik_a,
-    p.manager_name_a,
-    p.cik_b,
-    p.manager_name_b,
-    p.report_period,
-    p.aum_tier,
+SELECT *
+FROM (
+    SELECT
+        p.cik_a                 AS cik_a,
+        p.manager_name_a        AS manager_name_a,
+        p.cik_b                 AS cik_b,
+        p.manager_name_b        AS manager_name_b,
+        p.report_period         AS report_period,
+        p.aum_tier              AS aum_tier,
 
-    round(
-        p.sum_min_weights / nullIf(
-            mt_a.total_weight + mt_b.total_weight - p.sum_min_weights,
-            0
-        ),
-        6
-    )                   AS similarity_score,
+        round(
+            p.sum_min_weights / nullIf(
+                mt_a.total_weight + mt_b.total_weight - p.sum_min_weights,
+                0
+            ),
+            6
+        )                   AS similarity_score,
 
-    p.overlapping_cusips,
-    mt_a.total_cusips   AS total_cusips_a,
-    mt_b.total_cusips   AS total_cusips_b,
+        p.overlapping_cusips    AS overlapping_cusips,
+        mt_a.total_cusips       AS total_cusips_a,
+        mt_b.total_cusips       AS total_cusips_b,
 
-    now()               AS _computed_at,
-    '{{ ds }}'          AS _execution_date
+        now()               AS _computed_at,
+        '{{ ds }}'          AS _execution_date
 
-FROM pair_intersections p
-INNER JOIN manager_totals mt_a
-    ON  p.cik_a         = mt_a.cik
-    AND p.report_period = mt_a.report_period
-INNER JOIN manager_totals mt_b
-    ON  p.cik_b         = mt_b.cik
-    AND p.report_period = mt_b.report_period
+    FROM pair_intersections p
+    INNER JOIN manager_totals mt_a
+        ON  p.cik_a         = mt_a.cik
+        AND p.report_period = mt_a.report_period
+    INNER JOIN manager_totals mt_b
+        ON  p.cik_b         = mt_b.cik
+        AND p.report_period = mt_b.report_period
+)
+-- Terminal dedup: defense-in-depth against any duplicate that slipped past
+-- the pair_intersections GROUP BY.
+QUALIFY ROW_NUMBER() OVER (
+    PARTITION BY cik_a, cik_b, report_period
+    ORDER BY _computed_at DESC
+) = 1

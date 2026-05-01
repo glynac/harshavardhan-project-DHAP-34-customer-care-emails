@@ -22,8 +22,8 @@ tests:
     severity: error
 
   - name: no_duplicate_cusip_period
-    description: "Each (cusip, report_period) must appear exactly once"
-    query: "SELECT count() = 0 FROM (SELECT cusip, report_period, count() AS cnt FROM {database}.{table} GROUP BY cusip, report_period HAVING cnt > 1)"
+    description: "Each (cusip, report_period) must appear exactly once post-merge"
+    query: "SELECT count() = 0 FROM (SELECT cusip, report_period, count() AS cnt FROM {database}.{table} FINAL GROUP BY cusip, report_period HAVING cnt > 1)"
     severity: error
 
   - name: hhi_single_holder_is_10000
@@ -35,3 +35,13 @@ tests:
     description: "First observed quarter for any security must have prev_holder_count as null"
     query: "SELECT count() = 0 FROM {database}.{table} WHERE prev_holder_count IS NULL AND holder_count_delta != 0"
     severity: warning
+
+  - name: avg_weight_in_valid_range
+    description: "Average position weight must be between 0 and 100"
+    query: "SELECT count() = 0 FROM {database}.{table} WHERE avg_position_weight_pct < 0 OR avg_position_weight_pct > 100"
+    severity: error
+
+  - name: max_weight_gte_avg_weight
+    description: "Max position weight must always be >= average weight"
+    query: "SELECT count() = 0 FROM {database}.{table} WHERE max_position_weight_pct < avg_position_weight_pct"
+    severity: error

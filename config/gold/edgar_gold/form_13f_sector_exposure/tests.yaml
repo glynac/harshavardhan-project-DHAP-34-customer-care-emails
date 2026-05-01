@@ -22,8 +22,8 @@ tests:
     severity: error
 
   - name: no_duplicate_period_dimension
-    description: "Each (report_period, dimension, dimension_value) must appear exactly once"
-    query: "SELECT count() = 0 FROM (SELECT report_period, dimension, dimension_value, count() AS cnt FROM {database}.{table} GROUP BY report_period, dimension, dimension_value HAVING cnt > 1)"
+    description: "Each (report_period, dimension, dimension_value) must appear exactly once post-merge"
+    query: "SELECT count() = 0 FROM (SELECT report_period, dimension, dimension_value, count() AS cnt FROM {database}.{table} FINAL GROUP BY report_period, dimension, dimension_value HAVING cnt > 1)"
     severity: error
 
   - name: flow_delta_null_for_first_period

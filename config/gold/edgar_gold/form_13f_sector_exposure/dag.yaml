@@ -6,7 +6,14 @@ version: "1.0"
 dag_id: gold_form_13f_sector_exposure
 description: "Cross-filer sector and asset class exposure with QoQ flow delta per quarter"
 
-schedule_interval: dataset
+dependencies:
+  mode: dataset_aware
+  datasets:
+    # Subscribes to the gold parent's outlet. Silver freshness is guaranteed
+    # transitively (concentration only fires after its silver subs trigger).
+    - uri: clickhouse://edgar_gold/form_13f_concentration
+
+schedule_interval: dataset  # Triggered when edgar_gold.form_13f_concentration's validate task succeeds
 
 catchup: false
 max_active_runs: 1
@@ -23,8 +30,6 @@ task:
   task_type: scheduled_insert
   refresh_mode: full
   truncate_before_insert: true
-  depends_on:
-    - gold_form_13f_concentration   # Hard dependency — aggregated from concentration table
 
 default_args:
   owner: data-engineering

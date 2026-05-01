@@ -7,7 +7,13 @@ version: "1.0"
 dag_id: gold_form_13f_manager_aum
 description: "Total reported AUM per institutional manager per quarter — amendment-resolved"
 
-schedule_interval: dataset  # Triggered when edgar_silver.form_13f_holdings or form_13f_filings updates
+dependencies:
+  mode: dataset_aware
+  datasets:
+    - uri: clickhouse://edgar_silver/form_13f_holdings
+    - uri: clickhouse://edgar_silver/form_13f_filings
+
+schedule_interval: dataset  # Triggered when both edgar_silver.form_13f_holdings and form_13f_filings update
 
 catchup: false
 max_active_runs: 1

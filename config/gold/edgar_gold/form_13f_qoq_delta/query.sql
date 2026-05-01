@@ -15,6 +15,7 @@
 -- Sources:
 --   edgar_silver.form_13f_holdings
 --   edgar_silver.form_13f_filings
+--   edgar_gold.form_13f_position_weights   ← new dependency
 --
 -- Refresh mode: FULL — full history required for the per-manager
 --   lag window function that links consecutive periods.
@@ -27,6 +28,9 @@
 --
 --   \Delta\text{shares}_{cik,\,cusip}
 --       = \text{shares}_{t} - \text{shares}_{t-1}
+--
+--   \Delta w_{cik,\,cusip}
+--       = w_{t} - w_{t-1}
 --
 --   is\_new    = \mathbf{1}\bigl[\text{value\_usd}_{t-1} \text{ is NULL}\bigr]
 --   is\_exited = \mathbf{1}\bigl[\text{value\_usd}_{t} \text{ is NULL}\bigr]
@@ -86,13 +90,13 @@ cik_periods AS (
 -- ── Cases 1 & 2: continuing + new (driven by current-period rows) ────────────
 continuing_and_new AS (
     SELECT
-        curr.cik,
-        curr.manager_name,
-        curr.report_period,
-        cp.prev_period,
-        curr.cusip,
-        curr.issuer,
-        curr.ticker,
+        curr.cik                                                AS cik,
+        curr.manager_name                                       AS manager_name,
+        curr.report_period                                      AS report_period,
+        cp.prev_period                                          AS prev_period,
+        curr.cusip                                              AS cusip,
+        curr.issuer                                             AS issuer,
+        curr.ticker                                             AS ticker,
 
         toInt64(curr.value_usd)                                 AS value_usd_current,
         prev.value_usd                                          AS value_usd_prev,
@@ -105,6 +109,15 @@ continuing_and_new AS (
         toUInt8(prev.value_usd IS NULL)                         AS is_new,
         toUInt8(0)                                              AS is_exited,
 
+        -- Weight enrichment from form_13f_position_weights
+        COALESCE(pw_curr.position_weight_pct, 0.0)              AS position_weight_pct,
+        pw_prev.position_weight_pct                             AS prev_position_weight_pct,
+        round(
+            COALESCE(pw_curr.position_weight_pct, 0.0)
+            - COALESCE(pw_prev.position_weight_pct, 0.0),
+            6
+        )                                                       AS weight_delta,
+
         now()                                                   AS _computed_at,
         '{{ ds }}'                                              AS _execution_date
 
@@ -116,6 +129,16 @@ continuing_and_new AS (
         ON  prev.cik           = curr.cik
         AND prev.cusip         = curr.cusip
         AND prev.report_period = cp.prev_period
+    -- Current quarter weight
+    LEFT JOIN edgar_gold.form_13f_position_weights pw_curr
+        ON  pw_curr.cik          = curr.cik
+        AND pw_curr.report_period = curr.report_period
+        AND pw_curr.cusip         = curr.cusip
+    -- Prior quarter weight
+    LEFT JOIN edgar_gold.form_13f_position_weights pw_prev
+        ON  pw_prev.cik          = curr.cik
+        AND pw_prev.report_period = cp.prev_period
+        AND pw_prev.cusip         = curr.cusip
 ),
 
 -- ── Case 3: exited (in prev quarter, absent in current) ──────────────────────
@@ -124,13 +147,13 @@ continuing_and_new AS (
 -- are naturally excluded.
 exited AS (
     SELECT
-        prev.cik,
-        prev.manager_name,
-        cp.report_period,
-        cp.prev_period,
-        prev.cusip,
-        prev.issuer,
-        prev.ticker,
+        prev.cik                                                AS cik,
+        prev.manager_name                                       AS manager_name,
+        cp.report_period                                        AS report_period,
+        cp.prev_period                                          AS prev_period,
+        prev.cusip                                              AS cusip,
+        prev.issuer                                             AS issuer,
+        prev.ticker                                             AS ticker,
 
         toInt64(0)                                              AS value_usd_current,
         prev.value_usd                                          AS value_usd_prev,
@@ -143,6 +166,12 @@ exited AS (
         toUInt8(0)                                              AS is_new,
         toUInt8(1)                                              AS is_exited,
 
+        -- Exited position: current weight is 0, prev weight from prior quarter
+        toFloat64(0.0)                                          AS position_weight_pct,
+        pw_prev.position_weight_pct                             AS prev_position_weight_pct,
+        round(0.0 - COALESCE(pw_prev.position_weight_pct, 0.0), 6)
+                                                                AS weight_delta,
+
         now()                                                   AS _computed_at,
         '{{ ds }}'                                              AS _execution_date
 
@@ -154,9 +183,24 @@ exited AS (
         ON  curr.cik           = prev.cik
         AND curr.cusip         = prev.cusip
         AND curr.report_period = cp.report_period
+    -- Prior quarter weight only — position no longer exists in current
+    LEFT JOIN edgar_gold.form_13f_position_weights pw_prev
+        ON  pw_prev.cik          = prev.cik
+        AND pw_prev.report_period = cp.prev_period
+        AND pw_prev.cusip         = prev.cusip
     WHERE curr.cik IS NULL
 )
 
-SELECT * FROM continuing_and_new
-UNION ALL
-SELECT * FROM exited
+-- Terminal dedup over the union: defense-in-depth ensures the natural key
+-- (cik, report_period, cusip, is_exited) is unique even if the two branches
+-- accidentally overlap (e.g. a position appearing in both due to a join bug).
+SELECT *
+FROM (
+    SELECT * FROM continuing_and_new
+    UNION ALL
+    SELECT * FROM exited
+)
+QUALIFY ROW_NUMBER() OVER (
+    PARTITION BY cik, report_period, cusip, is_exited
+    ORDER BY _computed_at DESC
+) = 1
