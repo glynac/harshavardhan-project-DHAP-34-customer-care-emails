@@ -232,16 +232,25 @@ class TestNamingConventions:
         assert not violations, "Silver target databases must end with '_silver':\n" + "\n".join(violations)
 
     def test_gold_database_is_gold(self):
-        """All Gold configs must target the 'gold' database."""
+        """Gold configs target 'gold' or a domain-namespaced '<domain>_gold' database.
+
+        The default convention is a single 'gold' database with table names
+        prefixed by domain (e.g. gold.salesforce_user_daily_metrics). Large
+        regulatory or external-source domains (e.g. SEC EDGAR) get their own
+        first-class database — '<domain>_gold' — to keep table listings
+        manageable as the dataset grows.
+        """
         violations = []
         if not GOLD_DIR.exists():
             return
         for f in GOLD_DIR.rglob("schema.yaml"):
             cfg = _load_yaml(f)
             db = cfg.get("database", "")
-            if db and db != "gold":
+            if db and db != "gold" and not db.endswith("_gold"):
                 violations.append(f"  {f.relative_to(REPO_ROOT)}: database='{db}'")
-        assert not violations, "Gold schema.yaml must have database='gold':\n" + "\n".join(violations)
+        assert not violations, "Gold schema.yaml must have database='gold' or end with '_gold':\n" + "\n".join(
+            violations
+        )
 
 
 # ── DAG ID Uniqueness ─────────────────────────────────────────────────────────

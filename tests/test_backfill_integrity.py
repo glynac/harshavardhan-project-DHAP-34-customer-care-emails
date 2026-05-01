@@ -117,6 +117,7 @@ def _bf_id(path: Path) -> str:
 # 1. Backfill ID Uniqueness
 # =============================================================================
 
+
 @pytest.mark.integrity
 class TestBackfillIDUniqueness:
     """All backfill_id values across ALL files in backfill_requests/ must be unique."""
@@ -135,16 +136,12 @@ class TestBackfillIDUniqueness:
             if not bf_id:
                 continue  # Covered by schema validation
             if bf_id in seen:
-                duplicates.append(
-                    f"  '{bf_id}': appears in both "
-                    f"{seen[bf_id].name} and {bf_file.name}"
-                )
+                duplicates.append(f"  '{bf_id}': appears in both {seen[bf_id].name} and {bf_file.name}")
             else:
                 seen[bf_id] = bf_file
 
-        assert not duplicates, (
-            "Duplicate backfill_id(s) detected — each request must have a unique ID:\n"
-            + "\n".join(duplicates)
+        assert not duplicates, "Duplicate backfill_id(s) detected — each request must have a unique ID:\n" + "\n".join(
+            duplicates
         )
 
 
@@ -187,6 +184,7 @@ def test_backfill_id_format(bf_file: Path):
 # =============================================================================
 # 3. DAG ID Naming Conventions
 # =============================================================================
+
 
 @pytest.mark.integrity
 @pytest.mark.parametrize("bf_file", _BF_FILES, ids=[_bf_id(f) for f in _BF_FILES])
@@ -257,6 +255,7 @@ def test_layer_dag_id_alignment(bf_file: Path):
 # 5. Schema Version Consistency
 # =============================================================================
 
+
 @pytest.mark.integrity
 def test_all_files_same_schema_version():
     """
@@ -274,9 +273,7 @@ def test_all_files_same_schema_version():
         return  # All same (or none declared) — pass
 
     # Multiple versions found — report
-    version_report = "\n".join(
-        f"  v{v}: {', '.join(files)}" for v, files in sorted(versions.items())
-    )
+    version_report = "\n".join(f"  v{v}: {', '.join(files)}" for v, files in sorted(versions.items()))
     pytest.fail(
         f"Multiple schema versions detected across backfill_requests/:\n{version_report}\n"
         f"Update older files to the latest schema version. "
@@ -287,6 +284,7 @@ def test_all_files_same_schema_version():
 # =============================================================================
 # 6. No Overlapping Date Ranges for Same DAG
 # =============================================================================
+
 
 @pytest.mark.integrity
 def test_no_overlapping_date_ranges_same_dag():
@@ -313,9 +311,7 @@ def test_no_overlapping_date_ranges_same_dag():
         if not dag_id or not start_dt or not end_dt:
             continue
 
-        dag_ranges.setdefault(dag_id, []).append(
-            (start_dt, end_dt, bf_file.name, target_table)
-        )
+        dag_ranges.setdefault(dag_id, []).append((start_dt, end_dt, bf_file.name, target_table))
 
     overlaps: list[str] = []
     for dag_id, ranges in dag_ranges.items():
@@ -339,14 +335,14 @@ def test_no_overlapping_date_ranges_same_dag():
     if overlaps:
         pytest.xfail(
             "Overlapping date ranges detected for the same dag_id. "
-            "This may cause duplicate DAG runs — verify intentional:\n"
-            + "\n".join(overlaps)
+            "This may cause duplicate DAG runs — verify intentional:\n" + "\n".join(overlaps)
         )
 
 
 # =============================================================================
 # 7. DAG ID Config Coverage (silver/gold must reference a known config dir)
 # =============================================================================
+
 
 @pytest.mark.integrity
 @pytest.mark.parametrize("bf_file", _BF_FILES, ids=[_bf_id(f) for f in _BF_FILES])
@@ -392,6 +388,7 @@ def test_dag_id_config_coverage(bf_file: Path):
 # 8. clear_existing Safety Gate
 # =============================================================================
 
+
 @pytest.mark.integrity
 @pytest.mark.parametrize("bf_file", _BF_FILES, ids=[_bf_id(f) for f in _BF_FILES])
 def test_clear_existing_requires_detailed_reason(bf_file: Path):
@@ -422,6 +419,7 @@ def test_clear_existing_requires_detailed_reason(bf_file: Path):
 # 9. No TEST files in clear_existing=true
 # =============================================================================
 
+
 @pytest.mark.integrity
 @pytest.mark.parametrize("bf_file", _BF_FILES, ids=[_bf_id(f) for f in _BF_FILES])
 def test_test_files_never_clear_existing(bf_file: Path):
@@ -449,6 +447,7 @@ def test_test_files_never_clear_existing(bf_file: Path):
 # 10. Webhook URL Uniqueness (no shared URLs across different dag_ids)
 # =============================================================================
 
+
 @pytest.mark.integrity
 def test_webhook_urls_consistent():
     """
@@ -464,15 +463,14 @@ def test_webhook_urls_consistent():
             continue  # Placeholder or local — skip
 
         import re as _re
+
         match = _re.match(r"https?://([^/]+)", url)
         if match:
             domain = match.group(1)
             domains.setdefault(domain, []).append(bf_file.name)
 
     if len(domains) > 1:
-        domain_report = "\n".join(
-            f"  {d}: {', '.join(files)}" for d, files in sorted(domains.items())
-        )
+        domain_report = "\n".join(f"  {d}: {', '.join(files)}" for d, files in sorted(domains.items()))
         pytest.xfail(
             f"Multiple webhook domains detected across backfill files. "
             f"Ensure all files point to the same backend environment:\n{domain_report}"

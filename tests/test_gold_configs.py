@@ -49,6 +49,7 @@ VALID_TASK_TYPES = {
     "incremental",
     "clickhouse_transformation",  # ClickHouse-native transformation (Python + SQL)
     "hybrid",  # Mixed SQL preprocessing + Python computation
+    "scheduled_insert",  # Full-refresh INSERT … SELECT with truncate_before_insert + post-OPTIMIZE FINAL
 }
 
 VALID_SCHEDULES = {
@@ -132,8 +133,11 @@ def test_schema_required_fields(table_dir: Path):
         pytest.skip("schema.yaml missing (covered by test_required_files_exist)")
     schema = _load_yaml(schema_path)
 
-    assert schema.get("database") == "gold", (
-        f"{_table_id(table_dir)}: schema.yaml must have database='gold', got '{schema.get('database')}'"
+    db = schema.get("database")
+    # Default 'gold' OR domain-namespaced '<domain>_gold' (e.g. 'edgar_gold')
+    # for first-class regulatory/external-source domains.
+    assert db == "gold" or (isinstance(db, str) and db.endswith("_gold")), (
+        f"{_table_id(table_dir)}: schema.yaml must have database='gold' or end with '_gold', got '{db}'"
     )
     assert "table" in schema, f"{_table_id(table_dir)}: schema.yaml missing 'table'"
     assert schema["table"], f"{_table_id(table_dir)}: schema.yaml table must be non-empty"
