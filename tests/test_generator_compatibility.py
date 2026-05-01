@@ -270,12 +270,20 @@ class TestGoldGeneratorCompatibility:
 
     @pytest.mark.parametrize("table_dir", _TABLE_DIRS, ids=[str(d.relative_to(GOLD_DIR)) for d in _TABLE_DIRS])
     def test_schema_database_is_gold(self, table_dir: Path):
+        """Database must be 'gold' or a domain-namespaced '<domain>_gold'.
+
+        Most domains share the single 'gold' database with table-name prefixes
+        (gold.salesforce_user_daily_metrics). Large external-source domains
+        like SEC EDGAR get their own '<domain>_gold' database for namespace
+        hygiene. The generator's generate_table_ddl() handles both.
+        """
         schema_path = table_dir / "schema.yaml"
         if not schema_path.exists():
             pytest.skip("no schema.yaml")
         schema = _load_yaml(schema_path)
-        assert schema.get("database") == "gold", (
-            f"{self._dir_id(table_dir)}: schema.yaml database must be 'gold' "
+        db = schema.get("database")
+        assert db == "gold" or (isinstance(db, str) and db.endswith("_gold")), (
+            f"{self._dir_id(table_dir)}: schema.yaml database must be 'gold' or end with '_gold', got '{db}' "
             f"(gold_layer_dag_generator.generate_table_ddl() uses it)"
         )
 
