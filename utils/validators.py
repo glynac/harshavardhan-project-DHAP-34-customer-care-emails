@@ -252,7 +252,7 @@ class ConfigValidator:
         # Validate order_by
         if "order_by" in ch_config:
             order_by = ch_config["order_by"]
-            if not isinstance(order_by, (str, list)):
+            if not isinstance(order_by, str | list):
                 errors.append("order_by must be a string or list")
 
         return errors
