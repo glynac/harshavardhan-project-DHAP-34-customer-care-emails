@@ -121,7 +121,15 @@ def test_sql_has_source_reference(table_folder):
 
 @pytest.mark.parametrize("table_folder", table_folders, ids=[get_folder_id(f) for f in table_folders])
 def test_incremental_logic_present(table_folder):
-    """Test that SQL has incremental loading logic (manual mode only)"""
+    """Test that SQL has incremental loading logic (manual mode only).
+
+    Either:
+      - SQL templates `{{ ds }}` directly, OR
+      - SQL references the partition column declared in dag.yaml
+        (legacy default 'processing_date'; edgar uses 'report_period').
+    The generator injects the date filter based on partition_column at runtime,
+    so referencing the column anywhere in the SELECT/WHERE/QUALIFY counts.
+    """
     mode = detect_mode(table_folder)
 
     if mode != "manual":
@@ -130,8 +138,20 @@ def test_incremental_logic_present(table_folder):
     sql_path = table_folder / "query.sql"
     with open(sql_path) as f:
         sql = f.read()
+    sql_lower = sql.lower()
 
-    assert "{{ ds }}" in sql or "processing_date" in sql.lower(), "SQL should have incremental loading logic"
+    # Discover the partition column from dag.yaml (default 'processing_date')
+    partition_column = "processing_date"
+    dag_path = table_folder / "dag.yaml"
+    if dag_path.exists():
+        with open(dag_path) as f:
+            dag_cfg = yaml.safe_load(f) or {}
+        incr = dag_cfg.get("task", {}).get("incremental", {}) or {}
+        partition_column = incr.get("partition_column") or partition_column
+
+    assert "{{ ds }}" in sql or partition_column.lower() in sql_lower, (
+        f"SQL should reference partition column '{partition_column}' or use {{{{ ds }}}}"
+    )
 
 
 @pytest.mark.parametrize("table_folder", table_folders, ids=[get_folder_id(f) for f in table_folders])
