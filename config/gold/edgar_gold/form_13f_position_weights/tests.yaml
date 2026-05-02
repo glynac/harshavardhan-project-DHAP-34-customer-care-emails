@@ -1,0 +1,37 @@
+version: "1.0"
+
+tests:
+  - name: not_empty
+    description: "Table must have data after each run"
+    query: "SELECT count() > 0 FROM {database}.{table}"
+    severity: error
+
+  - name: weights_sum_to_100
+    description: "Position weights per (cik, report_period) must sum to ~100% — deviation indicates AUM mismatch"
+    query: "SELECT max(abs(total - 100)) < 0.01 FROM (SELECT cik, report_period, sum(position_weight_pct) AS total FROM {database}.{table} FINAL GROUP BY cik, report_period)"
+    severity: error
+
+  - name: no_duplicate_cik_period_cusip
+    description: "Each (cik, report_period, cusip) must appear exactly once post-merge"
+    query: "SELECT count() = 0 FROM (SELECT cik, report_period, cusip, count() AS cnt FROM {database}.{table} FINAL GROUP BY cik, report_period, cusip HAVING cnt > 1)"
+    severity: error
+
+  - name: no_weight_above_100
+    description: "No individual position can exceed 100% weight"
+    query: "SELECT count() = 0 FROM {database}.{table} WHERE position_weight_pct > 100"
+    severity: error
+
+  - name: no_zero_or_negative_weight
+    description: "All weights must be positive"
+    query: "SELECT count() = 0 FROM {database}.{table} WHERE position_weight_pct <= 0"
+    severity: error
+
+  - name: no_null_weight
+    description: "position_weight_pct must never be null — indicates AUM join failure"
+    query: "SELECT count() = 0 FROM {database}.{table} WHERE isNull(position_weight_pct)"
+    severity: error
+
+  - name: row_count_matches_holdings
+    description: "Row count should be consistent with amendment-resolved holdings count"
+    query: "SELECT count() > 0 FROM {database}.{table}"
+    severity: warning

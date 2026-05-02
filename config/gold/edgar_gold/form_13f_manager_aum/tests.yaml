@@ -1,0 +1,32 @@
+version: "1.0"
+
+tests:
+  - name: not_empty
+    description: "Table must have data after each run"
+    query: "SELECT count() > 0 FROM {database}.{table}"
+    severity: error
+
+  - name: no_zero_or_negative_aum
+    description: "AUM must be positive — zero or negative indicates ingestion failure"
+    query: "SELECT count() = 0 FROM {database}.{table} WHERE total_aum_usd <= 0"
+    severity: error
+
+  - name: no_zero_positions
+    description: "Every manager must have at least one position"
+    query: "SELECT count() = 0 FROM {database}.{table} WHERE total_positions <= 0"
+    severity: error
+
+  - name: no_duplicate_cik_period
+    description: "Each (cik, report_period) must appear exactly once after amendment resolution and post-merge dedup"
+    query: "SELECT count() = 0 FROM (SELECT cik, report_period, count() AS cnt FROM {database}.{table} FINAL GROUP BY cik, report_period HAVING cnt > 1)"
+    severity: error
+
+  - name: aum_above_100m_threshold
+    description: "13F filers must have >= $100M AUM — values below indicate data quality issue"
+    query: "SELECT countIf(total_aum_usd < 100000000) * 1.0 / count() < 0.05 FROM {database}.{table}"
+    severity: warning
+
+  - name: no_null_accession
+    description: "Every row must trace back to a filing accession number"
+    query: "SELECT count() = 0 FROM {database}.{table} WHERE latest_accession_no = '' OR latest_accession_no IS NULL"
+    severity: error

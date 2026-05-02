@@ -1,0 +1,106 @@
+version: "1.0"
+layer: gold
+database: edgar_gold
+table: form_13f_position_weights
+
+metadata:
+  display_name: "13F Position Weights"
+  description: |
+    Per-position weight as a percentage of total manager AUM per quarter.
+    Amendment-aware. Foundational for concentration analysis, peer comparison,
+    clone risk scoring, and any tool that needs normalised position sizing.
+  owner: data-engineering
+  domain: edgar
+  tags: [gold, edgar, 13f, weights, quarterly]
+  refresh_frequency: quarterly
+  pii: false
+  upstream_dependencies:
+    - edgar_silver.form_13f_holdings
+    - edgar_silver.form_13f_filings
+    - edgar_gold.form_13f_manager_aum    # Must be computed first
+  downstream_dependencies:
+    - edgar_gold.form_13f_clone_similarity
+    - edgar_gold.form_13f_concentration   # Soft sync barrier
+    - edgar_gold.form_13f_crowding        # Soft sync barrier
+    - edgar_gold.form_13f_qoq_delta       # Soft sync barrier
+
+clickhouse:
+  engine: ReplacingMergeTree
+  engine_params:
+    version_column: _computed_at
+  partition_by: toYYYYMM(report_period)
+  order_by:
+    - report_period
+    - cik
+    - cusip
+  primary_key:
+    - cik
+    - report_period
+    - cusip
+  settings:
+    index_granularity: 8192
+
+materialized_view:
+  enabled: false  # Full refresh via Airflow — depends on form_13f_manager_aum being ready
+
+schema:
+  columns:
+    - name: cik
+      type: String
+      nullable: false
+      description: "SEC CIK identifier for the filing manager"
+
+    - name: manager_name
+      type: String
+      nullable: false
+      description: "Institutional manager name"
+
+    - name: report_period
+      type: Date32
+      nullable: false
+      description: "Quarter end date"
+
+    - name: cusip
+      type: String
+      nullable: false
+      description: "9-character CUSIP security identifier (rows without cusip are filtered out — sort-key requirement)"
+
+    - name: issuer
+      type: String
+      nullable: false
+      description: "Issuer name as reported in filing"
+
+    - name: ticker
+      type: Nullable(String)
+      nullable: true
+      description: "Resolved ticker symbol — may be null if resolution failed"
+
+    - name: value_usd
+      type: Int64
+      nullable: false
+      description: "Reported market value of this position in USD"
+
+    - name: shares
+      type: Nullable(Int64)
+      nullable: true
+      description: "Number of shares or principal amount"
+
+    - name: position_weight_pct
+      type: Float64
+      nullable: false
+      description: "Position value as percentage of manager total AUM (0–100)"
+
+    - name: _computed_at
+      type: DateTime64(6, 'UTC')
+      nullable: false
+      description: "Timestamp when this row was computed"
+
+    - name: _execution_date
+      type: String
+      nullable: false
+      description: "Airflow execution date that triggered this computation"
+
+validation:
+  checks:
+    - name: weights_sum_to_100
+      query: "SELECT max(abs(total - 100)) < 0.01 FROM (SELECT cik, report_period, sum(position_weight_pct) AS total FROM {database}.{table} GROUP BY cik, report_period)"

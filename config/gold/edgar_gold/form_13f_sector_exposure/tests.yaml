@@ -1,0 +1,37 @@
+version: "1.0"
+
+tests:
+  - name: not_empty
+    description: "Table must have data after each run"
+    query: "SELECT count() > 0 FROM {database}.{table}"
+    severity: error
+
+  - name: valid_dimensions
+    description: "Only known dimension values are present"
+    query: "SELECT count() = 0 FROM {database}.{table} WHERE dimension NOT IN ('market_sector', 'security_type')"
+    severity: error
+
+  - name: no_zero_total_value
+    description: "Every bucket must have positive total institutional value"
+    query: "SELECT count() = 0 FROM {database}.{table} WHERE total_value_usd <= 0"
+    severity: error
+
+  - name: holder_count_positive
+    description: "Every bucket must have at least one manager"
+    query: "SELECT count() = 0 FROM {database}.{table} WHERE holder_count <= 0"
+    severity: error
+
+  - name: no_duplicate_period_dimension
+    description: "Each (report_period, dimension, dimension_value) must appear exactly once post-merge"
+    query: "SELECT count() = 0 FROM (SELECT report_period, dimension, dimension_value, count() AS cnt FROM {database}.{table} FINAL GROUP BY report_period, dimension, dimension_value HAVING cnt > 1)"
+    severity: error
+
+  - name: flow_delta_null_for_first_period
+    description: "First observed quarter per bucket must have zero flow_delta"
+    query: "SELECT count() = 0 FROM {database}.{table} WHERE isNull(prev_total_value_usd) AND flow_delta != 0"
+    severity: warning
+
+  - name: both_dimensions_present_per_period
+    description: "Every report_period must have both dimensions computed"
+    query: "SELECT count() = 0 FROM (SELECT report_period, uniqExact(dimension) AS dim_count FROM {database}.{table} GROUP BY report_period HAVING dim_count < 2)"
+    severity: warning

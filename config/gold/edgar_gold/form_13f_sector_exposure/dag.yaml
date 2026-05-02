@@ -1,0 +1,39 @@
+version: "1.0"
+# Gold: 13F Sector Exposure
+# Execution level: 4 (final — aggregated up from concentration)
+# Depends on: edgar_gold.form_13f_concentration
+
+dag_id: gold_form_13f_sector_exposure
+description: "Cross-filer sector and asset class exposure with QoQ flow delta per quarter"
+
+dependencies:
+  mode: dataset_aware
+  datasets:
+    # Subscribes to the gold parent's outlet. Silver freshness is guaranteed
+    # transitively (concentration only fires after its silver subs trigger).
+    - uri: clickhouse://edgar_gold/form_13f_concentration
+
+schedule_interval: dataset  # Triggered when edgar_gold.form_13f_concentration's validate task succeeds
+
+catchup: false
+max_active_runs: 1
+
+tags:
+  - gold
+  - edgar
+  - 13f
+  - sector
+  - exposure
+  - quarterly
+
+task:
+  task_type: scheduled_insert
+  refresh_mode: full
+  truncate_before_insert: true
+
+default_args:
+  owner: data-engineering
+  retries: 2
+  retry_delay_minutes: 10
+
+execution_timeout: 1800   # Lighter than other tables — single aggregation over concentration

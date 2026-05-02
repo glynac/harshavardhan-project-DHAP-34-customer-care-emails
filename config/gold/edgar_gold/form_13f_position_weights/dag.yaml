@@ -1,0 +1,40 @@
+version: "1.0"
+# Gold: 13F Position Weights
+# Execution level: 2 (runs after manager_aum, gates level-3 batch)
+# Depends on: edgar_silver.form_13f_holdings, edgar_silver.form_13f_filings, edgar_gold.form_13f_manager_aum
+# Must complete before: concentration, clone_similarity, crowding, qoq_delta
+
+dag_id: gold_form_13f_position_weights
+description: "Per-position weight as % of manager AUM per quarter — amendment-resolved"
+
+dependencies:
+  mode: dataset_aware
+  datasets:
+    # Subscribes to the gold parent's outlet — manager_aum's validate task emits
+    # this URI on success. Silver freshness is guaranteed transitively (manager_aum
+    # only fires after its own silver subs trigger).
+    - uri: clickhouse://edgar_gold/form_13f_manager_aum
+
+schedule_interval: dataset  # Triggered when edgar_gold.form_13f_manager_aum's validate task succeeds
+
+catchup: false
+max_active_runs: 1
+
+tags:
+  - gold
+  - edgar
+  - 13f
+  - weights
+  - quarterly
+
+task:
+  task_type: scheduled_insert
+  refresh_mode: full
+  truncate_before_insert: true
+
+default_args:
+  owner: data-engineering
+  retries: 2
+  retry_delay_minutes: 10
+
+execution_timeout: 3600

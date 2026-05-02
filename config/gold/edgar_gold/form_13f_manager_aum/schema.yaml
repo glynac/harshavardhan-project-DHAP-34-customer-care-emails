@@ -1,0 +1,90 @@
+version: "1.0"
+layer: gold
+database: edgar_gold
+table: form_13f_manager_aum
+
+metadata:
+  display_name: "13F Manager AUM"
+  description: |
+    Total reported AUM per institutional manager per quarter.
+    Computed from amendment-resolved holdings — always reflects the latest
+    filed position. Foundation metric for all downstream Gold tables.
+    Must be computed before form_13f_position_weights and form_13f_clone_similarity.
+  owner: data-engineering
+  domain: edgar
+  tags: [gold, edgar, 13f, aum, quarterly]
+  refresh_frequency: quarterly
+  pii: false
+  upstream_dependencies:
+    - edgar_silver.form_13f_holdings
+    - edgar_silver.form_13f_filings
+  downstream_dependencies:
+    - edgar_gold.form_13f_position_weights
+    - edgar_gold.form_13f_clone_similarity
+    - edgar_gold.form_13f_concentration
+
+clickhouse:
+  engine: ReplacingMergeTree
+  engine_params:
+    version_column: _computed_at
+  partition_by: toYYYYMM(report_period)
+  order_by:
+    - report_period
+    - cik
+  primary_key:
+    - cik
+    - report_period
+  settings:
+    index_granularity: 8192
+
+materialized_view:
+  enabled: false  # Full refresh via Airflow — amendment-aware JOIN requires scheduled INSERT
+
+schema:
+  columns:
+    - name: cik
+      type: String
+      nullable: false
+      description: "SEC CIK identifier for the filing manager"
+
+    - name: manager_name
+      type: String
+      nullable: false
+      description: "Institutional manager name from latest filing"
+
+    - name: report_period
+      type: Date32
+      nullable: false
+      description: "Quarter end date this AUM snapshot represents"
+
+    - name: total_aum_usd
+      type: Int64
+      nullable: false
+      description: "Sum of all reported position values in USD for this manager and quarter"
+
+    - name: total_positions
+      type: Int32
+      nullable: false
+      description: "Count of distinct holdings reported for this manager and quarter"
+
+    - name: latest_accession_no
+      type: String
+      nullable: false
+      description: "Accession number of the filing used — latest amendment or original"
+
+    - name: _computed_at
+      type: DateTime64(6, 'UTC')
+      nullable: false
+      description: "Timestamp when this row was computed"
+
+    - name: _execution_date
+      type: String
+      nullable: false
+      description: "Airflow execution date that triggered this computation"
+
+validation:
+  checks:
+    - name: has_data
+      query: "SELECT count() > 0 FROM {database}.{table}"
+    - name: no_zero_aum
+      query: "SELECT count() = 0 FROM {database}.{table} WHERE total_aum_usd <= 0"

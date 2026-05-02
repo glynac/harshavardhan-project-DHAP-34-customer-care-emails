@@ -388,7 +388,8 @@ jobs:
       - name: Ruff format check
         run: |
           # Scope: Python test files + utils validators
-          ruff format --check tests/ utils/ --output-format=github
+          # Note: `ruff format` does not accept --output-format (only `ruff check` does).
+          ruff format --check tests/ utils/
 
       - name: Ruff lint
         run: |

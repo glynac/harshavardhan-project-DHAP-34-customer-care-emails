@@ -1,0 +1,114 @@
+version: "1.0"
+layer: gold
+database: edgar_gold
+table: form_13f_sector_exposure
+
+metadata:
+  display_name: "13F Sector Exposure"
+  description: |
+    Cross-filer asset class and market sector exposure per quarter.
+    Aggregates all institutional managers to show how much total capital
+    flows into each sector per quarter and how that changes QoQ.
+
+    One row per (report_period, dimension, dimension_value) — same flexible
+    dimension structure as form_13f_concentration, consistent for agent querying.
+
+    Current dimensions:
+      market_sector : Equity / Fixed Income / Commodity / Currency (from FIGI)
+      security_type : Common Stock / ETP / ADR / Mutual Fund etc. (from FIGI)
+
+    Note: GICS industry-level sectors not available yet. When added,
+    dimension = 'gics_sector' rows will be inserted without schema change.
+
+    Powers: thirteenf_sector_exposure tool.
+  owner: data-engineering
+  domain: edgar
+  tags: [gold, edgar, 13f, sector, exposure, quarterly]
+  refresh_frequency: quarterly
+  pii: false
+  upstream_dependencies:
+    - edgar_gold.form_13f_concentration   # Aggregated up from concentration
+  downstream_dependencies: []
+
+clickhouse:
+  engine: ReplacingMergeTree
+  engine_params:
+    version_column: _computed_at
+  partition_by: toYYYYMM(report_period)
+  order_by:
+    - report_period
+    - dimension
+    - dimension_value
+  primary_key:
+    - report_period
+    - dimension
+    - dimension_value
+  settings:
+    index_granularity: 8192
+
+materialized_view:
+  enabled: false
+
+schema:
+  columns:
+    - name: report_period
+      type: Date32
+      nullable: false
+      description: "Quarter end date"
+
+    - name: dimension
+      type: String
+      nullable: false
+      description: "Classification dimension — 'market_sector' or 'security_type'"
+
+    - name: dimension_value
+      type: String
+      nullable: false
+      description: "Value for this dimension e.g. 'Equity', 'Common Stock', 'ETP'"
+
+    - name: total_value_usd
+      type: Int64
+      nullable: false
+      description: "Total institutional capital in this bucket across all filers this quarter"
+
+    - name: holder_count
+      type: UInt32
+      nullable: false
+      description: "Number of distinct managers with any exposure to this bucket"
+
+    - name: prev_total_value_usd
+      type: Nullable(Int64)
+      nullable: true
+      description: "Total value in immediately preceding quarter — null for first observed quarter"
+
+    - name: flow_delta
+      type: Int64
+      nullable: false
+      description: "total_value_usd - prev_total_value_usd (positive = capital flowing in)"
+
+    - name: prev_holder_count
+      type: Nullable(UInt32)
+      nullable: true
+      description: "Holder count in preceding quarter"
+
+    - name: holder_count_delta
+      type: Int32
+      nullable: false
+      description: "holder_count - prev_holder_count"
+
+    - name: _computed_at
+      type: DateTime64(6, 'UTC')
+      nullable: false
+      description: "Timestamp when this row was computed"
+
+    - name: _execution_date
+      type: String
+      nullable: false
+      description: "Airflow execution date that triggered this computation"
+
+validation:
+  checks:
+    - name: has_data
+      query: "SELECT count() > 0 FROM {database}.{table}"
+    - name: valid_dimensions
+      query: "SELECT count() = 0 FROM {database}.{table} WHERE dimension NOT IN ('market_sector', 'security_type')"

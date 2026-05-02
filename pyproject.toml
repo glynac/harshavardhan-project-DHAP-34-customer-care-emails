@@ -21,10 +21,13 @@ addopts = [
     # Known globally-installed conflicting plugins:
     #   pytest-postgresql: imports psycopg → requires libpq (not on runner) → ImportError
     #   pytest-asyncio:    imports FixtureDef → required pytest ≥8.1 (fixed by version bump)
+    #   schemathesis:      imports `_pytest.subtests` (provided by pytest-subtests,
+    #                      not in our deps) → ModuleNotFoundError on collection
     #
     # Disable plugins this repo doesn't use. Add more here if new global
     # plugins appear on the runner and cause startup ImportErrors.
-    "-p", "no:postgresql",   # pytest-postgresql — needs libpq, not used here
+    "-p", "no:postgresql",     # pytest-postgresql — needs libpq, not used here
+    "-p", "no:schemathesis",   # schemathesis — pulls in _pytest.subtests, not used here
 ]
 markers = [
     "unit: fast, isolated unit tests (no external services)",

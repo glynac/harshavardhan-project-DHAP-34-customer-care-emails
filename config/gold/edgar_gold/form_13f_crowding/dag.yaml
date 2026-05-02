@@ -1,0 +1,40 @@
+version: "1.0"
+# Gold: 13F Crowding Metrics
+# Execution level: 3 (parallel with concentration, clone_similarity, qoq_delta)
+# Depends on: edgar_silver.form_13f_holdings, edgar_silver.form_13f_filings
+# Gates on:   gold_form_13f_position_weights — keeps level-3 batch synchronised
+
+dag_id: gold_form_13f_crowding
+description: "Cross-filer crowding signal per security per quarter — holder count, HHI, QoQ momentum"
+
+dependencies:
+  mode: dataset_aware
+  datasets:
+    # Subscribes to the gold parent's outlet. Silver freshness is guaranteed
+    # transitively (position_weights only fires after its silver subs trigger).
+    - uri: clickhouse://edgar_gold/form_13f_position_weights
+
+schedule_interval: dataset  # Triggered when edgar_gold.form_13f_position_weights' validate task succeeds
+
+catchup: false
+max_active_runs: 1
+
+tags:
+  - gold
+  - edgar
+  - 13f
+  - crowding
+  - risk
+  - quarterly
+
+task:
+  task_type: scheduled_insert
+  refresh_mode: full        # Full recompute — window functions require all periods
+  truncate_before_insert: true
+
+default_args:
+  owner: data-engineering
+  retries: 2
+  retry_delay_minutes: 10
+
+execution_timeout: 7200     # 2 hours — cross-filer aggregation across all quarters

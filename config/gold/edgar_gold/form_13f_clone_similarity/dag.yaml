@@ -1,0 +1,43 @@
+version: "1.0"
+# Gold: 13F Clone Similarity
+# Execution level: 3 (parallel with concentration, crowding, qoq_delta)
+# Depends on: edgar_gold.form_13f_position_weights, edgar_gold.form_13f_manager_aum
+# Heaviest gold table — within-tier intersection self-join over weighted positions
+
+dag_id: gold_form_13f_clone_similarity
+description: "Pairwise weighted Jaccard similarity within AUM tiers per quarter"
+
+dependencies:
+  mode: dataset_aware
+  datasets:
+    # Subscribes to BOTH gold parents' outlets — fires only when both have refreshed
+    # (Airflow Datasets use AND semantics on a list). Silver freshness is guaranteed
+    # transitively (each gold parent only fires after its own silver subs trigger).
+    - uri: clickhouse://edgar_gold/form_13f_position_weights
+    - uri: clickhouse://edgar_gold/form_13f_manager_aum
+
+schedule_interval: dataset  # Triggered when both gold parents' validate tasks succeed
+
+catchup: false
+max_active_runs: 1
+
+tags:
+  - gold
+  - edgar
+  - 13f
+  - clone
+  - similarity
+  - risk
+  - quarterly
+
+task:
+  task_type: scheduled_insert
+  refresh_mode: full
+  truncate_before_insert: true
+
+default_args:
+  owner: data-engineering
+  retries: 1                      # Single retry — failure likely indicates resource constraint
+  retry_delay_minutes: 30
+
+execution_timeout: 7200           # 2 hours — closed-form denominator removed prior cross-join cost

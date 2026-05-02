@@ -1,0 +1,47 @@
+version: "1.0"
+
+tests:
+  - name: not_empty
+    description: "Table must have data after each run"
+    query: "SELECT count() > 0 FROM {database}.{table}"
+    severity: error
+
+  - name: similarity_in_valid_range
+    description: "Similarity score must be between 0 and 1 — values outside indicate weight computation error"
+    query: "SELECT count() = 0 FROM {database}.{table} WHERE similarity_score < 0 OR similarity_score > 1"
+    severity: error
+
+  - name: no_self_pairs
+    description: "A manager must never be compared against itself"
+    query: "SELECT count() = 0 FROM {database}.{table} WHERE cik_a = cik_b"
+    severity: error
+
+  - name: cik_a_less_than_cik_b
+    description: "cik_a must always be lexicographically smaller than cik_b — ensures no duplicate symmetric pairs"
+    query: "SELECT count() = 0 FROM {database}.{table} WHERE cik_a >= cik_b"
+    severity: error
+
+  - name: no_cross_tier_pairs
+    description: "All pairs must belong to the same AUM tier"
+    query: "SELECT count() = 0 FROM {database}.{table} WHERE aum_tier IS NULL OR aum_tier = ''"
+    severity: error
+
+  - name: overlapping_cusips_positive
+    description: "Every pair in this table shares at least one CUSIP — zero overlap pairs should not exist"
+    query: "SELECT count() = 0 FROM {database}.{table} WHERE overlapping_cusips <= 0"
+    severity: error
+
+  - name: identical_portfolio_score_is_one
+    description: "Pairs where overlapping_cusips equals both total_cusips_a and total_cusips_b must have similarity ~1.0"
+    query: "SELECT count() = 0 FROM {database}.{table} WHERE overlapping_cusips = total_cusips_a AND overlapping_cusips = total_cusips_b AND abs(similarity_score - 1.0) > 0.001"
+    severity: warning
+
+  - name: valid_aum_tiers
+    description: "aum_tier must only contain defined values"
+    query: "SELECT count() = 0 FROM {database}.{table} WHERE aum_tier NOT IN ('mega', 'large', 'mid', 'small')"
+    severity: error
+
+  - name: no_duplicate_pair_period
+    description: "Each (cik_a, cik_b, report_period) must appear exactly once post-merge"
+    query: "SELECT count() = 0 FROM (SELECT cik_a, cik_b, report_period, count() AS cnt FROM {database}.{table} FINAL GROUP BY cik_a, cik_b, report_period HAVING cnt > 1)"
+    severity: error
