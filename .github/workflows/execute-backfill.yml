@@ -54,9 +54,20 @@
 
 name: Backfill — E2E CI/CD Pipeline
 
+# ============================================================
+# Multi-environment deploy — DEV (free) + STG (key + reviewer)
+#
+# DEV path:  push to `develop` backfill_requests/** → execute against DEV Airflow
+# STG path:  workflow_dispatch (env=stg) → reviewer + key → execute against STG Airflow
+# PR path:   validate + dry-run only (no execution on either env)
+#
+# AIRFLOW_URL, AIRFLOW_USERNAME, AIRFLOW_PASSWORD are GH Environment secrets.
+# STG also requires PIPELINE_KEY.
+# ============================================================
+
 on:
   push:
-    branches: [main]
+    branches: [develop]
     paths:
       - "backfill_requests/*.yaml"
   pull_request:
@@ -65,12 +76,24 @@ on:
     paths:
       - "backfill_requests/**"
   workflow_dispatch:
+    inputs:
+      environment:
+        description: 'Target environment'
+        required: true
+        type: choice
+        options: [dev, stg]
+      commit_sha:
+        description: 'Exact main SHA to deploy (STG only — leave blank for HEAD)'
+        required: false
+      pipeline_key:
+        description: 'STG pipeline key (from 1Password — required only for stg)'
+        required: false
 
 concurrency:
   group: >-
     ${{ github.event_name == 'pull_request'
         && format('backfill-pr-{0}', github.ref)
-        || format('backfill-exec-{0}', github.ref) }}
+        || format('backfill-exec-{0}', github.event.inputs.environment || 'dev', github.ref) }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
@@ -83,13 +106,77 @@ env:
   PIP_CACHE: /tmp/pip-cache-dag-configs
 
 # =============================================================================
-# JOB 1: Detect Backfill Requests  [STAGE 1 — DETECT]
+# STG GATE JOBS — approve-stg + validate-key
+# Only run on workflow_dispatch with environment=stg
+# All downstream jobs (detect → test → validate → dry-run → execute) depend on
+# gate-passed output so STG execution is fully blocked without both gates.
 # =============================================================================
 jobs:
+
+  # ── STG gate 1: reviewer approval ────────────────────────────────────────
+  approve-stg:
+    name: "STG Gate 1 — Reviewer Approval"
+    if: github.event_name == 'workflow_dispatch' && github.event.inputs.environment == 'stg'
+    environment: stg
+    runs-on: self-hosted
+    timeout-minutes: 60
+    outputs:
+      sha:       ${{ steps.resolve.outputs.sha }}
+      sha_short: ${{ steps.resolve.outputs.sha_short }}
+      approved:  "true"
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 50
+
+      - name: Resolve + verify commit SHA
+        id: resolve
+        run: |
+          TARGET="${{ inputs.commit_sha }}"
+          if [ -n "$TARGET" ]; then
+            git fetch origin main --depth=50
+            git merge-base --is-ancestor "$TARGET" origin/main || { echo "::error::Not on main"; exit 1; }
+            echo "sha=$TARGET"                            >> "$GITHUB_OUTPUT"
+            echo "sha_short=$(echo $TARGET | cut -c1-7)" >> "$GITHUB_OUTPUT"
+          else
+            echo "sha=${{ github.sha }}"                            >> "$GITHUB_OUTPUT"
+            echo "sha_short=$(echo ${{ github.sha }} | cut -c1-7)" >> "$GITHUB_OUTPUT"
+          fi
+
+  # ── STG gate 2: pipeline key check ───────────────────────────────────────
+  validate-key:
+    name: "STG Gate 2 — Pipeline Key"
+    if: github.event_name == 'workflow_dispatch' && github.event.inputs.environment == 'stg'
+    needs: approve-stg
+    environment: stg
+    runs-on: self-hosted
+    timeout-minutes: 5
+
+    steps:
+      - name: Constant-time HMAC key check
+        env:
+          PIPELINE_KEY: ${{ secrets.PIPELINE_KEY }}
+          INPUT_KEY:    ${{ inputs.pipeline_key }}
+        run: |
+          [ -z "${INPUT_KEY:-}" ] && { echo "::error::pipeline_key required for STG"; exit 1; }
+          python3 -c "
+          import hmac,os,sys
+          sys.exit(0 if hmac.compare_digest(os.environ['PIPELINE_KEY'].strip(),os.environ['INPUT_KEY'].strip()) else 1)
+          " || { echo "::error::Pipeline key mismatch — access denied"; exit 1; }
+          echo "STG key validated."
+
+# =============================================================================
+# JOB 1: Detect Backfill Requests  [STAGE 1 — DETECT]
+# =============================================================================
   detect-backfill:
     name: "Stage 1 — Detect Changed Files"
     runs-on: self-hosted
     timeout-minutes: 5
+    # For STG: must wait for both gates before detecting/executing
+    needs: >-
+      ${{ (github.event_name == 'workflow_dispatch' && github.event.inputs.environment == 'stg')
+          && fromJSON('["approve-stg","validate-key"]') || fromJSON('[]') }}
     outputs:
       backfill_files: ${{ steps.detect.outputs.files }}
       has_files:      ${{ steps.detect.outputs.has_files }}
@@ -886,6 +973,11 @@ jobs:
     name: "Stage 5 — Execute: ${{ matrix.backfill_file }}"
     runs-on: self-hosted
     timeout-minutes: 150
+    # STG: use stg environment to get STG-scoped AIRFLOW_URL/credentials
+    # DEV: use dev environment
+    environment: >-
+      ${{ (github.event_name == 'workflow_dispatch' && github.event.inputs.environment == 'stg')
+          && 'stg' || 'dev' }}
     needs: [detect-backfill, unit-test-backfill, integrity-test-backfill, validate-backfill, dry-run-backfill]
     if: |
       needs.detect-backfill.outputs.has_files == 'true' &&

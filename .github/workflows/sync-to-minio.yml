@@ -1,105 +1,188 @@
 name: Sync Configs to MinIO
 
+# ============================================================
+# Multi-environment deploy — DEV (free) + STG (key + reviewer)
+#
+# DEV path:  push to `develop` → auto-sync to DEV MinIO
+# STG path:  workflow_dispatch → reviewer approves (GH Env)
+#            → HMAC key check → sync to STG MinIO
+# ============================================================
+
 on:
   push:
-    branches: [main]
+    branches: [develop]
     paths:
       - "config/**"
       - "sql-extractor/**"
   workflow_dispatch:
+    inputs:
+      environment:
+        description: 'Target environment'
+        required: true
+        type: choice
+        options: [stg]
+      commit_sha:
+        description: 'Exact main SHA to deploy (leave blank for HEAD)'
+        required: false
+      pipeline_key:
+        description: 'STG pipeline key (from 1Password)'
+        required: false
 
 concurrency:
-  group: sync-to-minio-${{ github.ref }}
-  cancel-in-progress: false  # Never cancel an in-flight sync — let it finish
+  group: sync-configs-${{ github.event.inputs.environment || 'dev' }}-${{ github.ref }}
+  cancel-in-progress: false
 
 env:
   MINIO_ALIAS: minio
 
 jobs:
-  sync:
-    name: Sync to MinIO
+
+  # ── DEV: free, auto on push to develop ─────────────────────
+  sync-dev:
+    name: Sync to DEV MinIO
+    if: github.event_name == 'push' && github.ref == 'refs/heads/develop'
+    environment: dev
     runs-on: self-hosted
     timeout-minutes: 10
 
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
 
-      - name: Install MinIO Client
+      - name: Install MinIO client
         run: |
-          if ! command -v mc &> /dev/null; then
-            echo "Installing mc..."
+          if ! command -v mc &>/dev/null; then
             wget -q https://dl.min.io/client/mc/release/linux-amd64/mc -O /tmp/mc
             chmod +x /tmp/mc
             sudo mv /tmp/mc /usr/local/bin/mc
           fi
-          mc --version
 
-      - name: Configure MinIO alias
+      - name: Configure MinIO (DEV)
         env:
-          MINIO_ENDPOINT: ${{ secrets.MINIO_ENDPOINT }}
+          MINIO_ENDPOINT:   ${{ secrets.MINIO_ENDPOINT }}
           MINIO_ACCESS_KEY: ${{ secrets.MINIO_ACCESS_KEY }}
           MINIO_SECRET_KEY: ${{ secrets.MINIO_SECRET_KEY }}
-        run: |
-          mc alias set ${{ env.MINIO_ALIAS }} "$MINIO_ENDPOINT" "$MINIO_ACCESS_KEY" "$MINIO_SECRET_KEY"
-          mc alias ls ${{ env.MINIO_ALIAS }}
+        run: mc alias set ${{ env.MINIO_ALIAS }} "$MINIO_ENDPOINT" "$MINIO_ACCESS_KEY" "$MINIO_SECRET_KEY"
 
-      - name: Sync configs to MinIO
+      - name: Sync configs to DEV bucket
         env:
           MINIO_BUCKET: ${{ secrets.MINIO_CONFIG_BUCKET || 'airflow-configs' }}
         run: |
-          echo "Syncing configs to MinIO bucket: $MINIO_BUCKET"
-
-          # --remove: delete files in MinIO not present in repo (handles renames/restructures)
-          # --overwrite: update existing files
-          mc mirror --overwrite --remove config/ ${{ env.MINIO_ALIAS }}/$MINIO_BUCKET/ \
-            --exclude ".gitkeep"
-
-          echo "Config sync completed!"
-
-      - name: Sync Docker job configs to MinIO
-        env:
-          MINIO_BUCKET: ${{ secrets.MINIO_CONFIG_BUCKET || 'airflow-configs' }}
-        run: |
+          mc mirror --overwrite --remove config/ \
+            ${{ env.MINIO_ALIAS }}/"$MINIO_BUCKET"/ --exclude ".gitkeep"
           if [ -d "sql-extractor" ]; then
-            echo "Syncing sql-extractor configs..."
             mc mirror --overwrite --remove sql-extractor/ \
-              ${{ env.MINIO_ALIAS }}/$MINIO_BUCKET/docker-jobs-configs/sql-extractor/ \
-              --exclude ".gitkeep" \
-              --exclude "README.md"
-            echo "sql-extractor sync completed!"
+              ${{ env.MINIO_ALIAS }}/"$MINIO_BUCKET"/docker-jobs-configs/sql-extractor/ \
+              --exclude ".gitkeep" --exclude "README.md"
+          fi
+          echo "DEV sync complete."
+          mc ls ${{ env.MINIO_ALIAS }}/"$MINIO_BUCKET"/
+
+  # ── STG gate 1: reviewer approval ──────────────────────────
+  approve-stg:
+    name: Approve STG Deploy
+    if: github.event_name == 'workflow_dispatch' && github.event.inputs.environment == 'stg'
+    environment: stg
+    runs-on: self-hosted
+    timeout-minutes: 60
+    outputs:
+      sha: ${{ steps.resolve.outputs.sha }}
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 50
+
+      - name: Resolve + verify commit SHA
+        id: resolve
+        run: |
+          TARGET="${{ inputs.commit_sha }}"
+          if [ -n "$TARGET" ]; then
+            git fetch origin main --depth=50
+            if ! git merge-base --is-ancestor "$TARGET" origin/main 2>/dev/null; then
+              echo "::error::commit_sha '$TARGET' is not on main branch"
+              exit 1
+            fi
+            echo "sha=$TARGET" >> "$GITHUB_OUTPUT"
           else
-            echo "No sql-extractor folder found, skipping..."
+            echo "sha=${{ github.sha }}" >> "$GITHUB_OUTPUT"
           fi
 
-      - name: Verify sync
+  # ── STG gate 2: pipeline key check ─────────────────────────
+  validate-key:
+    name: Validate Pipeline Key
+    needs: approve-stg
+    environment: stg
+    runs-on: self-hosted
+    timeout-minutes: 5
+
+    steps:
+      - name: Constant-time HMAC key check
+        env:
+          PIPELINE_KEY: ${{ secrets.PIPELINE_KEY }}
+          INPUT_KEY:    ${{ inputs.pipeline_key }}
+        run: |
+          if [ -z "${INPUT_KEY:-}" ]; then
+            echo "::error::pipeline_key input is required for STG deploys"
+            exit 1
+          fi
+          python3 -c "
+          import hmac, os, sys
+          sys.exit(0 if hmac.compare_digest(
+            os.environ['PIPELINE_KEY'].strip(),
+            os.environ['INPUT_KEY'].strip()
+          ) else 1)
+          " || { echo "::error::Pipeline key mismatch — access denied"; exit 1; }
+          echo "Key validated."
+
+  # ── STG deploy: runs only after both gates pass ─────────────
+  sync-stg:
+    name: Sync to STG MinIO
+    needs: [approve-stg, validate-key]
+    environment: stg
+    runs-on: self-hosted
+    timeout-minutes: 10
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.approve-stg.outputs.sha }}
+
+      - name: Install MinIO client
+        run: |
+          if ! command -v mc &>/dev/null; then
+            wget -q https://dl.min.io/client/mc/release/linux-amd64/mc -O /tmp/mc
+            chmod +x /tmp/mc
+            sudo mv /tmp/mc /usr/local/bin/mc
+          fi
+
+      - name: Configure MinIO (STG)
+        env:
+          MINIO_ENDPOINT:   ${{ secrets.MINIO_ENDPOINT }}
+          MINIO_ACCESS_KEY: ${{ secrets.MINIO_ACCESS_KEY }}
+          MINIO_SECRET_KEY: ${{ secrets.MINIO_SECRET_KEY }}
+        run: mc alias set ${{ env.MINIO_ALIAS }} "$MINIO_ENDPOINT" "$MINIO_ACCESS_KEY" "$MINIO_SECRET_KEY"
+
+      - name: Sync configs to STG bucket
         env:
           MINIO_BUCKET: ${{ secrets.MINIO_CONFIG_BUCKET || 'airflow-configs' }}
         run: |
-          echo "=== MinIO bucket contents (top 50) ==="
-          mc ls --recursive ${{ env.MINIO_ALIAS }}/$MINIO_BUCKET/ | head -50
+          mc mirror --overwrite --remove config/ \
+            ${{ env.MINIO_ALIAS }}/"$MINIO_BUCKET"/ --exclude ".gitkeep"
+          if [ -d "sql-extractor" ]; then
+            mc mirror --overwrite --remove sql-extractor/ \
+              ${{ env.MINIO_ALIAS }}/"$MINIO_BUCKET"/docker-jobs-configs/sql-extractor/ \
+              --exclude ".gitkeep" --exclude "README.md"
+          fi
+          echo "STG sync complete."
+          mc ls ${{ env.MINIO_ALIAS }}/"$MINIO_BUCKET"/
 
-          echo ""
-          echo "=== Summary ==="
-          mc ls ${{ env.MINIO_ALIAS }}/$MINIO_BUCKET/
-
-          echo ""
-          echo "=== Docker Jobs Configs ==="
-          mc ls --recursive ${{ env.MINIO_ALIAS }}/$MINIO_BUCKET/docker-jobs-configs/ 2>/dev/null \
-            || echo "No docker-jobs-configs yet"
-
-      - name: Write job summary
-        if: success()
-        env:
-          MINIO_BUCKET: ${{ secrets.MINIO_CONFIG_BUCKET || 'airflow-configs' }}
+      - name: Step summary
         run: |
-          echo "### MinIO Sync Completed" >> $GITHUB_STEP_SUMMARY
-          echo "" >> $GITHUB_STEP_SUMMARY
-          echo "- **Bucket:** \`$MINIO_BUCKET\`" >> $GITHUB_STEP_SUMMARY
-          echo "- **Commit:** \`${{ github.sha }}\`" >> $GITHUB_STEP_SUMMARY
-          echo "- **Triggered by:** ${{ github.actor }}" >> $GITHUB_STEP_SUMMARY
+          echo "### STG Configs Deployed" >> "$GITHUB_STEP_SUMMARY"
+          echo "- **SHA:** \`${{ needs.approve-stg.outputs.sha }}\`" >> "$GITHUB_STEP_SUMMARY"
+          echo "- **By:** ${{ github.actor }}" >> "$GITHUB_STEP_SUMMARY"
+          echo "- **MinIO:** \`${{ secrets.MINIO_ENDPOINT }}\`" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Notify on failure
         if: failure()
-        run: |
-          echo "::error::Failed to sync configs to MinIO. Check MINIO_ENDPOINT, MINIO_ACCESS_KEY, and MINIO_SECRET_KEY secrets."
+        run: echo "::error::STG sync failed. Check MINIO_ENDPOINT, MINIO_ACCESS_KEY, MINIO_SECRET_KEY in stg environment secrets."

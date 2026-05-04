@@ -1,30 +1,48 @@
+name: Build Docker Jobs
+
 # ============================================================
-# build-docker-jobs.yml — Docker Job Image Builder
-# Gold Standard 2026 | Repo: airflow-dag-configs
+# Multi-environment deploy — DEV (free) + STG (key + reviewer)
 #
-# Triggers on changes to docker-jobs/** (any job directory).
-# Each job can be AUTO mode (config.yaml → generated Dockerfile)
-# or MANUAL mode (hand-written Dockerfile).
+# DEV path:  push to `develop` docker-jobs/** → build :dev-{hash}
+# STG path:  workflow_dispatch → reviewer + key → build :stg-{hash}
 #
 # Hash-based cache: skips build if image already exists in Harbor.
 # ============================================================
-name: Build Docker Jobs
 
 on:
   push:
-    branches: [main]
+    branches: [develop]
     paths:
       - "docker-jobs/**"
-      - ".github/workflows/build-docker-jobs.yml"  # self-trigger for display name
+      - ".github/workflows/build-docker-jobs.yml"
   workflow_dispatch:
+    inputs:
+      environment:
+        description: 'Target environment'
+        required: true
+        type: choice
+        options: [stg]
+      commit_sha:
+        description: 'Exact main SHA to deploy (leave blank for HEAD)'
+        required: false
+      pipeline_key:
+        description: 'STG pipeline key (from 1Password)'
+        required: false
 
 concurrency:
-  group: build-docker-jobs-${{ github.ref }}
-  cancel-in-progress: true
+  group: build-docker-jobs-${{ github.event.inputs.environment || 'dev' }}-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  HARBOR_REGISTRY: harbor-registry.service.consul:8085
+  HARBOR_PROJECT:  glynac-custom
 
 jobs:
+
+  # ── Shared detection (DEV path) ────────────────────────────
   detect-changes:
     name: Detect Changed Jobs
+    if: github.event_name == 'push'
     runs-on: self-hosted
     timeout-minutes: 5
     outputs:
@@ -39,179 +57,245 @@ jobs:
         id: detect
         run: |
           CHANGED_JOBS=$(git diff --name-only HEAD~1 HEAD \
-            | grep '^docker-jobs/' \
-            | cut -d'/' -f2 \
-            | sort -u \
+            | grep '^docker-jobs/' | cut -d'/' -f2 | sort -u \
             | jq -R -s -c 'split("\n")[:-1]')
+          echo "jobs=${CHANGED_JOBS:-[]}" >> "$GITHUB_OUTPUT"
 
-          if [ "$CHANGED_JOBS" = "[]" ]; then
-            echo "No docker jobs changed"
-            echo "jobs=[]" >> $GITHUB_OUTPUT
-          else
-            echo "Changed jobs: $CHANGED_JOBS"
-            echo "jobs=$CHANGED_JOBS" >> $GITHUB_OUTPUT
-          fi
-
-  build-jobs:
-    name: Build Job Images
-    runs-on: self-hosted
+  # ── DEV: free, auto on push to develop ─────────────────────
+  build-dev:
+    name: Build DEV — ${{ matrix.job }}
+    if: |
+      github.event_name == 'push' &&
+      github.ref == 'refs/heads/develop' &&
+      needs.detect-changes.outputs.jobs != '[]'
     needs: detect-changes
-    if: needs.detect-changes.outputs.jobs != '[]'
+    environment: dev
+    runs-on: self-hosted
     timeout-minutes: 30
     strategy:
       matrix:
         job: ${{ fromJson(needs.detect-changes.outputs.jobs) }}
+      fail-fast: false
 
     steps:
       - uses: actions/checkout@v4
 
-      - name: Check job mode (AUTO or MANUAL)
-        id: mode
+      - name: Detect mode + hash
+        id: prep
         run: |
           JOB_DIR="docker-jobs/${{ matrix.job }}"
-
-          if [ -f "$JOB_DIR/Dockerfile" ]; then
-            echo "mode=manual" >> $GITHUB_OUTPUT
-            echo "MANUAL mode detected — using provided Dockerfile"
-          elif [ -f "$JOB_DIR/config.yaml" ]; then
-            echo "mode=auto" >> $GITHUB_OUTPUT
-            echo "AUTO mode detected — will generate Dockerfile from template"
-          else
-            echo "::error::No Dockerfile or config.yaml found in $JOB_DIR"
-            exit 1
-          fi
-
-      - name: Calculate hash
-        id: hash
-        run: |
-          JOB_DIR="docker-jobs/${{ matrix.job }}"
-
-          if [ "${{ steps.mode.outputs.mode }}" = "auto" ]; then
-            HASH=$(cat "$JOB_DIR/script.py" "$JOB_DIR/requirements.txt" "$JOB_DIR/config.yaml" \
-              | sha256sum | cut -c1-12)
+          if   [ -f "$JOB_DIR/Dockerfile"  ]; then MODE=manual
+          elif [ -f "$JOB_DIR/config.yaml" ]; then MODE=auto
+          else echo "::error::No Dockerfile or config.yaml"; exit 1; fi
+          echo "mode=$MODE" >> "$GITHUB_OUTPUT"
+          if [ "$MODE" = "auto" ]; then
+            HASH=$(cat "$JOB_DIR/script.py" "$JOB_DIR/requirements.txt" "$JOB_DIR/config.yaml" | sha256sum | cut -c1-12)
           else
             HASH=$(find "$JOB_DIR" -type f -exec sha256sum {} \; | sort | sha256sum | cut -c1-12)
           fi
+          echo "hash=$HASH" >> "$GITHUB_OUTPUT"
+          IMAGE="${{ env.HARBOR_REGISTRY }}/${{ env.HARBOR_PROJECT }}/${{ matrix.job }}:dev-${HASH}"
+          echo "image=$IMAGE" >> "$GITHUB_OUTPUT"
 
-          echo "hash=$HASH" >> $GITHUB_OUTPUT
-          echo "Image hash: $HASH"
-
-      - name: Check if image exists in Harbor
+      - name: Check if DEV image exists
         id: check
         run: |
-          IMAGE_TAG="harbor-registry.service.consul:8085/glynac-custom/${{ matrix.job }}:${{ steps.hash.outputs.hash }}"
+          echo "${{ secrets.HARBOR_TOKEN }}" | docker login ${{ env.HARBOR_REGISTRY }} -u admin --password-stdin
+          docker pull "${{ steps.prep.outputs.image }}" 2>/dev/null \
+            && echo "exists=true" >> "$GITHUB_OUTPUT" \
+            || echo "exists=false" >> "$GITHUB_OUTPUT"
 
-          if docker pull "$IMAGE_TAG" 2>/dev/null; then
-            echo "exists=true" >> $GITHUB_OUTPUT
-            echo "Image already exists in Harbor: $IMAGE_TAG"
-          else
-            echo "exists=false" >> $GITHUB_OUTPUT
-            echo "Image does not exist — will build: $IMAGE_TAG"
-          fi
-
-      - name: Generate Dockerfile (AUTO mode only)
-        if: steps.mode.outputs.mode == 'auto' && steps.check.outputs.exists == 'false'
+      - name: Generate Dockerfile (AUTO mode)
+        if: steps.prep.outputs.mode == 'auto' && steps.check.outputs.exists == 'false'
         run: |
           JOB_DIR="docker-jobs/${{ matrix.job }}"
-
           PYTHON_VERSION=$(yq eval '.python_version // "3.11"' "$JOB_DIR/config.yaml")
           BASE_IMAGE=$(yq eval ".base_image // \"python:${PYTHON_VERSION}-slim\"" "$JOB_DIR/config.yaml")
           ENTRYPOINT=$(yq eval '.entrypoint // "python script.py"' "$JOB_DIR/config.yaml")
-
-          # Generate Dockerfile (multi-stage: builder + runtime).
-          # Heredoc body is indented to the YAML block level (10 spaces).
-          # GitHub Actions strips the common leading indent before passing
-          # to bash, so bash sees content at column 0 as required.
-          cat > "$JOB_DIR/Dockerfile.generated" <<DOCKERFILE
-          # AUTO-GENERATED — do not edit by hand; edit config.yaml instead
+          cat > "$JOB_DIR/Dockerfile.generated" <<DFILE
+          # AUTO-GENERATED — edit config.yaml instead
           FROM ${BASE_IMAGE} AS builder
-
           WORKDIR /build
           COPY requirements.txt .
           RUN pip install --no-cache-dir --prefix=/install -r requirements.txt
-
           FROM ${BASE_IMAGE}
-
-          # Non-root runtime user
           RUN useradd --no-log-init -r -u 1001 appuser
-
           WORKDIR /app
           COPY --from=builder /install /usr/local
           COPY script.py .
-
           USER appuser
-          ENTRYPOINT [${ENTRYPOINT}]
-          DOCKERFILE
+          ENTRYPOINT ["sh","-c","$ENTRYPOINT"]
+          DFILE
 
-          echo "Generated Dockerfile:"
-          cat "$JOB_DIR/Dockerfile.generated"
-
-      - name: Build and push image
+      - name: Build and push DEV image
         if: steps.check.outputs.exists == 'false'
         run: |
           JOB_DIR="docker-jobs/${{ matrix.job }}"
-          IMAGE_TAG="harbor-registry.service.consul:8085/glynac-custom/${{ matrix.job }}:${{ steps.hash.outputs.hash }}"
-          IMAGE_LATEST="harbor-registry.service.consul:8085/glynac-custom/${{ matrix.job }}:latest"
-          DOCKERFILE="$( [ "${{ steps.mode.outputs.mode }}" = "auto" ] && echo "Dockerfile.generated" || echo "Dockerfile" )"
-
-          echo "Building image with $DOCKERFILE..."
-
-          docker build \
-            -f "$JOB_DIR/$DOCKERFILE" \
+          IMAGE="${{ steps.prep.outputs.image }}"
+          IMAGE_LATEST="${{ env.HARBOR_REGISTRY }}/${{ env.HARBOR_PROJECT }}/${{ matrix.job }}:dev-latest"
+          DFILE=$( [ "${{ steps.prep.outputs.mode }}" = "auto" ] && echo "Dockerfile.generated" || echo "Dockerfile" )
+          docker build -f "$JOB_DIR/$DFILE" \
             --label "org.opencontainers.image.revision=${{ github.sha }}" \
-            --label "org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}" \
-            -t "$IMAGE_TAG" \
-            -t "$IMAGE_LATEST" \
-            "$JOB_DIR"
-
-          echo "Pushing to Harbor..."
-          docker push "$IMAGE_TAG"
+            -t "$IMAGE" -t "$IMAGE_LATEST" "$JOB_DIR"
+          docker push "$IMAGE"
           docker push "$IMAGE_LATEST"
+          echo "Built and pushed DEV: $IMAGE"
 
-          echo "Built and pushed:"
-          echo "   $IMAGE_TAG"
-          echo "   $IMAGE_LATEST"
-
-      - name: Update build metadata
-        if: steps.check.outputs.exists == 'false'
-        run: |
-          mkdir -p "docker-jobs/${{ matrix.job }}/.metadata"
-          cat > "docker-jobs/${{ matrix.job }}/.metadata/last-build.json" <<EOF
-          {
-            "job_name": "${{ matrix.job }}",
-            "mode": "${{ steps.mode.outputs.mode }}",
-            "hash": "${{ steps.hash.outputs.hash }}",
-            "image": "harbor-registry.service.consul:8085/glynac-custom/${{ matrix.job }}:${{ steps.hash.outputs.hash }}",
-            "built_at": "$(date -u +%Y-%m-%dT%H:%M:%SZ)",
-            "commit": "${{ github.sha }}"
-          }
-          EOF
-          echo "Build metadata written."
-
-  summary:
-    name: Build Summary
+  # ── STG gate 1: reviewer approval ──────────────────────────
+  approve-stg:
+    name: Approve STG Deploy
+    if: github.event_name == 'workflow_dispatch' && github.event.inputs.environment == 'stg'
+    environment: stg
     runs-on: self-hosted
-    needs: [detect-changes, build-jobs]
-    if: always()
+    timeout-minutes: 60
+    outputs:
+      sha:       ${{ steps.resolve.outputs.sha }}
+      sha_short: ${{ steps.resolve.outputs.sha_short }}
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 50
+
+      - name: Resolve + verify commit SHA
+        id: resolve
+        run: |
+          TARGET="${{ inputs.commit_sha }}"
+          if [ -n "$TARGET" ]; then
+            git fetch origin main --depth=50
+            git merge-base --is-ancestor "$TARGET" origin/main || { echo "::error::Not on main"; exit 1; }
+            echo "sha=$TARGET" >> "$GITHUB_OUTPUT"
+            echo "sha_short=$(echo $TARGET | cut -c1-7)" >> "$GITHUB_OUTPUT"
+          else
+            echo "sha=${{ github.sha }}" >> "$GITHUB_OUTPUT"
+            echo "sha_short=$(echo ${{ github.sha }} | cut -c1-7)" >> "$GITHUB_OUTPUT"
+          fi
+
+  # ── STG gate 2: pipeline key check ─────────────────────────
+  validate-key:
+    name: Validate Pipeline Key
+    needs: approve-stg
+    environment: stg
+    runs-on: self-hosted
     timeout-minutes: 5
 
     steps:
-      - name: Write summary
+      - name: Constant-time HMAC key check
+        env:
+          PIPELINE_KEY: ${{ secrets.PIPELINE_KEY }}
+          INPUT_KEY:    ${{ inputs.pipeline_key }}
         run: |
-          echo "### Docker Jobs Build Summary" >> $GITHUB_STEP_SUMMARY
-          echo "" >> $GITHUB_STEP_SUMMARY
-          echo "- **Changed jobs:** \`${{ needs.detect-changes.outputs.jobs }}\`" >> $GITHUB_STEP_SUMMARY
-          echo "- **Build status:** ${{ needs.build-jobs.result }}" >> $GITHUB_STEP_SUMMARY
-          echo "- **Commit:** \`${{ github.sha }}\`" >> $GITHUB_STEP_SUMMARY
+          [ -z "${INPUT_KEY:-}" ] && { echo "::error::pipeline_key required"; exit 1; }
+          python3 -c "
+          import hmac,os,sys
+          sys.exit(0 if hmac.compare_digest(os.environ['PIPELINE_KEY'].strip(),os.environ['INPUT_KEY'].strip()) else 1)
+          " || { echo "::error::Pipeline key mismatch — access denied"; exit 1; }
 
-          if [ "${{ needs.build-jobs.result }}" = "success" ]; then
-            echo "" >> $GITHUB_STEP_SUMMARY
-            echo "> All docker jobs built successfully." >> $GITHUB_STEP_SUMMARY
-          elif [ "${{ needs.build-jobs.result }}" = "skipped" ]; then
-            echo "" >> $GITHUB_STEP_SUMMARY
-            echo "> No images required building (cache hit or no changes)." >> $GITHUB_STEP_SUMMARY
+  # ── STG detect changes at pinned SHA ───────────────────────
+  detect-stg:
+    name: Detect Changed Jobs (STG)
+    needs: [approve-stg, validate-key]
+    runs-on: self-hosted
+    outputs:
+      jobs: ${{ steps.detect.outputs.jobs }}
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.approve-stg.outputs.sha }}
+          fetch-depth: 2
+
+      - name: Detect changed jobs at SHA
+        id: detect
+        run: |
+          CHANGED_JOBS=$(git diff --name-only HEAD~1 HEAD \
+            | grep '^docker-jobs/' | cut -d'/' -f2 | sort -u \
+            | jq -R -s -c 'split("\n")[:-1]')
+          echo "jobs=${CHANGED_JOBS:-[]}" >> "$GITHUB_OUTPUT"
+
+  # ── STG deploy: runs only after both gates pass ─────────────
+  build-stg:
+    name: Build STG — ${{ matrix.job }}
+    if: needs.detect-stg.outputs.jobs != '[]'
+    needs: [approve-stg, validate-key, detect-stg]
+    environment: stg
+    runs-on: self-hosted
+    timeout-minutes: 30
+    strategy:
+      matrix:
+        job: ${{ fromJson(needs.detect-stg.outputs.jobs) }}
+      fail-fast: false
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.approve-stg.outputs.sha }}
+
+      - name: Detect mode + hash
+        id: prep
+        run: |
+          JOB_DIR="docker-jobs/${{ matrix.job }}"
+          if   [ -f "$JOB_DIR/Dockerfile"  ]; then MODE=manual
+          elif [ -f "$JOB_DIR/config.yaml" ]; then MODE=auto
+          else echo "::error::No Dockerfile or config.yaml"; exit 1; fi
+          echo "mode=$MODE" >> "$GITHUB_OUTPUT"
+          if [ "$MODE" = "auto" ]; then
+            HASH=$(cat "$JOB_DIR/script.py" "$JOB_DIR/requirements.txt" "$JOB_DIR/config.yaml" | sha256sum | cut -c1-12)
           else
-            echo "" >> $GITHUB_STEP_SUMMARY
-            echo "> **One or more docker job builds failed — check logs above.**" >> $GITHUB_STEP_SUMMARY
-            exit 1
+            HASH=$(find "$JOB_DIR" -type f -exec sha256sum {} \; | sort | sha256sum | cut -c1-12)
           fi
+          echo "hash=$HASH" >> "$GITHUB_OUTPUT"
+
+      - name: Generate Dockerfile (AUTO mode)
+        if: steps.prep.outputs.mode == 'auto'
+        run: |
+          JOB_DIR="docker-jobs/${{ matrix.job }}"
+          PYTHON_VERSION=$(yq eval '.python_version // "3.11"' "$JOB_DIR/config.yaml")
+          BASE_IMAGE=$(yq eval ".base_image // \"python:${PYTHON_VERSION}-slim\"" "$JOB_DIR/config.yaml")
+          ENTRYPOINT=$(yq eval '.entrypoint // "python script.py"' "$JOB_DIR/config.yaml")
+          cat > "$JOB_DIR/Dockerfile.generated" <<DFILE
+          FROM ${BASE_IMAGE} AS builder
+          WORKDIR /build
+          COPY requirements.txt .
+          RUN pip install --no-cache-dir --prefix=/install -r requirements.txt
+          FROM ${BASE_IMAGE}
+          RUN useradd --no-log-init -r -u 1001 appuser
+          WORKDIR /app
+          COPY --from=builder /install /usr/local
+          COPY script.py .
+          USER appuser
+          ENTRYPOINT ["sh","-c","$ENTRYPOINT"]
+          DFILE
+
+      - name: Login to Harbor
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ env.HARBOR_REGISTRY }}
+          username: admin
+          password: ${{ secrets.HARBOR_TOKEN }}
+
+      - name: Build and push STG image
+        run: |
+          JOB_DIR="docker-jobs/${{ matrix.job }}"
+          HASH="${{ steps.prep.outputs.hash }}"
+          IMAGE="${{ env.HARBOR_REGISTRY }}/${{ env.HARBOR_PROJECT }}/${{ matrix.job }}:stg-${HASH}"
+          IMAGE_LATEST="${{ env.HARBOR_REGISTRY }}/${{ env.HARBOR_PROJECT }}/${{ matrix.job }}:stg-latest"
+          DFILE=$( [ "${{ steps.prep.outputs.mode }}" = "auto" ] && echo "Dockerfile.generated" || echo "Dockerfile" )
+          docker build -f "$JOB_DIR/$DFILE" \
+            --label "org.opencontainers.image.revision=${{ needs.approve-stg.outputs.sha }}" \
+            -t "$IMAGE" -t "$IMAGE_LATEST" "$JOB_DIR"
+          docker push "$IMAGE"
+          docker push "$IMAGE_LATEST"
+
+      - name: Write metadata
+        run: |
+          mkdir -p "docker-jobs/${{ matrix.job }}/.metadata"
+          cat > "docker-jobs/${{ matrix.job }}/.metadata/stg-last-build.json" <<EOF
+          {"job":"${{ matrix.job }}","env":"stg","hash":"${{ steps.prep.outputs.hash }}","sha":"${{ needs.approve-stg.outputs.sha }}","deployed_by":"${{ github.actor }}","deployed_at":"$(date -u +%Y-%m-%dT%H:%M:%SZ)"}
+          EOF
+
+      - name: Step summary
+        run: |
+          echo "### STG Docker Job Built: ${{ matrix.job }}" >> "$GITHUB_STEP_SUMMARY"
+          echo "- **Tag:** \`:stg-${{ steps.prep.outputs.hash }}\`" >> "$GITHUB_STEP_SUMMARY"
+          echo "- **SHA:** \`${{ needs.approve-stg.outputs.sha }}\`" >> "$GITHUB_STEP_SUMMARY"
