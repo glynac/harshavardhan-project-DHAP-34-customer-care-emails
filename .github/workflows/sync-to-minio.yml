@@ -1,16 +1,23 @@
 name: Sync Configs to MinIO
 
 # ============================================================
-# Multi-environment deploy — DEV (free) + STG (key + reviewer)
+# Multi-environment deploy — DEV (auto) + Staging + Prod (gated)
 #
-# DEV path:  push to `develop` → auto-sync to DEV MinIO
-# STG path:  workflow_dispatch → reviewer approves (GH Env)
-#            → HMAC key check → sync to STG MinIO
+# DEV path:     push to `main` → auto-sync to DEV MinIO
+# Staging path: workflow_dispatch environment=staging
+#               → reviewer approves (GH Env) → HMAC key → sync
+# Prod path:    workflow_dispatch environment=prod + pinned SHA
+#               → reviewer approves (GH Env) → HMAC key → sync
+#
+# Prod always requires a commit_sha (must be a SHA already
+# promoted through staging — no direct-to-prod deploys).
+#
+# GitHub Environments required in repo settings: dev, staging, prod
 # ============================================================
 
 on:
   push:
-    branches: [develop]
+    branches: [main]
     paths:
       - "config/**"
       - "sql-extractor/**"
@@ -20,12 +27,12 @@ on:
         description: 'Target environment'
         required: true
         type: choice
-        options: [stg]
+        options: [staging, prod]
       commit_sha:
-        description: 'Exact main SHA to deploy (leave blank for HEAD)'
+        description: 'Exact main SHA to deploy (required for prod, optional for staging)'
         required: false
       pipeline_key:
-        description: 'STG pipeline key (from 1Password)'
+        description: 'Pipeline key (from 1Password)'
         required: false
 
 concurrency:
@@ -37,10 +44,10 @@ env:
 
 jobs:
 
-  # ── DEV: free, auto on push to develop ─────────────────────
+  # ── DEV: free, auto on push to main ──────────────────────────
   sync-dev:
     name: Sync to DEV MinIO
-    if: github.event_name == 'push' && github.ref == 'refs/heads/develop'
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     environment: dev
     runs-on: self-hosted
     timeout-minutes: 10
@@ -77,11 +84,11 @@ jobs:
           echo "DEV sync complete."
           mc ls ${{ env.MINIO_ALIAS }}/"$MINIO_BUCKET"/
 
-  # ── STG gate 1: reviewer approval ──────────────────────────
-  approve-stg:
-    name: Approve STG Deploy
-    if: github.event_name == 'workflow_dispatch' && github.event.inputs.environment == 'stg'
-    environment: stg
+  # ── Staging/Prod gate 1: reviewer approval ────────────────────
+  approve-deploy:
+    name: Approve ${{ inputs.environment }} Deploy
+    if: github.event_name == 'workflow_dispatch'
+    environment: ${{ inputs.environment }}
     runs-on: self-hosted
     timeout-minutes: 60
     outputs:
@@ -96,6 +103,14 @@ jobs:
         id: resolve
         run: |
           TARGET="${{ inputs.commit_sha }}"
+          ENV="${{ inputs.environment }}"
+
+          # Prod requires an explicit SHA (must be a previously staged commit)
+          if [ "$ENV" = "prod" ] && [ -z "$TARGET" ]; then
+            echo "::error::commit_sha is required for prod deploys — provide the SHA that was deployed to staging"
+            exit 1
+          fi
+
           if [ -n "$TARGET" ]; then
             git fetch origin main --depth=50
             if ! git merge-base --is-ancestor "$TARGET" origin/main 2>/dev/null; then
@@ -107,11 +122,11 @@ jobs:
             echo "sha=${{ github.sha }}" >> "$GITHUB_OUTPUT"
           fi
 
-  # ── STG gate 2: pipeline key check ─────────────────────────
+  # ── Staging/Prod gate 2: pipeline key check ───────────────────
   validate-key:
     name: Validate Pipeline Key
-    needs: approve-stg
-    environment: stg
+    needs: approve-deploy
+    environment: ${{ inputs.environment }}
     runs-on: self-hosted
     timeout-minutes: 5
 
@@ -122,7 +137,7 @@ jobs:
           INPUT_KEY:    ${{ inputs.pipeline_key }}
         run: |
           if [ -z "${INPUT_KEY:-}" ]; then
-            echo "::error::pipeline_key input is required for STG deploys"
+            echo "::error::pipeline_key input is required for ${{ inputs.environment }} deploys"
             exit 1
           fi
           python3 -c "
@@ -134,18 +149,21 @@ jobs:
           " || { echo "::error::Pipeline key mismatch — access denied"; exit 1; }
           echo "Key validated."
 
-  # ── STG deploy: runs only after both gates pass ─────────────
-  sync-stg:
-    name: Sync to STG MinIO
-    needs: [approve-stg, validate-key]
-    environment: stg
+  # ── Staging sync ───────────────────────────────────────────────
+  sync-staging:
+    name: Sync to Staging MinIO
+    needs: [approve-deploy, validate-key]
+    if: |
+      github.event_name == 'workflow_dispatch' &&
+      inputs.environment == 'staging'
+    environment: staging
     runs-on: self-hosted
     timeout-minutes: 10
 
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ needs.approve-stg.outputs.sha }}
+          ref: ${{ needs.approve-deploy.outputs.sha }}
 
       - name: Install MinIO client
         run: |
@@ -155,14 +173,14 @@ jobs:
             sudo mv /tmp/mc /usr/local/bin/mc
           fi
 
-      - name: Configure MinIO (STG)
+      - name: Configure MinIO (Staging)
         env:
           MINIO_ENDPOINT:   ${{ secrets.MINIO_ENDPOINT }}
           MINIO_ACCESS_KEY: ${{ secrets.MINIO_ACCESS_KEY }}
           MINIO_SECRET_KEY: ${{ secrets.MINIO_SECRET_KEY }}
         run: mc alias set ${{ env.MINIO_ALIAS }} "$MINIO_ENDPOINT" "$MINIO_ACCESS_KEY" "$MINIO_SECRET_KEY"
 
-      - name: Sync configs to STG bucket
+      - name: Sync configs to Staging bucket
         env:
           MINIO_BUCKET: ${{ secrets.MINIO_CONFIG_BUCKET || 'airflow-configs' }}
         run: |
@@ -173,16 +191,72 @@ jobs:
               ${{ env.MINIO_ALIAS }}/"$MINIO_BUCKET"/docker-jobs-configs/sql-extractor/ \
               --exclude ".gitkeep" --exclude "README.md"
           fi
-          echo "STG sync complete."
+          echo "Staging sync complete."
           mc ls ${{ env.MINIO_ALIAS }}/"$MINIO_BUCKET"/
 
       - name: Step summary
         run: |
-          echo "### STG Configs Deployed" >> "$GITHUB_STEP_SUMMARY"
-          echo "- **SHA:** \`${{ needs.approve-stg.outputs.sha }}\`" >> "$GITHUB_STEP_SUMMARY"
+          echo "### Staging Configs Deployed" >> "$GITHUB_STEP_SUMMARY"
+          echo "- **SHA:** \`${{ needs.approve-deploy.outputs.sha }}\`" >> "$GITHUB_STEP_SUMMARY"
           echo "- **By:** ${{ github.actor }}" >> "$GITHUB_STEP_SUMMARY"
           echo "- **MinIO:** \`${{ secrets.MINIO_ENDPOINT }}\`" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Notify on failure
         if: failure()
-        run: echo "::error::STG sync failed. Check MINIO_ENDPOINT, MINIO_ACCESS_KEY, MINIO_SECRET_KEY in stg environment secrets."
+        run: echo "::error::Staging sync failed. Check MINIO_ENDPOINT, MINIO_ACCESS_KEY, MINIO_SECRET_KEY in staging environment secrets."
+
+  # ── Prod sync ──────────────────────────────────────────────────
+  sync-prod:
+    name: Sync to Prod MinIO
+    needs: [approve-deploy, validate-key]
+    if: |
+      github.event_name == 'workflow_dispatch' &&
+      inputs.environment == 'prod'
+    environment: prod
+    runs-on: self-hosted
+    timeout-minutes: 10
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.approve-deploy.outputs.sha }}
+
+      - name: Install MinIO client
+        run: |
+          if ! command -v mc &>/dev/null; then
+            wget -q https://dl.min.io/client/mc/release/linux-amd64/mc -O /tmp/mc
+            chmod +x /tmp/mc
+            sudo mv /tmp/mc /usr/local/bin/mc
+          fi
+
+      - name: Configure MinIO (Prod)
+        env:
+          MINIO_ENDPOINT:   ${{ secrets.MINIO_ENDPOINT }}
+          MINIO_ACCESS_KEY: ${{ secrets.MINIO_ACCESS_KEY }}
+          MINIO_SECRET_KEY: ${{ secrets.MINIO_SECRET_KEY }}
+        run: mc alias set ${{ env.MINIO_ALIAS }} "$MINIO_ENDPOINT" "$MINIO_ACCESS_KEY" "$MINIO_SECRET_KEY"
+
+      - name: Sync configs to Prod bucket
+        env:
+          MINIO_BUCKET: ${{ secrets.MINIO_CONFIG_BUCKET || 'airflow-configs' }}
+        run: |
+          mc mirror --overwrite --remove config/ \
+            ${{ env.MINIO_ALIAS }}/"$MINIO_BUCKET"/ --exclude ".gitkeep"
+          if [ -d "sql-extractor" ]; then
+            mc mirror --overwrite --remove sql-extractor/ \
+              ${{ env.MINIO_ALIAS }}/"$MINIO_BUCKET"/docker-jobs-configs/sql-extractor/ \
+              --exclude ".gitkeep" --exclude "README.md"
+          fi
+          echo "Prod sync complete."
+          mc ls ${{ env.MINIO_ALIAS }}/"$MINIO_BUCKET"/
+
+      - name: Step summary
+        run: |
+          echo "### Prod Configs Deployed" >> "$GITHUB_STEP_SUMMARY"
+          echo "- **SHA:** \`${{ needs.approve-deploy.outputs.sha }}\`" >> "$GITHUB_STEP_SUMMARY"
+          echo "- **By:** ${{ github.actor }}" >> "$GITHUB_STEP_SUMMARY"
+          echo "- **MinIO:** \`${{ secrets.MINIO_ENDPOINT }}\`" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Notify on failure
+        if: failure()
+        run: echo "::error::Prod sync failed. Check MINIO_ENDPOINT, MINIO_ACCESS_KEY, MINIO_SECRET_KEY in prod environment secrets."

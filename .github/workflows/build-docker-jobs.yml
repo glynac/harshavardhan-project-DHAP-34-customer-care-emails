@@ -1,17 +1,22 @@
 name: Build Docker Jobs
 
 # ============================================================
-# Multi-environment deploy — DEV (free) + STG (key + reviewer)
+# Multi-environment deploy — DEV (auto) + Staging + Prod (gated)
 #
-# DEV path:  push to `develop` docker-jobs/** → build :dev-{hash}
-# STG path:  workflow_dispatch → reviewer + key → build :stg-{hash}
+# DEV path:     push to `main` docker-jobs/** → build :dev-{hash}
+# Staging path: workflow_dispatch environment=staging
+#               → reviewer + key → build :staging-{hash}
+# Prod path:    workflow_dispatch environment=prod + pinned SHA
+#               → reviewer + key → retag :staging-{hash} as :prod-{hash}
+#                 (no rebuild — promotes the exact staging image)
 #
-# Hash-based cache: skips build if image already exists in Harbor.
+# Hash-based cache: skips DEV/Staging build if image already exists in Harbor.
+# GitHub Environments required in repo settings: dev, staging, prod
 # ============================================================
 
 on:
   push:
-    branches: [develop]
+    branches: [main]
     paths:
       - "docker-jobs/**"
       - ".github/workflows/build-docker-jobs.yml"
@@ -21,12 +26,12 @@ on:
         description: 'Target environment'
         required: true
         type: choice
-        options: [stg]
+        options: [staging, prod]
       commit_sha:
-        description: 'Exact main SHA to deploy (leave blank for HEAD)'
+        description: 'Exact main SHA to deploy (required for prod, optional for staging)'
         required: false
       pipeline_key:
-        description: 'STG pipeline key (from 1Password)'
+        description: 'Pipeline key (from 1Password)'
         required: false
 
 concurrency:
@@ -39,7 +44,7 @@ env:
 
 jobs:
 
-  # ── Shared detection (DEV path) ────────────────────────────
+  # ── DEV: detect changed jobs on push to main ─────────────────
   detect-changes:
     name: Detect Changed Jobs
     if: github.event_name == 'push'
@@ -61,12 +66,12 @@ jobs:
             | jq -R -s -c 'split("\n")[:-1]')
           echo "jobs=${CHANGED_JOBS:-[]}" >> "$GITHUB_OUTPUT"
 
-  # ── DEV: free, auto on push to develop ─────────────────────
+  # ── DEV: build changed jobs automatically ────────────────────
   build-dev:
     name: Build DEV — ${{ matrix.job }}
     if: |
       github.event_name == 'push' &&
-      github.ref == 'refs/heads/develop' &&
+      github.ref == 'refs/heads/main' &&
       needs.detect-changes.outputs.jobs != '[]'
     needs: detect-changes
     environment: dev
@@ -86,7 +91,7 @@ jobs:
           JOB_DIR="docker-jobs/${{ matrix.job }}"
           if   [ -f "$JOB_DIR/Dockerfile"  ]; then MODE=manual
           elif [ -f "$JOB_DIR/config.yaml" ]; then MODE=auto
-          else echo "::error::No Dockerfile or config.yaml"; exit 1; fi
+          else echo "::error::No Dockerfile or config.yaml in $JOB_DIR"; exit 1; fi
           echo "mode=$MODE" >> "$GITHUB_OUTPUT"
           if [ "$MODE" = "auto" ]; then
             HASH=$(cat "$JOB_DIR/script.py" "$JOB_DIR/requirements.txt" "$JOB_DIR/config.yaml" | sha256sum | cut -c1-12)
@@ -141,11 +146,11 @@ jobs:
           docker push "$IMAGE_LATEST"
           echo "Built and pushed DEV: $IMAGE"
 
-  # ── STG gate 1: reviewer approval ──────────────────────────
-  approve-stg:
-    name: Approve STG Deploy
-    if: github.event_name == 'workflow_dispatch' && github.event.inputs.environment == 'stg'
-    environment: stg
+  # ── Staging/Prod gate 1: reviewer approval ────────────────────
+  approve-deploy:
+    name: Approve ${{ inputs.environment }} Deploy
+    if: github.event_name == 'workflow_dispatch'
+    environment: ${{ inputs.environment }}
     runs-on: self-hosted
     timeout-minutes: 60
     outputs:
@@ -161,9 +166,20 @@ jobs:
         id: resolve
         run: |
           TARGET="${{ inputs.commit_sha }}"
+          ENV="${{ inputs.environment }}"
+
+          # Prod requires an explicit SHA (must be a previously staged commit)
+          if [ "$ENV" = "prod" ] && [ -z "$TARGET" ]; then
+            echo "::error::commit_sha is required for prod deploys — provide the SHA that was deployed to staging"
+            exit 1
+          fi
+
           if [ -n "$TARGET" ]; then
             git fetch origin main --depth=50
-            git merge-base --is-ancestor "$TARGET" origin/main || { echo "::error::Not on main"; exit 1; }
+            if ! git merge-base --is-ancestor "$TARGET" origin/main 2>/dev/null; then
+              echo "::error::commit_sha '$TARGET' is not on main branch"
+              exit 1
+            fi
             echo "sha=$TARGET" >> "$GITHUB_OUTPUT"
             echo "sha_short=$(echo $TARGET | cut -c1-7)" >> "$GITHUB_OUTPUT"
           else
@@ -171,11 +187,11 @@ jobs:
             echo "sha_short=$(echo ${{ github.sha }} | cut -c1-7)" >> "$GITHUB_OUTPUT"
           fi
 
-  # ── STG gate 2: pipeline key check ─────────────────────────
+  # ── Staging/Prod gate 2: pipeline key check ───────────────────
   validate-key:
     name: Validate Pipeline Key
-    needs: approve-stg
-    environment: stg
+    needs: approve-deploy
+    environment: ${{ inputs.environment }}
     runs-on: self-hosted
     timeout-minutes: 5
 
@@ -185,24 +201,26 @@ jobs:
           PIPELINE_KEY: ${{ secrets.PIPELINE_KEY }}
           INPUT_KEY:    ${{ inputs.pipeline_key }}
         run: |
-          [ -z "${INPUT_KEY:-}" ] && { echo "::error::pipeline_key required"; exit 1; }
+          [ -z "${INPUT_KEY:-}" ] && { echo "::error::pipeline_key required for ${{ inputs.environment }} deploys"; exit 1; }
           python3 -c "
           import hmac,os,sys
           sys.exit(0 if hmac.compare_digest(os.environ['PIPELINE_KEY'].strip(),os.environ['INPUT_KEY'].strip()) else 1)
           " || { echo "::error::Pipeline key mismatch — access denied"; exit 1; }
 
-  # ── STG detect changes at pinned SHA ───────────────────────
-  detect-stg:
-    name: Detect Changed Jobs (STG)
-    needs: [approve-stg, validate-key]
+  # ── Detect changed jobs at the resolved SHA (Staging + Prod) ──
+  detect-deploy:
+    name: Detect Changed Jobs (${{ inputs.environment }})
+    needs: [approve-deploy, validate-key]
+    if: github.event_name == 'workflow_dispatch'
     runs-on: self-hosted
+    timeout-minutes: 5
     outputs:
       jobs: ${{ steps.detect.outputs.jobs }}
 
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ needs.approve-stg.outputs.sha }}
+          ref: ${{ needs.approve-deploy.outputs.sha }}
           fetch-depth: 2
 
       - name: Detect changed jobs at SHA
@@ -213,23 +231,26 @@ jobs:
             | jq -R -s -c 'split("\n")[:-1]')
           echo "jobs=${CHANGED_JOBS:-[]}" >> "$GITHUB_OUTPUT"
 
-  # ── STG deploy: runs only after both gates pass ─────────────
-  build-stg:
-    name: Build STG — ${{ matrix.job }}
-    if: needs.detect-stg.outputs.jobs != '[]'
-    needs: [approve-stg, validate-key, detect-stg]
-    environment: stg
+  # ── Staging: build image from source ─────────────────────────
+  build-staging:
+    name: Build Staging — ${{ matrix.job }}
+    needs: [approve-deploy, validate-key, detect-deploy]
+    if: |
+      github.event_name == 'workflow_dispatch' &&
+      inputs.environment == 'staging' &&
+      needs.detect-deploy.outputs.jobs != '[]'
+    environment: staging
     runs-on: self-hosted
     timeout-minutes: 30
     strategy:
       matrix:
-        job: ${{ fromJson(needs.detect-stg.outputs.jobs) }}
+        job: ${{ fromJson(needs.detect-deploy.outputs.jobs) }}
       fail-fast: false
 
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ needs.approve-stg.outputs.sha }}
+          ref: ${{ needs.approve-deploy.outputs.sha }}
 
       - name: Detect mode + hash
         id: prep
@@ -237,7 +258,7 @@ jobs:
           JOB_DIR="docker-jobs/${{ matrix.job }}"
           if   [ -f "$JOB_DIR/Dockerfile"  ]; then MODE=manual
           elif [ -f "$JOB_DIR/config.yaml" ]; then MODE=auto
-          else echo "::error::No Dockerfile or config.yaml"; exit 1; fi
+          else echo "::error::No Dockerfile or config.yaml in $JOB_DIR"; exit 1; fi
           echo "mode=$MODE" >> "$GITHUB_OUTPUT"
           if [ "$MODE" = "auto" ]; then
             HASH=$(cat "$JOB_DIR/script.py" "$JOB_DIR/requirements.txt" "$JOB_DIR/config.yaml" | sha256sum | cut -c1-12)
@@ -274,15 +295,15 @@ jobs:
           username: admin
           password: ${{ secrets.HARBOR_TOKEN }}
 
-      - name: Build and push STG image
+      - name: Build and push Staging image
         run: |
           JOB_DIR="docker-jobs/${{ matrix.job }}"
           HASH="${{ steps.prep.outputs.hash }}"
-          IMAGE="${{ env.HARBOR_REGISTRY }}/${{ env.HARBOR_PROJECT }}/${{ matrix.job }}:stg-${HASH}"
-          IMAGE_LATEST="${{ env.HARBOR_REGISTRY }}/${{ env.HARBOR_PROJECT }}/${{ matrix.job }}:stg-latest"
+          IMAGE="${{ env.HARBOR_REGISTRY }}/${{ env.HARBOR_PROJECT }}/${{ matrix.job }}:staging-${HASH}"
+          IMAGE_LATEST="${{ env.HARBOR_REGISTRY }}/${{ env.HARBOR_PROJECT }}/${{ matrix.job }}:staging-latest"
           DFILE=$( [ "${{ steps.prep.outputs.mode }}" = "auto" ] && echo "Dockerfile.generated" || echo "Dockerfile" )
           docker build -f "$JOB_DIR/$DFILE" \
-            --label "org.opencontainers.image.revision=${{ needs.approve-stg.outputs.sha }}" \
+            --label "org.opencontainers.image.revision=${{ needs.approve-deploy.outputs.sha }}" \
             -t "$IMAGE" -t "$IMAGE_LATEST" "$JOB_DIR"
           docker push "$IMAGE"
           docker push "$IMAGE_LATEST"
@@ -290,12 +311,84 @@ jobs:
       - name: Write metadata
         run: |
           mkdir -p "docker-jobs/${{ matrix.job }}/.metadata"
-          cat > "docker-jobs/${{ matrix.job }}/.metadata/stg-last-build.json" <<EOF
-          {"job":"${{ matrix.job }}","env":"stg","hash":"${{ steps.prep.outputs.hash }}","sha":"${{ needs.approve-stg.outputs.sha }}","deployed_by":"${{ github.actor }}","deployed_at":"$(date -u +%Y-%m-%dT%H:%M:%SZ)"}
+          cat > "docker-jobs/${{ matrix.job }}/.metadata/staging-last-build.json" <<EOF
+          {"job":"${{ matrix.job }}","env":"staging","hash":"${{ steps.prep.outputs.hash }}","sha":"${{ needs.approve-deploy.outputs.sha }}","deployed_by":"${{ github.actor }}","deployed_at":"$(date -u +%Y-%m-%dT%H:%M:%SZ)"}
           EOF
 
       - name: Step summary
         run: |
-          echo "### STG Docker Job Built: ${{ matrix.job }}" >> "$GITHUB_STEP_SUMMARY"
-          echo "- **Tag:** \`:stg-${{ steps.prep.outputs.hash }}\`" >> "$GITHUB_STEP_SUMMARY"
-          echo "- **SHA:** \`${{ needs.approve-stg.outputs.sha }}\`" >> "$GITHUB_STEP_SUMMARY"
+          echo "### Staging Docker Job Built: ${{ matrix.job }}" >> "$GITHUB_STEP_SUMMARY"
+          echo "- **Tag:** \`:staging-${{ steps.prep.outputs.hash }}\`" >> "$GITHUB_STEP_SUMMARY"
+          echo "- **SHA:** \`${{ needs.approve-deploy.outputs.sha }}\`" >> "$GITHUB_STEP_SUMMARY"
+
+  # ── Prod: retag staging image (no rebuild) ────────────────────
+  promote-prod:
+    name: Promote Prod — ${{ matrix.job }}
+    needs: [approve-deploy, validate-key, detect-deploy]
+    if: |
+      github.event_name == 'workflow_dispatch' &&
+      inputs.environment == 'prod' &&
+      needs.detect-deploy.outputs.jobs != '[]'
+    environment: prod
+    runs-on: self-hosted
+    timeout-minutes: 15
+    strategy:
+      matrix:
+        job: ${{ fromJson(needs.detect-deploy.outputs.jobs) }}
+      fail-fast: false
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.approve-deploy.outputs.sha }}
+
+      - name: Compute hash (must match staging build)
+        id: prep
+        run: |
+          JOB_DIR="docker-jobs/${{ matrix.job }}"
+          if   [ -f "$JOB_DIR/Dockerfile"  ]; then MODE=manual
+          elif [ -f "$JOB_DIR/config.yaml" ]; then MODE=auto
+          else echo "::error::No Dockerfile or config.yaml in $JOB_DIR"; exit 1; fi
+          if [ "$MODE" = "auto" ]; then
+            HASH=$(cat "$JOB_DIR/script.py" "$JOB_DIR/requirements.txt" "$JOB_DIR/config.yaml" | sha256sum | cut -c1-12)
+          else
+            HASH=$(find "$JOB_DIR" -type f -exec sha256sum {} \; | sort | sha256sum | cut -c1-12)
+          fi
+          echo "hash=$HASH" >> "$GITHUB_OUTPUT"
+
+      - name: Login to Harbor
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ env.HARBOR_REGISTRY }}
+          username: admin
+          password: ${{ secrets.HARBOR_TOKEN }}
+
+      - name: Retag staging image as prod
+        run: |
+          BASE="${{ env.HARBOR_REGISTRY }}/${{ env.HARBOR_PROJECT }}/${{ matrix.job }}"
+          STAGING_TAG="staging-${{ steps.prep.outputs.hash }}"
+          PROD_TAG="prod-${{ steps.prep.outputs.hash }}"
+
+          echo "Pulling $BASE:$STAGING_TAG"
+          docker pull "$BASE:$STAGING_TAG"
+
+          docker tag "$BASE:$STAGING_TAG" "$BASE:$PROD_TAG"
+          docker tag "$BASE:$STAGING_TAG" "$BASE:prod-latest"
+
+          docker push "$BASE:$PROD_TAG"
+          docker push "$BASE:prod-latest"
+          echo "Promoted $STAGING_TAG → $PROD_TAG"
+
+      - name: Write metadata
+        run: |
+          mkdir -p "docker-jobs/${{ matrix.job }}/.metadata"
+          cat > "docker-jobs/${{ matrix.job }}/.metadata/prod-last-build.json" <<EOF
+          {"job":"${{ matrix.job }}","env":"prod","hash":"${{ steps.prep.outputs.hash }}","sha":"${{ needs.approve-deploy.outputs.sha }}","deployed_by":"${{ github.actor }}","deployed_at":"$(date -u +%Y-%m-%dT%H:%M:%SZ)"}
+          EOF
+
+      - name: Step summary
+        run: |
+          echo "### Prod Docker Job Promoted: ${{ matrix.job }}" >> "$GITHUB_STEP_SUMMARY"
+          echo "- **Tag:** \`:prod-${{ steps.prep.outputs.hash }}\`" >> "$GITHUB_STEP_SUMMARY"
+          echo "- **Promoted from:** \`:staging-${{ steps.prep.outputs.hash }}\`" >> "$GITHUB_STEP_SUMMARY"
+          echo "- **SHA:** \`${{ needs.approve-deploy.outputs.sha }}\`" >> "$GITHUB_STEP_SUMMARY"

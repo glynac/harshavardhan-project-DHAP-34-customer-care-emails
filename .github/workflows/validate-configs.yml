@@ -85,7 +85,7 @@ name: Validate Configs
 
 on:
   push:
-    branches: [main, develop]
+    branches: [main]
     paths:
       - "config/**"
       - "sql-extractor/**"
@@ -96,7 +96,7 @@ on:
       - "ruff.toml"
       - ".github/workflows/validate-configs.yml"
   pull_request:
-    branches: [main, develop]
+    branches: [main]
     types: [opened, synchronize, reopened]
     paths:
       - "config/**"
