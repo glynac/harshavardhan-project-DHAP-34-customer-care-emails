@@ -46,7 +46,7 @@ jobs:
 
   # ── DEV: free, auto on push to main ──────────────────────────
   sync-dev:
-    name: Sync to DEV MinIO
+    name: Sync to Dev MinIO
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     environment: dev
     runs-on: self-hosted
@@ -63,14 +63,14 @@ jobs:
             sudo mv /tmp/mc /usr/local/bin/mc
           fi
 
-      - name: Configure MinIO (DEV)
+      - name: Configure MinIO (Dev)
         env:
           MINIO_ENDPOINT:   ${{ secrets.MINIO_ENDPOINT }}
           MINIO_ACCESS_KEY: ${{ secrets.MINIO_ACCESS_KEY }}
           MINIO_SECRET_KEY: ${{ secrets.MINIO_SECRET_KEY }}
         run: mc alias set ${{ env.MINIO_ALIAS }} "$MINIO_ENDPOINT" "$MINIO_ACCESS_KEY" "$MINIO_SECRET_KEY"
 
-      - name: Sync configs to DEV bucket
+      - name: Sync configs to Dev bucket
         env:
           MINIO_BUCKET: ${{ secrets.MINIO_CONFIG_BUCKET || 'airflow-configs' }}
         run: |
@@ -81,7 +81,7 @@ jobs:
               ${{ env.MINIO_ALIAS }}/"$MINIO_BUCKET"/docker-jobs-configs/sql-extractor/ \
               --exclude ".gitkeep" --exclude "README.md"
           fi
-          echo "DEV sync complete."
+          echo "Dev sync complete."
           mc ls ${{ env.MINIO_ALIAS }}/"$MINIO_BUCKET"/
 
   # ── Staging/Prod gate 1: reviewer approval ────────────────────

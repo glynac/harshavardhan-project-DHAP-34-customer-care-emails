@@ -12,7 +12,7 @@ dependencies:
   datasets:
     # Subscribes to the gold parent's outlet — manager_aum's validate task emits
     # this URI on success. Silver freshness is guaranteed transitively (manager_aum
-    # only fires after its own silver subs trigger)
+    # only fires after its own silver subs trigger).
     - uri: clickhouse://edgar_gold/form_13f_manager_aum
 
 schedule_interval: dataset  # Triggered when edgar_gold.form_13f_manager_aum's validate task succeeds

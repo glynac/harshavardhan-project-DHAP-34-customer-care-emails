@@ -7,7 +7,7 @@ tests:
     severity: error
 
   - name: weights_sum_to_100
-    description: "Position weights per (cik, report_period) must sum to ~100% — deviation indicates AUM mismatch"
+    description: "Position weights per (cik, report_period) must sum to ~100%, deviation indicates AUM mismatch"
     query: "SELECT max(abs(total - 100)) < 0.01 FROM (SELECT cik, report_period, sum(position_weight_pct) AS total FROM {database}.{table} FINAL GROUP BY cik, report_period)"
     severity: error
 

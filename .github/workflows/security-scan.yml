@@ -40,9 +40,9 @@ name: Security Scan
 
 on:
   push:
-    branches: [main, develop]
+    branches: [main]
   pull_request:
-    branches: [main, develop]
+    branches: [main]
   schedule:
     # Weekly Monday 06:00 UTC — full history scan with baseline diff
     - cron: "0 6 * * 1"

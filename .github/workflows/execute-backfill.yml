@@ -55,23 +55,23 @@
 name: Backfill — E2E CI/CD Pipeline
 
 # ============================================================
-# Multi-environment deploy — DEV (free) + STG (key + reviewer)
+# Multi-environment deploy — DEV (auto) + Staging (key + reviewer)
 #
-# DEV path:  push to `develop` backfill_requests/** → execute against DEV Airflow
-# STG path:  workflow_dispatch (env=stg) → reviewer + key → execute against STG Airflow
-# PR path:   validate + dry-run only (no execution on either env)
+# DEV path:     push to `main` backfill_requests/** → execute against DEV Airflow
+# Staging path: workflow_dispatch (env=staging) → reviewer + key → execute against Staging Airflow
+# PR path:      validate + dry-run only (no execution on either env)
 #
 # AIRFLOW_URL, AIRFLOW_USERNAME, AIRFLOW_PASSWORD are GH Environment secrets.
-# STG also requires PIPELINE_KEY.
+# Staging also requires PIPELINE_KEY.
 # ============================================================
 
 on:
   push:
-    branches: [develop]
+    branches: [main]
     paths:
       - "backfill_requests/*.yaml"
   pull_request:
-    branches: [main, develop]
+    branches: [main]
     types: [opened, synchronize, reopened]
     paths:
       - "backfill_requests/**"
@@ -81,12 +81,12 @@ on:
         description: 'Target environment'
         required: true
         type: choice
-        options: [dev, stg]
+        options: [dev, staging]
       commit_sha:
-        description: 'Exact main SHA to deploy (STG only — leave blank for HEAD)'
+        description: 'Exact main SHA to deploy (staging only — leave blank for HEAD)'
         required: false
       pipeline_key:
-        description: 'STG pipeline key (from 1Password — required only for stg)'
+        description: 'Staging pipeline key (from 1Password — required only for staging)'
         required: false
 
 concurrency:
@@ -106,18 +106,18 @@ env:
   PIP_CACHE: /tmp/pip-cache-dag-configs
 
 # =============================================================================
-# STG GATE JOBS — approve-stg + validate-key
-# Only run on workflow_dispatch with environment=stg
+# STAGING GATE JOBS — approve-staging + validate-key
+# Only run on workflow_dispatch with environment=staging
 # All downstream jobs (detect → test → validate → dry-run → execute) depend on
-# gate-passed output so STG execution is fully blocked without both gates.
+# gate-passed output so staging execution is fully blocked without both gates.
 # =============================================================================
 jobs:
 
-  # ── STG gate 1: reviewer approval ────────────────────────────────────────
+  # ── Staging gate 1: reviewer approval ────────────────────────────────────
   approve-stg:
-    name: "STG Gate 1 — Reviewer Approval"
-    if: github.event_name == 'workflow_dispatch' && github.event.inputs.environment == 'stg'
-    environment: stg
+    name: "Staging Gate 1 — Reviewer Approval"
+    if: github.event_name == 'workflow_dispatch' && github.event.inputs.environment == 'staging'
+    environment: staging
     runs-on: self-hosted
     timeout-minutes: 60
     outputs:
@@ -144,12 +144,12 @@ jobs:
             echo "sha_short=$(echo ${{ github.sha }} | cut -c1-7)" >> "$GITHUB_OUTPUT"
           fi
 
-  # ── STG gate 2: pipeline key check ───────────────────────────────────────
+  # ── Staging gate 2: pipeline key check ───────────────────────────────────
   validate-key:
-    name: "STG Gate 2 — Pipeline Key"
-    if: github.event_name == 'workflow_dispatch' && github.event.inputs.environment == 'stg'
+    name: "Staging Gate 2 — Pipeline Key"
+    if: github.event_name == 'workflow_dispatch' && github.event.inputs.environment == 'staging'
     needs: approve-stg
-    environment: stg
+    environment: staging
     runs-on: self-hosted
     timeout-minutes: 5
 
@@ -175,7 +175,7 @@ jobs:
     timeout-minutes: 5
     # For STG: must wait for both gates before detecting/executing
     needs: >-
-      ${{ (github.event_name == 'workflow_dispatch' && github.event.inputs.environment == 'stg')
+      ${{ (github.event_name == 'workflow_dispatch' && github.event.inputs.environment == 'staging')
           && fromJSON('["approve-stg","validate-key"]') || fromJSON('[]') }}
     outputs:
       backfill_files: ${{ steps.detect.outputs.files }}
@@ -976,8 +976,8 @@ jobs:
     # STG: use stg environment to get STG-scoped AIRFLOW_URL/credentials
     # DEV: use dev environment
     environment: >-
-      ${{ (github.event_name == 'workflow_dispatch' && github.event.inputs.environment == 'stg')
-          && 'stg' || 'dev' }}
+      ${{ (github.event_name == 'workflow_dispatch' && github.event.inputs.environment == 'staging')
+          && 'staging' || 'dev' }}
     needs: [detect-backfill, unit-test-backfill, integrity-test-backfill, validate-backfill, dry-run-backfill]
     if: |
       needs.detect-backfill.outputs.has_files == 'true' &&

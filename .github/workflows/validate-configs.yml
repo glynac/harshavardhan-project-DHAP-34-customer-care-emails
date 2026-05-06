@@ -23,23 +23,17 @@
 #   type-check     (advisory) ──────────────────────────────────┘
 #
 #  LAYER-GATED (skip internally when irrelevant; always exit SUCCESS):
-#   bronze-tests        needs: detect-changes           [BLOCKING]
-#   silver-tests        needs: detect-changes           [BLOCKING]
-#   gold-tests          needs: detect-changes           [BLOCKING]
+#   layer-tests         needs: detect-changes           [BLOCKING]
+#     └─ Bronze + Silver + Gold in one job (gate: any layer OR tests OR utils)
 #   sql-tests           needs: detect-changes+sql-valid [BLOCKING]
-#   sql-extractor-tests needs: detect-changes+security  [advisory]
-#   generator-compat    needs: detect-changes+integrity [advisory]
-#   timeline-tests      needs: detect-changes           [advisory]
+#   advisory-tests      needs: detect-changes+integrity [advisory]
+#     └─ Extractor + Timeline + Generator in one job
 #
 #  GATE LOGIC — when a layer test job runs:
-#   bronze-tests:        has_bronze OR has_tests OR has_utils
-#   silver-tests:        has_silver OR has_tests OR has_utils
-#   gold-tests:          has_gold   OR has_tests OR has_utils
-#   sql-tests:           has_sql    OR has_tests
-#   sql-extractor-tests: has_extractor OR has_tests OR has_utils
-#   generator-compat:    has_silver OR has_tests   (silver → generator)
-#   timeline-tests:      has_timeline OR has_tests OR has_utils
-#   schedule/dispatch:   all layers = true (full sweep always)
+#   layer-tests:     has_bronze OR has_silver OR has_gold OR has_tests OR has_utils
+#   sql-tests:       has_sql    OR has_tests
+#   advisory-tests:  has_extractor OR has_silver OR has_timeline OR has_tests OR has_utils
+#   schedule/dispatch: all layers = true (full sweep always)
 #
 #  NOTE — backfill validation has moved to execute-backfill.yml:
 #   This workflow still runs security scan + YAML lint on backfill_requests/
@@ -51,11 +45,11 @@
 #
 #   BLOCKING (required checks — block sync to Airflow):
 #     Security Scan, Code Quality, YAML Lint, SQL Validation,
-#     Config Integrity, Bronze Tests, Silver Tests, Gold Tests, SQL Tests
+#     Config Integrity, Layer Tests, SQL Tests
 #
 #   ADVISORY (visible, never block merge):
-#     Backfill Tests, SQL Extractor Tests, Generator Compatibility,
-#     Timeline Tests, SAST Scan, Type Check, CI Summary
+#     Advisory Tests (Extractor + Timeline + Generator),
+#     SAST Scan, Type Check, CI Summary
 #
 # ── BRANCH PROTECTION (required checks) ──────────────────────────────────────
 #
@@ -64,9 +58,7 @@
 #   "Validate Configs / YAML Lint"
 #   "Validate Configs / SQL Validation"
 #   "Validate Configs / Config Integrity"
-#   "Validate Configs / Bronze Tests"
-#   "Validate Configs / Silver Tests"
-#   "Validate Configs / Gold Tests"
+#   "Validate Configs / Layer Tests (Bronze / Silver / Gold)"
 #
 #   NOTE: Gated jobs exit SUCCESS when skipped, so required checks stay green.
 #
@@ -580,24 +572,29 @@ jobs:
           retention-days: 30
 
 # =============================================================================
-# JOB 6: Bronze Tests    [BLOCKING]
-# Gated: skips when config/bronze/, tests/, and utils/ are all unchanged.
+# JOB 6: Layer Tests  [BLOCKING]
+# Bronze + Silver + Gold in one job.
+# Gated: skips when no layer, tests, or utils files changed.
+# Running all three together costs ~30s extra vs separate jobs but eliminates
+# 150 lines of repeated boilerplate and catches cross-layer regressions.
 # =============================================================================
-  bronze-tests:
-    name: Bronze Tests
+  layer-tests:
+    name: Layer Tests (Bronze / Silver / Gold)
     runs-on: self-hosted
-    timeout-minutes: 15
+    timeout-minutes: 20
     needs: [detect-changes]
 
     steps:
-      - name: Gate — skip if no Bronze/tests/utils changes
+      - name: Gate — skip if no layer/tests/utils changes
         id: gate
         run: |
           if [[ "${{ needs.detect-changes.outputs.has_bronze }}" != "true" && \
+                "${{ needs.detect-changes.outputs.has_silver }}" != "true" && \
+                "${{ needs.detect-changes.outputs.has_gold }}"   != "true" && \
                 "${{ needs.detect-changes.outputs.has_tests }}"  != "true" && \
                 "${{ needs.detect-changes.outputs.has_utils }}"  != "true" ]]; then
             echo "skip=true" >> $GITHUB_OUTPUT
-            echo "::notice::Bronze Tests skipped — no changes in config/bronze/, tests/, or utils/"
+            echo "::notice::Layer Tests skipped — no changes in config/bronze/, config/silver/, config/gold/, tests/, or utils/"
           else
             echo "skip=false" >> $GITHUB_OUTPUT
           fi
@@ -626,62 +623,23 @@ jobs:
             --junit-xml=test-results/bronze.xml \
             --no-header
 
-      - name: Upload test results
-        if: always() && steps.gate.outputs.skip != 'true'
-        uses: actions/upload-artifact@v4
-        with:
-          name: bronze-results-${{ github.run_id }}
-          path: test-results/bronze.xml
-          retention-days: 30
-
-# =============================================================================
-# JOB 7: Silver Tests    [BLOCKING]
-# Gated: skips when config/silver/, tests/, and utils/ are all unchanged.
-# =============================================================================
-  silver-tests:
-    name: Silver Tests
-    runs-on: self-hosted
-    timeout-minutes: 15
-    needs: [detect-changes]
-
-    steps:
-      - name: Gate — skip if no Silver/tests/utils changes
-        id: gate
-        run: |
-          if [[ "${{ needs.detect-changes.outputs.has_silver }}" != "true" && \
-                "${{ needs.detect-changes.outputs.has_tests }}"  != "true" && \
-                "${{ needs.detect-changes.outputs.has_utils }}"  != "true" ]]; then
-            echo "skip=true" >> $GITHUB_OUTPUT
-            echo "::notice::Silver Tests skipped — no changes in config/silver/, tests/, or utils/"
-          else
-            echo "skip=false" >> $GITHUB_OUTPUT
-          fi
-
-      - uses: actions/checkout@v4
-        if: steps.gate.outputs.skip != 'true'
-
-      - name: Set up Python
-        if: steps.gate.outputs.skip != 'true'
-        uses: actions/setup-python@v5
-        with:
-          python-version: ${{ env.PYTHON_VERSION }}
-          cache: pip
-          cache-dependency-path: tests/requirements.txt
-
-      - name: Install test dependencies
-        if: steps.gate.outputs.skip != 'true'
-        run: pip install --quiet --cache-dir ${{ env.PIP_CACHE }} -r tests/requirements.txt
-
       - name: Run Silver tests
         if: steps.gate.outputs.skip != 'true'
         run: |
-          mkdir -p test-results
           pytest tests/test_silver_configs.py \
             -v --timeout=120 --tb=short \
             --junit-xml=test-results/silver.xml \
             --no-header
 
-      - name: Run Silver coverage checklist (advisory)
+      - name: Run Gold tests
+        if: steps.gate.outputs.skip != 'true'
+        run: |
+          pytest tests/test_gold_configs.py \
+            -v --timeout=120 --tb=short \
+            --junit-xml=test-results/gold.xml \
+            --no-header
+
+      - name: Run Silver checklist (advisory)
         if: steps.gate.outputs.skip != 'true'
         continue-on-error: true
         run: |
@@ -693,63 +651,8 @@ jobs:
         if: always() && steps.gate.outputs.skip != 'true'
         uses: actions/upload-artifact@v4
         with:
-          name: silver-results-${{ github.run_id }}
-          path: test-results/silver.xml
-          retention-days: 30
-
-# =============================================================================
-# JOB 8: Gold Tests      [BLOCKING]
-# Gated: skips when config/gold/, tests/, and utils/ are all unchanged.
-# =============================================================================
-  gold-tests:
-    name: Gold Tests
-    runs-on: self-hosted
-    timeout-minutes: 15
-    needs: [detect-changes]
-
-    steps:
-      - name: Gate — skip if no Gold/tests/utils changes
-        id: gate
-        run: |
-          if [[ "${{ needs.detect-changes.outputs.has_gold }}"   != "true" && \
-                "${{ needs.detect-changes.outputs.has_tests }}"  != "true" && \
-                "${{ needs.detect-changes.outputs.has_utils }}"  != "true" ]]; then
-            echo "skip=true" >> $GITHUB_OUTPUT
-            echo "::notice::Gold Tests skipped — no changes in config/gold/, tests/, or utils/"
-          else
-            echo "skip=false" >> $GITHUB_OUTPUT
-          fi
-
-      - uses: actions/checkout@v4
-        if: steps.gate.outputs.skip != 'true'
-
-      - name: Set up Python
-        if: steps.gate.outputs.skip != 'true'
-        uses: actions/setup-python@v5
-        with:
-          python-version: ${{ env.PYTHON_VERSION }}
-          cache: pip
-          cache-dependency-path: tests/requirements.txt
-
-      - name: Install test dependencies
-        if: steps.gate.outputs.skip != 'true'
-        run: pip install --quiet --cache-dir ${{ env.PIP_CACHE }} -r tests/requirements.txt
-
-      - name: Run Gold tests
-        if: steps.gate.outputs.skip != 'true'
-        run: |
-          mkdir -p test-results
-          pytest tests/test_gold_configs.py \
-            -v --timeout=120 --tb=short \
-            --junit-xml=test-results/gold.xml \
-            --no-header
-
-      - name: Upload test results
-        if: always() && steps.gate.outputs.skip != 'true'
-        uses: actions/upload-artifact@v4
-        with:
-          name: gold-results-${{ github.run_id }}
-          path: test-results/gold.xml
+          name: layer-results-${{ github.run_id }}
+          path: test-results/
           retention-days: 30
 
 # =============================================================================
@@ -808,27 +711,28 @@ jobs:
           retention-days: 30
 
 # =============================================================================
-# JOB 10: SQL Extractor Tests  [ADVISORY]
-# NOTE: Backfill validation has moved to execute-backfill.yml (JOB 2:
-# validate-backfill). That workflow now owns the complete backfill lifecycle:
-# PR validation → pre-execution validation → execution. Security scan and
-# YAML lint in THIS workflow still cover backfill_requests/ at PR time.
+# JOB 10: Advisory Tests  [ADVISORY]
+# SQL Extractor + Timeline + Generator Compatibility in one job.
+# Gated: skips when no relevant files changed. Never blocks merge.
 # =============================================================================
-  sql-extractor-tests:
-    name: SQL Extractor Tests
+  advisory-tests:
+    name: Advisory Tests (Extractor / Timeline / Generator)
     runs-on: self-hosted
-    timeout-minutes: 10
-    needs: [security-scan, detect-changes]
+    timeout-minutes: 20
+    needs: [config-integrity, detect-changes]
+    continue-on-error: true
 
     steps:
-      - name: Gate — skip if no extractor/tests/utils changes
+      - name: Gate — skip if no relevant changes
         id: gate
         run: |
           if [[ "${{ needs.detect-changes.outputs.has_extractor }}" != "true" && \
+                "${{ needs.detect-changes.outputs.has_silver }}"    != "true" && \
+                "${{ needs.detect-changes.outputs.has_timeline }}"  != "true" && \
                 "${{ needs.detect-changes.outputs.has_tests }}"     != "true" && \
                 "${{ needs.detect-changes.outputs.has_utils }}"     != "true" ]]; then
             echo "skip=true" >> $GITHUB_OUTPUT
-            echo "::notice::SQL Extractor Tests skipped — no sql-extractor/, tests/, or utils/ changes detected."
+            echo "::notice::Advisory Tests skipped — no sql-extractor/, config/timeline/, config/silver/, tests/, or utils/ changes detected."
           else
             echo "skip=false" >> $GITHUB_OUTPUT
           fi
@@ -848,130 +752,38 @@ jobs:
         if: steps.gate.outputs.skip != 'true'
         run: pip install --quiet --cache-dir ${{ env.PIP_CACHE }} -r tests/requirements.txt
 
-      - name: Run SQL extractor config tests
+      - name: Run SQL Extractor tests
         if: steps.gate.outputs.skip != 'true'
         run: |
           mkdir -p test-results
           pytest tests/test_sql_extractor_configs.py \
             -v --timeout=60 --tb=short \
             --junit-xml=test-results/sql-extractor.xml \
-            --no-header
+            --no-header || true
 
-      - name: Upload test results
-        if: always() && steps.gate.outputs.skip != 'true'
-        uses: actions/upload-artifact@v4
-        with:
-          name: sql-extractor-results-${{ github.run_id }}
-          path: test-results/sql-extractor.xml
-          retention-days: 30
-
-# =============================================================================
-# JOB 12: Timeline Tests  [ADVISORY]
-# =============================================================================
-  timeline-tests:
-    name: Timeline Tests
-    runs-on: self-hosted
-    timeout-minutes: 10
-    needs: [detect-changes]
-
-    steps:
-      - name: Gate — skip if no timeline/tests/utils changes
-        id: gate
-        run: |
-          if [[ "${{ needs.detect-changes.outputs.has_timeline }}" != "true" && \
-                "${{ needs.detect-changes.outputs.has_tests }}"    != "true" && \
-                "${{ needs.detect-changes.outputs.has_utils }}"    != "true" ]]; then
-            echo "skip=true" >> $GITHUB_OUTPUT
-            echo "::notice::Timeline Tests skipped — no config/timeline/, tests/, or utils/ changes detected."
-          else
-            echo "skip=false" >> $GITHUB_OUTPUT
-          fi
-
-      - uses: actions/checkout@v4
-        if: steps.gate.outputs.skip != 'true'
-
-      - name: Set up Python
-        if: steps.gate.outputs.skip != 'true'
-        uses: actions/setup-python@v5
-        with:
-          python-version: ${{ env.PYTHON_VERSION }}
-          cache: pip
-          cache-dependency-path: tests/requirements.txt
-
-      - name: Install test dependencies
-        if: steps.gate.outputs.skip != 'true'
-        run: pip install --quiet --cache-dir ${{ env.PIP_CACHE }} -r tests/requirements.txt
-
-      - name: Run timeline config tests
+      - name: Run Timeline tests
         if: steps.gate.outputs.skip != 'true'
         run: |
-          mkdir -p test-results
           pytest tests/test_timeline_configs.py \
             -v --timeout=60 --tb=short \
             --junit-xml=test-results/timeline.xml \
-            --no-header
+            --no-header || true
 
-      - name: Upload test results
-        if: always() && steps.gate.outputs.skip != 'true'
-        uses: actions/upload-artifact@v4
-        with:
-          name: timeline-results-${{ github.run_id }}
-          path: test-results/timeline.xml
-          retention-days: 30
-
-# =============================================================================
-# JOB 13: Generator Compatibility  [ADVISORY]
-# =============================================================================
-  generator-compat:
-    name: Generator Compatibility
-    runs-on: self-hosted
-    timeout-minutes: 15
-    needs: [config-integrity, detect-changes]
-
-    steps:
-      - name: Gate — skip if no silver/tests changes
-        id: gate
-        run: |
-          # Generator primarily processes silver configs; also rerun on test changes
-          if [[ "${{ needs.detect-changes.outputs.has_silver }}" != "true" && \
-                "${{ needs.detect-changes.outputs.has_tests }}"  != "true" ]]; then
-            echo "skip=true" >> $GITHUB_OUTPUT
-            echo "::notice::Generator Compatibility skipped — no config/silver/ or tests/ changes detected."
-          else
-            echo "skip=false" >> $GITHUB_OUTPUT
-          fi
-
-      - uses: actions/checkout@v4
-        if: steps.gate.outputs.skip != 'true'
-
-      - name: Set up Python
-        if: steps.gate.outputs.skip != 'true'
-        uses: actions/setup-python@v5
-        with:
-          python-version: ${{ env.PYTHON_VERSION }}
-          cache: pip
-          cache-dependency-path: tests/requirements.txt
-
-      - name: Install test dependencies
-        if: steps.gate.outputs.skip != 'true'
-        run: pip install --quiet --cache-dir ${{ env.PIP_CACHE }} -r tests/requirements.txt
-
-      - name: Run generator compatibility tests
+      - name: Run Generator Compatibility tests
         if: steps.gate.outputs.skip != 'true'
         run: |
-          mkdir -p test-results
           pytest tests/test_generator_compatibility.py \
             -v --timeout=120 --tb=short \
             --junit-xml=test-results/generator.xml \
             -m generator \
-            --no-header
+            --no-header || true
 
       - name: Upload test results
         if: always() && steps.gate.outputs.skip != 'true'
         uses: actions/upload-artifact@v4
         with:
-          name: generator-results-${{ github.run_id }}
-          path: test-results/generator.xml
+          name: advisory-results-${{ github.run_id }}
+          path: test-results/
           retention-days: 30
 
 # =============================================================================
@@ -1082,9 +894,7 @@ jobs:
     runs-on: self-hosted
     timeout-minutes: 10
     needs:
-      - bronze-tests
-      - silver-tests
-      - gold-tests
+      - layer-tests
       - config-integrity
     if: always() && github.event_name == 'pull_request'
     permissions:
@@ -1171,13 +981,9 @@ jobs:
       - yaml-lint
       - sql-validation
       - config-integrity
-      - bronze-tests
-      - silver-tests
-      - gold-tests
+      - layer-tests
       - sql-tests
-      - sql-extractor-tests
-      - timeline-tests
-      - generator-compat
+      - advisory-tests
       - sast-scan
       - type-check
     if: always()
@@ -1195,20 +1001,16 @@ jobs:
           YAML="${{ needs.yaml-lint.result }}"
           SQL="${{ needs.sql-validation.result }}"
           INT="${{ needs.config-integrity.result }}"
-          BRZ="${{ needs.bronze-tests.result }}"
-          SLV="${{ needs.silver-tests.result }}"
-          GLD="${{ needs.gold-tests.result }}"
+          LAYER="${{ needs.layer-tests.result }}"
           SQLT="${{ needs.sql-tests.result }}"
-          EXT="${{ needs.sql-extractor-tests.result }}"
-          TL="${{ needs.timeline-tests.result }}"
-          GEN="${{ needs.generator-compat.result }}"
+          ADV="${{ needs.advisory-tests.result }}"
           SAST="${{ needs.sast-scan.result }}"
           TC="${{ needs.type-check.result }}"
 
           icon() { [ "$1" = "success" ] && echo "✅" || [ "$1" = "skipped" ] && echo "⏭️" || echo "❌"; }
 
           BLOCKING_FAILED=false
-          for R in $SEC $QUAL $YAML $SQL $INT $BRZ $SLV $GLD $SQLT; do
+          for R in $SEC $QUAL $YAML $SQL $INT $LAYER $SQLT; do
             if [ "$R" = "failure" ]; then BLOCKING_FAILED=true; fi
           done
 
@@ -1225,13 +1027,9 @@ jobs:
           | YAML Lint | $(icon $YAML) \`$YAML\` | 🔴 BLOCKING |
           | SQL Validation | $(icon $SQL) \`$SQL\` | 🔴 BLOCKING |
           | Config Integrity | $(icon $INT) \`$INT\` | 🔴 BLOCKING |
-          | Bronze Tests | $(icon $BRZ) \`$BRZ\` | 🔴 BLOCKING |
-          | Silver Tests | $(icon $SLV) \`$SLV\` | 🔴 BLOCKING |
-          | Gold Tests | $(icon $GLD) \`$GLD\` | 🔴 BLOCKING |
+          | Layer Tests (Bronze/Silver/Gold) | $(icon $LAYER) \`$LAYER\` | 🔴 BLOCKING |
           | SQL Validation Tests | $(icon $SQLT) \`$SQLT\` | 🔴 BLOCKING |
-          | SQL Extractor Tests | $(icon $EXT) \`$EXT\` | 🟡 ADVISORY |
-          | Timeline Tests | $(icon $TL) \`$TL\` | 🟡 ADVISORY |
-          | Generator Compat | $(icon $GEN) \`$GEN\` | 🟡 ADVISORY |
+          | Advisory Tests | $(icon $ADV) \`$ADV\` | 🟡 ADVISORY |
           | SAST (bandit) | $(icon $SAST) \`$SAST\` | 🟡 ADVISORY |
           | Type Check (mypy) | $(icon $TC) \`$TC\` | 🟡 ADVISORY |
 

@@ -104,5 +104,3 @@ validation:
   checks:
     - name: weights_sum_to_100
       query: "SELECT max(abs(total - 100)) < 0.01 FROM (SELECT cik, report_period, sum(position_weight_pct) AS total FROM {database}.{table} GROUP BY cik, report_period)"
-
-# multi env
