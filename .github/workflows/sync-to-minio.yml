@@ -1,9 +1,9 @@
 name: Sync Configs to MinIO
 
 # ============================================================
-# Multi-environment deploy — DEV (auto) + Staging + Prod (gated)
+# Multi-environment deploy — Dev (auto) + Staging + Prod (gated)
 #
-# DEV path:     push to `main` → auto-sync to DEV MinIO
+# Dev path:     push to `main` → auto-sync to Dev MinIO
 # Staging path: workflow_dispatch environment=staging
 #               → reviewer approves (GH Env) → HMAC key → sync
 # Prod path:    workflow_dispatch environment=prod + pinned SHA
