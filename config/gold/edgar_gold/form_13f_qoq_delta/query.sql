@@ -51,10 +51,11 @@ WITH latest_filings AS (
     GROUP BY cik, report_period
 ),
 
-latest_holdings AS (
-    -- Amendment-resolved holdings: one row per (cik, cusip, report_period).
-    -- Explicit aliases prevent inner qualifier (h.) from leaking through to
-    -- outer CTEs under the new analyzer.
+-- Pre-enriched holdings: amendment-resolved + position_weight pre-joined ONCE.
+-- This is the key memory optimization vs the previous version, which joined
+-- form_13f_position_weights TWICE per branch (4 hash tables total). Now it's
+-- joined once and reused via this CTE.
+enriched_holdings AS (
     SELECT
         h.cik           AS cik,
         h.manager_name  AS manager_name,
@@ -63,12 +64,17 @@ latest_holdings AS (
         h.issuer        AS issuer,
         h.ticker        AS ticker,
         h.value_usd     AS value_usd,
-        h.shares        AS shares
+        h.shares        AS shares,
+        COALESCE(pw.position_weight_pct, 0.0) AS position_weight_pct
     FROM edgar_silver.form_13f_holdings h
     INNER JOIN latest_filings lf
         ON  h.cik           = lf.cik
         AND h.report_period = lf.report_period
         AND h.accession_no  = lf.latest_accession_no
+    LEFT JOIN edgar_gold.form_13f_position_weights pw
+        ON  pw.cik           = h.cik
+        AND pw.report_period = h.report_period
+        AND pw.cusip         = h.cusip
     WHERE h.value_usd > 0
       AND h.cusip IS NOT NULL
       AND h.cusip != ''
@@ -83,7 +89,7 @@ cik_periods AS (
         lagInFrame(toNullable(report_period), 1, NULL)
             OVER (PARTITION BY cik ORDER BY report_period) AS prev_period
     FROM (
-        SELECT DISTINCT cik, report_period FROM latest_holdings
+        SELECT DISTINCT cik, report_period FROM enriched_holdings
     )
 ),
 
@@ -109,42 +115,31 @@ continuing_and_new AS (
         toUInt8(prev.value_usd IS NULL)                         AS is_new,
         toUInt8(0)                                              AS is_exited,
 
-        -- Weight enrichment from form_13f_position_weights
-        COALESCE(pw_curr.position_weight_pct, 0.0)              AS position_weight_pct,
-        pw_prev.position_weight_pct                             AS prev_position_weight_pct,
+        -- Weights come directly from the pre-enriched CTE — no extra join needed
+        curr.position_weight_pct                                AS position_weight_pct,
+        prev.position_weight_pct                                AS prev_position_weight_pct,
         round(
-            COALESCE(pw_curr.position_weight_pct, 0.0)
-            - COALESCE(pw_prev.position_weight_pct, 0.0),
+            curr.position_weight_pct - COALESCE(prev.position_weight_pct, 0.0),
             6
         )                                                       AS weight_delta,
 
         now()                                                   AS _computed_at,
         '{{ ds }}'                                              AS _execution_date
 
-    FROM latest_holdings curr
+    FROM enriched_holdings curr
     INNER JOIN cik_periods cp
         ON  curr.cik           = cp.cik
         AND curr.report_period = cp.report_period
-    LEFT JOIN latest_holdings prev
+    LEFT JOIN enriched_holdings prev
         ON  prev.cik           = curr.cik
         AND prev.cusip         = curr.cusip
         AND prev.report_period = cp.prev_period
-    -- Current quarter weight
-    LEFT JOIN edgar_gold.form_13f_position_weights pw_curr
-        ON  pw_curr.cik          = curr.cik
-        AND pw_curr.report_period = curr.report_period
-        AND pw_curr.cusip         = curr.cusip
-    -- Prior quarter weight
-    LEFT JOIN edgar_gold.form_13f_position_weights pw_prev
-        ON  pw_prev.cik          = curr.cik
-        AND pw_prev.report_period = cp.prev_period
-        AND pw_prev.cusip         = curr.cusip
 ),
 
 -- ── Case 3: exited (in prev quarter, absent in current) ──────────────────────
--- Implemented as LEFT JOIN ... WHERE curr.cik IS NULL (anti-join idiom).
--- cp.prev_period is non-NULL on the joined row, so first-observed quarters
--- are naturally excluded.
+-- LEFT ANTI JOIN short-circuits on first match — more memory-efficient than
+-- LEFT JOIN + WHERE IS NULL because the matched rows are dropped immediately
+-- rather than materialized and then filtered.
 exited AS (
     SELECT
         prev.cik                                                AS cik,
@@ -166,29 +161,21 @@ exited AS (
         toUInt8(0)                                              AS is_new,
         toUInt8(1)                                              AS is_exited,
 
-        -- Exited position: current weight is 0, prev weight from prior quarter
         toFloat64(0.0)                                          AS position_weight_pct,
-        pw_prev.position_weight_pct                             AS prev_position_weight_pct,
-        round(0.0 - COALESCE(pw_prev.position_weight_pct, 0.0), 6)
-                                                                AS weight_delta,
+        prev.position_weight_pct                                AS prev_position_weight_pct,
+        round(0.0 - prev.position_weight_pct, 6)                AS weight_delta,
 
         now()                                                   AS _computed_at,
         '{{ ds }}'                                              AS _execution_date
 
-    FROM latest_holdings prev
+    FROM enriched_holdings prev
     INNER JOIN cik_periods cp
         ON  prev.cik           = cp.cik
         AND prev.report_period = cp.prev_period
-    LEFT JOIN latest_holdings curr
+    LEFT ANTI JOIN enriched_holdings curr
         ON  curr.cik           = prev.cik
         AND curr.cusip         = prev.cusip
         AND curr.report_period = cp.report_period
-    -- Prior quarter weight only — position no longer exists in current
-    LEFT JOIN edgar_gold.form_13f_position_weights pw_prev
-        ON  pw_prev.cik          = prev.cik
-        AND pw_prev.report_period = cp.prev_period
-        AND pw_prev.cusip         = prev.cusip
-    WHERE curr.cik IS NULL
 )
 
 -- Terminal dedup over the union: defense-in-depth ensures the natural key
@@ -204,3 +191,10 @@ QUALIFY ROW_NUMBER() OVER (
     PARTITION BY cik, report_period, cusip, is_exited
     ORDER BY _computed_at DESC
 ) = 1
+SETTINGS
+    -- grace_hash spills hash tables to disk when memory pressure rises,
+    -- preventing OOM at the cost of some I/O. Safer than parallel_hash for
+    -- large self-joins on multi-quarter histories.
+    join_algorithm = 'grace_hash',
+    max_bytes_in_join = 17179869184,    -- 16 GiB per join
+    max_memory_usage = 34359738368      -- 32 GiB total query memory
