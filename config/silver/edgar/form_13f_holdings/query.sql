@@ -59,12 +59,12 @@ WHERE accession_no IS NOT NULL
   AND accession_no != ''
   AND cik IS NOT NULL
   AND cik != ''
+-- Natural key matches schema ORDER BY: (report_period, cik, accession_no, cusip, put_call).
+-- put_call distinguishes shares vs put options vs call options on the same CUSIP
+-- within a single filing — without it, a manager holding both AAPL puts and AAPL
+-- calls would have one of those positions silently deduped away.
+-- ingested_at DESC keeps the latest ingestion when raw has re-runs.
 QUALIFY ROW_NUMBER() OVER (
-    PARTITION BY
-        accession_no, cik, manager_name, report_period, form_type, is_amendment, amendment_no, filed_at, amends_accession,
-        cusip, issuer, ticker, share_class, value_usd, shares, holding_type, put_call, investment_discretion,
-        voting_sole, voting_shared, voting_none,
-        figi, composite_figi, share_class_figi, figi_name, figi_ticker, figi_exch_code,
-        security_type, security_type2, market_sector, security_description
+    PARTITION BY report_period, cik, accession_no, cusip, put_call
     ORDER BY ingested_at DESC
 ) = 1

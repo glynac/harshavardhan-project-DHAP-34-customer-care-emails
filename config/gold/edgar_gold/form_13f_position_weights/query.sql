@@ -86,8 +86,10 @@ FROM (
     GROUP BY h.cik, h.report_period, h.cusip
 )
 -- Terminal dedup: defense-in-depth against any duplicate that slipped past
--- the GROUP BY. Picks the row with the largest position weight
+-- the GROUP BY. Picks the row with the largest position weight — if a
+-- duplicate ever appears it represents an over-counted weight, so keeping
+-- the larger value is conservative for downstream concentration metrics.
 QUALIFY ROW_NUMBER() OVER (
     PARTITION BY cik, report_period, cusip
-    ORDER BY _computed_at DESC
+    ORDER BY position_weight_pct DESC
 ) = 1

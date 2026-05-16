@@ -29,11 +29,16 @@ clickhouse:
   engine_params:
     version_column: _loaded_at
   partition_by: toYYYYMM(report_period)
+  # put_call included so puts, calls, and shares on the same CUSIP within the
+  # same filing remain distinct rows. Without it, ReplacingMergeTree would
+  # silently collapse them (e.g. a manager holding both AAPL puts and AAPL
+  # calls would lose one option position).
   order_by:
     - report_period
     - cik
     - accession_no
     - cusip
+    - put_call
   primary_key:
     - accession_no
     - cusip
