@@ -38,7 +38,7 @@ task:
     enabled: true
     strategy: partition_based
     partition_column: report_period
-    lookback_days: 1095
+    lookback_days: 90
   execution:
     mode: insert_overwrite
     batch_size: 100000
