@@ -200,21 +200,46 @@ SETTINGS
     max_memory_usage = 34359738368,     -- 32 GiB query budget (effectively capped by the
                                         -- ClickHouse server's lower total memory limit)
 
-    -- Spill sort + GROUP BY intermediates to disk when the accumulator exceeds
-    -- 1 GiB. The ClickHouse server's total memory cap is currently ~4.5 GiB,
-    -- well below this query's working set during MergingSortedTransform on:
-    --   - the terminal QUALIFY ROW_NUMBER() window  (line ~190)
-    --   - the lagInFrame in the cik_periods CTE     (line ~89)
-    --   - the UNION ALL merge of continuing_and_new + exited
-    --   - the GROUP BY cik, report_period in latest_filings CTE
-    -- Without external spilling the query OOMs the whole server (observed:
-    -- "memory limit exceeded: would use 4.39 GiB" during MergingSortedTransform).
+    -- ── Round 1 stopgap (kept): spill sort + GROUP BY intermediates to disk ─
+    -- ``max_bytes_before_external_sort`` controls the SORT phase, paging the
+    -- accumulator to temp files when it exceeds 1 GiB. This part works.
     --
-    -- Trade-off: spilling adds disk I/O so the query is slower, but it
-    -- completes on current infra without OOMing other concurrent queries.
-    -- Stopgap until either:
-    --   (a) the query is rewritten to incremental materialization (compute one
-    --       quarter's delta per run instead of recomputing full history), or
-    --   (b) ClickHouse memory is scaled vertically.
+    -- WHAT IT DOESN'T FIX: the final MERGE phase of ``MergingSortedTransform``
+    -- (merging all spilled temp files into the final sorted output) happens
+    -- in memory regardless of these settings. With the server total memory
+    -- cap at ~4.5 GiB, the merge phase still OOMs even after sort spilling.
+    -- See the Round 2 settings below for that.
+    --
+    -- Kept here because spilling the sort phase still reduces overall
+    -- pressure and is harmless — just insufficient on its own.
     max_bytes_before_external_sort = 1073741824,        -- 1 GiB
-    max_bytes_before_external_group_by = 1073741824     -- 1 GiB
+    max_bytes_before_external_group_by = 1073741824,    -- 1 GiB
+
+    -- ── Round 2 stopgap: reduce parallelism + block sizes ──────────────────
+    -- The OOM observed AFTER Round 1 was deep inside
+    -- ``MergingSortedAlgorithm::insertRows`` during the INSERT pipeline's
+    -- own sort+merge before writing to the ReplacingMergeTree. That merge
+    -- can't spill, so the only knob is "make it use less memory at once":
+    --
+    --   - max_insert_threads = 1 : single-threaded INSERT pipeline (was N)
+    --   - max_threads = 2        : cap overall query parallelism
+    --   - max_block_size = 8192  : 8x smaller than default 65536, so each
+    --                              merge step holds 8x less data at a time
+    --   - min_insert_block_size_* = 0 : disable block squashing -- don't
+    --                              accumulate small blocks into bigger ones
+    --                              before INSERT
+    --
+    -- Trade-off: substantially slower (estimated 3-10x). The 2-hour
+    -- execution_timeout in dag.yaml has headroom for this.
+    --
+    -- Honest note: if this still OOMs after Round 2, the query is
+    -- structurally too large for this infra and settings won't save it.
+    -- Next step then is one of:
+    --   (a) rewrite to incremental materialization (compute one quarter's
+    --       delta per run instead of recomputing full history every time)
+    --   (b) scale ClickHouse memory vertically
+    max_insert_threads = 1,
+    max_threads = 2,
+    max_block_size = 8192,
+    min_insert_block_size_rows = 0,
+    min_insert_block_size_bytes = 0
