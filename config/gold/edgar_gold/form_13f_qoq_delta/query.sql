@@ -197,4 +197,24 @@ SETTINGS
     -- large self-joins on multi-quarter histories.
     join_algorithm = 'grace_hash',
     max_bytes_in_join = 17179869184,    -- 16 GiB per join
-    max_memory_usage = 34359738368      -- 32 GiB total query memory
+    max_memory_usage = 34359738368,     -- 32 GiB query budget (effectively capped by the
+                                        -- ClickHouse server's lower total memory limit)
+
+    -- Spill sort + GROUP BY intermediates to disk when the accumulator exceeds
+    -- 1 GiB. The ClickHouse server's total memory cap is currently ~4.5 GiB,
+    -- well below this query's working set during MergingSortedTransform on:
+    --   - the terminal QUALIFY ROW_NUMBER() window  (line ~190)
+    --   - the lagInFrame in the cik_periods CTE     (line ~89)
+    --   - the UNION ALL merge of continuing_and_new + exited
+    --   - the GROUP BY cik, report_period in latest_filings CTE
+    -- Without external spilling the query OOMs the whole server (observed:
+    -- "memory limit exceeded: would use 4.39 GiB" during MergingSortedTransform).
+    --
+    -- Trade-off: spilling adds disk I/O so the query is slower, but it
+    -- completes on current infra without OOMing other concurrent queries.
+    -- Stopgap until either:
+    --   (a) the query is rewritten to incremental materialization (compute one
+    --       quarter's delta per run instead of recomputing full history), or
+    --   (b) ClickHouse memory is scaled vertically.
+    max_bytes_before_external_sort = 1073741824,        -- 1 GiB
+    max_bytes_before_external_group_by = 1073741824     -- 1 GiB
