@@ -1,70 +1,131 @@
+-- ============================================================
+-- SILVER: form_13f_holdings — amendment/re-ingestion dedup
+-- ============================================================
+-- Memory-optimized rewrite of the prior QUALIFY ROW_NUMBER() approach.
+--
+-- Why the rewrite:
+--   The DAG generator appends `AND report_period = toDate(...)` to the
+--   last clause of this query. With QUALIFY as the last clause, the
+--   append attached to the QUALIFY expression — so the window function
+--   had to globally sort ALL ~6.8M raw rows before the partition filter
+--   was applied. MergeSortingTransform blew the 4.5 GiB limit (Code 241).
+--
+--   This rewrite:
+--     1. Replaces QUALIFY ROW_NUMBER() with GROUP BY + argMax(tuple(...))
+--        → streaming aggregation, no global sort, bounded memory
+--     2. Ends with HAVING 1=1 so the generator's appended condition
+--        becomes a HAVING that ClickHouse pushes down through GROUP BY
+--        to a pre-scan WHERE (report_period is a GROUP BY key)
+--        → real partition pruning at scan time
+--
+-- Semantic equivalence:
+--   argMax(tuple(col_a, col_b, ...), ingested_at) returns the tuple
+--   from ONE row — the row with the max ingested_at. Unpacking the
+--   tuple guarantees all columns come from the same physical row.
+--   This is provably identical to "ORDER BY ingested_at DESC LIMIT 1
+--   per natural key", which is what QUALIFY did.
+-- ============================================================
+
+WITH dedup AS (
+    SELECT
+        -- Natural-key columns (in GROUP BY, mirrors schema ORDER BY)
+        report_period,
+        trim(COALESCE(accession_no, '')) AS accession_no,
+        trim(COALESCE(cik, ''))          AS cik,
+        cusip,
+        put_call,
+
+        -- All non-key columns packed into ONE tuple selected atomically by ingested_at.
+        -- argMax(tuple(...), ingested_at) picks the tuple from the row with the
+        -- max ingested_at — equivalent to picking that whole row.
+        argMax(
+            tuple(
+                trim(COALESCE(manager_name, '')),     -- .1
+                trim(COALESCE(form_type, '')),        -- .2
+                COALESCE(is_amendment, false),        -- .3
+                amendment_no,                         -- .4
+                filed_at,                             -- .5
+                amends_accession,                     -- .6
+                trim(COALESCE(issuer, '')),           -- .7
+                ticker,                               -- .8
+                share_class,                          -- .9
+                value_usd,                            -- .10
+                shares,                               -- .11
+                holding_type,                         -- .12
+                investment_discretion,                -- .13
+                voting_sole,                          -- .14
+                voting_shared,                        -- .15
+                voting_none,                          -- .16
+                figi,                                 -- .17
+                composite_figi,                       -- .18
+                share_class_figi,                     -- .19
+                figi_name,                            -- .20
+                figi_ticker,                          -- .21
+                figi_exch_code,                       -- .22
+                security_type,                        -- .23
+                security_type2,                       -- .24
+                market_sector,                        -- .25
+                security_description,                 -- .26
+                ingested_at                           -- .27
+            ),
+            ingested_at
+        ) AS row_tuple
+
+    FROM edgar.form_13f_holdings_raw
+    WHERE accession_no IS NOT NULL
+      AND accession_no != ''
+      AND cik IS NOT NULL
+      AND cik != ''
+    GROUP BY
+        report_period,
+        trim(COALESCE(accession_no, '')),
+        trim(COALESCE(cik, '')),
+        cusip,
+        put_call
+)
+
 SELECT
-    -- Filing identifier
-    trim(COALESCE(accession_no, '')) as accession_no,
-
-    -- Filer identifiers
-    trim(COALESCE(cik, '')) as cik,
-    trim(COALESCE(manager_name, '')) as manager_name,
-
-    -- Filing period and form metadata
+    -- Unpack the tuple back into named columns. Order here matches
+    -- the schema.yaml column order so the generator's outer SELECT works.
+    accession_no,
+    cik,
+    row_tuple.1  AS manager_name,
     report_period,
-    trim(COALESCE(form_type, '')) as form_type,
-    COALESCE(is_amendment, false) as is_amendment,
-    amendment_no,
-    filed_at,
-    amends_accession,
-
-    -- Security identifiers
+    row_tuple.2  AS form_type,
+    row_tuple.3  AS is_amendment,
+    row_tuple.4  AS amendment_no,
+    row_tuple.5  AS filed_at,
+    row_tuple.6  AS amends_accession,
     cusip,
-    trim(COALESCE(issuer, '')) as issuer,
-    ticker,
-    share_class,
-
-    -- Position details
-    value_usd,
-    shares,
-    holding_type,
+    row_tuple.7  AS issuer,
+    row_tuple.8  AS ticker,
+    row_tuple.9  AS share_class,
+    row_tuple.10 AS value_usd,
+    row_tuple.11 AS shares,
+    row_tuple.12 AS holding_type,
     put_call,
-    investment_discretion,
-
-    -- Voting authority
-    voting_sole,
-    voting_shared,
-    voting_none,
-
-    -- FIGI / Bloomberg identifiers
-    figi,
-    composite_figi,
-    share_class_figi,
-    figi_name,
-    figi_ticker,
-    figi_exch_code,
-
-    -- Security classification
-    security_type,
-    security_type2,
-    market_sector,
-    security_description,
-
-    -- Source tracking
-    ingested_at,
-
-    -- System columns
-    now() as _loaded_at,
-    'edgar.form_13f_holdings_raw' as _source_table,
-    ingested_at as _source_timestamp
-
-FROM edgar.form_13f_holdings_raw
-WHERE accession_no IS NOT NULL
-  AND accession_no != ''
-  AND cik IS NOT NULL
-  AND cik != ''
--- Natural key matches schema ORDER BY: (report_period, cik, accession_no, cusip, put_call).
--- put_call distinguishes shares vs put options vs call options on the same CUSIP
--- within a single filing — without it, a manager holding both AAPL puts and AAPL
--- calls would have one of those positions silently deduped away.
--- ingested_at DESC keeps the latest ingestion when raw has re-runs.
-QUALIFY ROW_NUMBER() OVER (
-    PARTITION BY report_period, cik, accession_no, cusip, put_call
-    ORDER BY ingested_at DESC
-) = 1
+    row_tuple.13 AS investment_discretion,
+    row_tuple.14 AS voting_sole,
+    row_tuple.15 AS voting_shared,
+    row_tuple.16 AS voting_none,
+    row_tuple.17 AS figi,
+    row_tuple.18 AS composite_figi,
+    row_tuple.19 AS share_class_figi,
+    row_tuple.20 AS figi_name,
+    row_tuple.21 AS figi_ticker,
+    row_tuple.22 AS figi_exch_code,
+    row_tuple.23 AS security_type,
+    row_tuple.24 AS security_type2,
+    row_tuple.25 AS market_sector,
+    row_tuple.26 AS security_description,
+    row_tuple.27 AS ingested_at,
+    now()                          AS _loaded_at,
+    'edgar.form_13f_holdings_raw'  AS _source_table,
+    row_tuple.27                   AS _source_timestamp
+FROM dedup
+-- HAVING 1=1 is the anchor for the DAG generator's appended partition filter.
+-- At runtime the generator appends ` AND report_period = toDate('YYYY-MM-DD')`,
+-- producing `HAVING 1=1 AND report_period = toDate(...)`. ClickHouse pushes
+-- that down through GROUP BY to a pre-scan WHERE (report_period is a GROUP BY
+-- key), enabling partition pruning on the raw table.
+HAVING 1=1
