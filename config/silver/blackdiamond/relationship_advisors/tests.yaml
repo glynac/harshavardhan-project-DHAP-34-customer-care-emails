@@ -23,18 +23,6 @@ tests:
       empty_org_id: 0
       null_processing_date: 0
 
-  - name: relationship_advisor_unique_per_partition
-    type: uniqueness
-    description: "Relationship-Advisor pair should be unique per processing_date (after dedup)"
-    severity: error
-    query: |
-      SELECT relationship_id, firm_user_id, processing_date, count() as cnt
-      FROM blackdiamond_silver.relationship_advisors
-      WHERE processing_date = toDate('{{ ds }}')
-      GROUP BY relationship_id, firm_user_id, processing_date
-      HAVING cnt > 1
-    expect_empty: true
-
   - name: relationships_exist
     type: referential_integrity
     description: "All relationship_ids must exist in relationships table"

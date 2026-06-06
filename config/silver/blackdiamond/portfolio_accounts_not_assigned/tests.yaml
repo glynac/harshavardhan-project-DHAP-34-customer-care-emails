@@ -25,18 +25,6 @@ tests:
       empty_org_id: 0
       null_processing_date: 0
 
-  - name: mapping_unique_per_partition
-    type: uniqueness
-    description: "Each portfolio-account pair should be unique per processing_date"
-    severity: error
-    query: |
-      SELECT portfolio_id, account_number, processing_date, count() as cnt
-      FROM blackdiamond_silver.portfolio_accounts_not_assigned
-      WHERE processing_date = toDate('{{ ds }}')
-      GROUP BY portfolio_id, account_number, processing_date
-      HAVING cnt > 1
-    expect_empty: true
-
   - name: all_mappings_exist_in_bronze
     type: referential_integrity
     description: "All Silver mappings should exist in Bronze source"

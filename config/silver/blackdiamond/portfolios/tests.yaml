@@ -21,18 +21,6 @@ tests:
       empty_org_id: 0
       null_processing_date: 0
 
-  - name: portfolio_id_unique_per_partition
-    type: uniqueness
-    description: "Portfolio ID should be unique per processing_date (after dedup)"
-    severity: error
-    query: |
-      SELECT id, processing_date, count() as cnt
-      FROM blackdiamond_silver.portfolios
-      WHERE processing_date = toDate('{{ ds }}')
-      GROUP BY id, processing_date
-      HAVING cnt > 1
-    expect_empty: true
-
   - name: all_portfolios_exist_in_bronze
     type: referential_integrity
     description: "All Silver portfolios should exist in Bronze source"

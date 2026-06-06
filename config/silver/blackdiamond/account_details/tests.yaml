@@ -21,17 +21,12 @@ tests:
       empty_org_id: 0
       null_processing_date: 0
 
-  - name: account_id_unique_per_partition
-    type: uniqueness
-    description: "account_id should be unique per processing_date (after dedup)"
-    severity: error
-    query: |
-      SELECT account_id, processing_date, count() as cnt
-      FROM blackdiamond_silver.account_details
-      WHERE processing_date = toDate('{{ ds }}')
-      GROUP BY account_id, processing_date
-      HAVING cnt > 1
-    expect_empty: true
+  # NOTE: A previous `account_id_unique_per_partition` test was removed —
+  # it asserted uniqueness on (account_id, processing_date) only, which is
+  # wrong for this multi-tenant table where the same account_id can
+  # legitimately exist across different glynac_organization_id values.
+  # The `dedup_validation_check` test below correctly uses the full
+  # natural key (account_id, glynac_organization_id, processing_date).
 
   - name: all_accounts_exist_in_bronze
     type: referential_integrity

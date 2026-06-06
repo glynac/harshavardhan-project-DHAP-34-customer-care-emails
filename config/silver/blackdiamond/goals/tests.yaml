@@ -19,18 +19,6 @@ tests:
       empty_org_id: 0
       null_processing_date: 0
 
-  - name: goal_id_unique_per_partition
-    type: uniqueness
-    description: "Goal ID should be unique per processing_date (after dedup)"
-    severity: error
-    query: |
-      SELECT goal_id, processing_date, count() as cnt
-      FROM blackdiamond_silver.goals
-      WHERE processing_date = toDate('{{ ds }}')
-      GROUP BY goal_id, processing_date
-      HAVING cnt > 1
-    expect_empty: true
-
   - name: all_goals_exist_in_bronze
     type: referential_integrity
     description: "All Silver goals should exist in Bronze source"

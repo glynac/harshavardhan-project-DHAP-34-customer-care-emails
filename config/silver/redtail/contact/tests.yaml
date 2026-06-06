@@ -19,15 +19,15 @@ tests:
       empty_org_id: 0
       null_processing_date: 0
 
-  - name: contact_id_unique_per_partition
+  - name: contact_id_unique_per_org_partition
     type: uniqueness
-    description: "Contact ID should be unique per processing_date (after dedup)"
+    description: "Contact ID should be unique per org and processing_date (after dedup). Matches QUALIFY PARTITION BY in query.sql — multi-tenant: the same contact_id can legitimately exist across different glynac_organization_id values."
     severity: error
     query: |
-      SELECT contact_id, processing_date, count() as cnt
+      SELECT contact_id, glynac_organization_id, processing_date, count() as cnt
       FROM redtail_silver.contact
       WHERE processing_date = toDate('{{ ds }}')
-      GROUP BY contact_id, processing_date
+      GROUP BY contact_id, glynac_organization_id, processing_date
       HAVING cnt > 1
     expect_empty: true
 

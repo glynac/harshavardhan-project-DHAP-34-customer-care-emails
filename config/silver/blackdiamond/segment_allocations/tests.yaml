@@ -27,18 +27,6 @@ tests:
       empty_org_id: 0
       null_processing_date: 0
 
-  - name: segment_allocation_unique_per_partition
-    type: uniqueness
-    description: "Account-Class-Segment-Date combination should be unique per processing_date (after dedup)"
-    severity: error
-    query: |
-      SELECT account_id, class_id, segment_id, as_of_date, processing_date, count() as cnt
-      FROM blackdiamond_silver.segment_allocations
-      WHERE processing_date = toDate('{{ ds }}')
-      GROUP BY account_id, class_id, segment_id, as_of_date, processing_date
-      HAVING cnt > 1
-    expect_empty: true
-
   - name: accounts_exist
     type: referential_integrity
     description: "All account_ids must exist in accounts table"

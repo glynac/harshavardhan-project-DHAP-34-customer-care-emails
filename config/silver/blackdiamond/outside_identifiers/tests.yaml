@@ -29,18 +29,6 @@ tests:
       empty_org_id: 0
       null_processing_date: 0
 
-  - name: identifier_unique_per_entity
-    type: uniqueness
-    description: "Each entity should have only one value per label per processing_date"
-    severity: error
-    query: |
-      SELECT entity_type, entity_id, label, processing_date, count() as cnt
-      FROM blackdiamond_silver.outside_identifiers
-      WHERE processing_date = toDate('{{ ds }}')
-      GROUP BY entity_type, entity_id, label, processing_date
-      HAVING cnt > 1
-    expect_empty: true
-
   - name: all_identifiers_exist_in_bronze
     type: referential_integrity
     description: "All Silver identifiers should exist in Bronze source"

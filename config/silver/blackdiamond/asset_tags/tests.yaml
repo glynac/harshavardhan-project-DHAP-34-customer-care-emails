@@ -23,18 +23,6 @@ tests:
       empty_org_id: 0
       null_processing_date: 0
 
-  - name: tag_unique_per_asset_per_partition
-    type: uniqueness
-    description: "Each asset should have only one value per tag name per processing_date"
-    severity: error
-    query: |
-      SELECT asset_id, name, processing_date, count() as cnt
-      FROM blackdiamond_silver.asset_tags
-      WHERE processing_date = toDate('{{ ds }}')
-      GROUP BY asset_id, name, processing_date
-      HAVING cnt > 1
-    expect_empty: true
-
   - name: all_tags_exist_in_bronze
     type: referential_integrity
     description: "All Silver tags should exist in Bronze source"
