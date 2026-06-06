@@ -28,10 +28,13 @@
 
 WITH dedup AS (
     SELECT
-        -- Natural-key columns (in GROUP BY, mirrors schema ORDER BY)
+        -- Natural-key columns. Aliases are PREFIXED (k_) so they don't shadow
+        -- raw column names — ClickHouse 26.x's new analyzer can't resolve
+        -- GROUP BY expressions like `trim(accession_no)` when the SELECT also
+        -- aliases its result as `accession_no` (circular reference).
         report_period,
-        trim(COALESCE(accession_no, '')) AS accession_no,
-        trim(COALESCE(cik, ''))          AS cik,
+        trim(COALESCE(accession_no, '')) AS k_accession_no,
+        trim(COALESCE(cik, ''))          AS k_cik,
         cusip,
         put_call,
 
@@ -85,40 +88,39 @@ WITH dedup AS (
 )
 
 SELECT
-    -- Unpack the tuple back into named columns. Order here matches
-    -- the schema.yaml column order so the generator's outer SELECT works.
-    accession_no,
-    cik,
-    row_tuple.1  AS manager_name,
+    -- Rename non-shadowed inner aliases back to the schema column names.
+    k_accession_no AS accession_no,
+    k_cik          AS cik,
+    row_tuple.1    AS manager_name,
     report_period,
-    row_tuple.2  AS form_type,
-    row_tuple.3  AS is_amendment,
-    row_tuple.4  AS amendment_no,
-    row_tuple.5  AS filed_at,
-    row_tuple.6  AS amends_accession,
+    row_tuple.2    AS form_type,
+    row_tuple.3    AS is_amendment,
+    row_tuple.4    AS amendment_no,
+    row_tuple.5    AS filed_at,
+    row_tuple.6    AS amends_accession,
     cusip,
-    row_tuple.7  AS issuer,
-    row_tuple.8  AS ticker,
-    row_tuple.9  AS share_class,
-    row_tuple.10 AS value_usd,
-    row_tuple.11 AS shares,
-    row_tuple.12 AS holding_type,
+    row_tuple.7    AS issuer,
+    row_tuple.8    AS ticker,
+    row_tuple.9    AS share_class,
+    row_tuple.10   AS value_usd,
+    row_tuple.11   AS shares,
+    row_tuple.12   AS holding_type,
     put_call,
-    row_tuple.13 AS investment_discretion,
-    row_tuple.14 AS voting_sole,
-    row_tuple.15 AS voting_shared,
-    row_tuple.16 AS voting_none,
-    row_tuple.17 AS figi,
-    row_tuple.18 AS composite_figi,
-    row_tuple.19 AS share_class_figi,
-    row_tuple.20 AS figi_name,
-    row_tuple.21 AS figi_ticker,
-    row_tuple.22 AS figi_exch_code,
-    row_tuple.23 AS security_type,
-    row_tuple.24 AS security_type2,
-    row_tuple.25 AS market_sector,
-    row_tuple.26 AS security_description,
-    row_tuple.27 AS ingested_at,
+    row_tuple.13   AS investment_discretion,
+    row_tuple.14   AS voting_sole,
+    row_tuple.15   AS voting_shared,
+    row_tuple.16   AS voting_none,
+    row_tuple.17   AS figi,
+    row_tuple.18   AS composite_figi,
+    row_tuple.19   AS share_class_figi,
+    row_tuple.20   AS figi_name,
+    row_tuple.21   AS figi_ticker,
+    row_tuple.22   AS figi_exch_code,
+    row_tuple.23   AS security_type,
+    row_tuple.24   AS security_type2,
+    row_tuple.25   AS market_sector,
+    row_tuple.26   AS security_description,
+    row_tuple.27   AS ingested_at,
     now()                          AS _loaded_at,
     'edgar.form_13f_holdings_raw'  AS _source_table,
     row_tuple.27                   AS _source_timestamp
