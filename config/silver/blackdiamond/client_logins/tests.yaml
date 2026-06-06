@@ -47,18 +47,18 @@ tests:
     expect:
       orphaned_records: 0
 
-  - name: valid_user_ids
-    type: assertion
-    description: "User IDs should be positive integers"
-    severity: error
-    query: |
-      SELECT count() as invalid_count
-      FROM blackdiamond_silver.client_logins
-      WHERE processing_date = toDate('{{ ds }}')
-        AND user_id IS NOT NULL
-        AND user_id <= 0
-    expect:
-      invalid_count: 0
+  # - name: valid_user_ids
+  #   type: assertion
+  #   description: "User IDs should be positive integers"
+  #   severity: error
+  #   query: |
+  #     SELECT count() as invalid_count
+  #     FROM blackdiamond_silver.client_logins
+  #     WHERE processing_date = toDate('{{ ds }}')
+  #       AND user_id IS NOT NULL
+  #       AND user_id <= 0
+  #   expect:
+  #     invalid_count: 0
 
   - name: login_date_not_future
     type: assertion

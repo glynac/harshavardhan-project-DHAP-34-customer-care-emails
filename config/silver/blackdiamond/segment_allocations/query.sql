@@ -1,9 +1,11 @@
 SELECT
     -- Account and classification
+    -- class_id / segment_id arrive as mixed numeric/string values from BlackDiamond
+    -- (e.g. "cl_useq"). Treated as String to preserve all incoming IDs.
     trimBoth(COALESCE(account_id, '')) as account_id,
-    CAST(class_id as Int64) as class_id,
+    trimBoth(COALESCE(toString(class_id), '')) as class_id,
     trimBoth(COALESCE(class_name, '')) as class_name,
-    CAST(segment_id as Int64) as segment_id,
+    trimBoth(COALESCE(toString(segment_id), '')) as segment_id,
     trimBoth(COALESCE(segment_name, '')) as segment_name,
     
     -- Valuation date

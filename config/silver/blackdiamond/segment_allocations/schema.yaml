@@ -71,11 +71,11 @@ columns:
     example: "A123456"
 
   - name: class_id
-    type: Int64
+    type: String
     nullable: false
-    description: "Asset class identifier"
+    description: "Asset class identifier. Stored as String because BlackDiamond uses both numeric (e.g. '1') and alphanumeric (e.g. 'cl_useq') class IDs."
     primary_key: true
-    example: 1
+    example: "cl_useq"
 
   - name: class_name
     type: String
@@ -84,11 +84,11 @@ columns:
     example: "Equities"
 
   - name: segment_id
-    type: Int64
+    type: String
     nullable: false
-    description: "Segment identifier within asset class"
+    description: "Segment identifier within asset class. Stored as String for the same mixed-encoding reason as class_id."
     primary_key: true
-    example: 101
+    example: "101"
 
   - name: segment_name
     type: String

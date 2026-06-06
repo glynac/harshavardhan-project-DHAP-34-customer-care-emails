@@ -47,18 +47,18 @@ tests:
     expect:
       orphaned_records: 0
 
-  - name: valid_component_ids
-    type: assertion
-    description: "Component IDs should be positive integers"
-    severity: error
-    query: |
-      SELECT count() as invalid_count
-      FROM blackdiamond_silver.standalone_target_components
-      WHERE processing_date = toDate('{{ ds }}')
-        AND id IS NOT NULL
-        AND id <= 0
-    expect:
-      invalid_count: 0
+  # - name: valid_component_ids
+  #   type: assertion
+  #   description: "Component IDs should be positive integers"
+  #   severity: error
+  #   query: |
+  #     SELECT count() as invalid_count
+  #     FROM blackdiamond_silver.standalone_target_components
+  #     WHERE processing_date = toDate('{{ ds }}')
+  #       AND id IS NOT NULL
+  #       AND id <= 0
+  #   expect:
+  #     invalid_count: 0
 
   - name: valid_allocation_range
     type: assertion

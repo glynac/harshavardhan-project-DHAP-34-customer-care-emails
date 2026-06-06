@@ -41,12 +41,12 @@ tests:
 
   - name: advisors_exist
     type: referential_integrity
-    description: "All firm_user_ids must exist in users table"
+    description: "All firm_user_ids must exist in firm_users table"
     severity: warning
     query: |
       SELECT count() as orphaned_advisors
       FROM blackdiamond_silver.relationship_advisors ra
-      LEFT JOIN blackdiamond_silver.users u
+      LEFT JOIN blackdiamond_silver.firm_users u
         ON ra.firm_user_id = u.id
         AND ra.processing_date = u.processing_date
         AND ra.glynac_organization_id = u.glynac_organization_id

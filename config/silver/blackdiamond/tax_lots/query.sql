@@ -6,9 +6,12 @@ SELECT
     toString(asset_id) as asset_id,
     
     -- Asset identification
+    -- cusip + display_cusip arrive as Int32 from this bronze source (some
+    -- BlackDiamond feeds store CUSIPs as numbers). toString() wraps both
+    -- the Int and String cases safely before trim() runs.
     trimBoth(COALESCE(ticker, '')) as ticker,
-    trimBoth(COALESCE(cusip, '')) as cusip,
-    trimBoth(COALESCE(display_cusip, '')) as display_cusip,
+    trimBoth(COALESCE(toString(cusip), '')) as cusip,
+    trimBoth(COALESCE(toString(display_cusip), '')) as display_cusip,
     trimBoth(COALESCE(asset_name, '')) as asset_name,
     trimBoth(COALESCE(alternative_identifier, '')) as alternative_identifier,
     
