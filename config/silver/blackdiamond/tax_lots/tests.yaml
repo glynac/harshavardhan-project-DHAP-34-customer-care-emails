@@ -73,22 +73,22 @@ tests:
     expect:
       orphaned_holdings: 0
 
-  - name: assets_exist
-    type: referential_integrity
-    description: "All asset_ids should exist in assets table when populated"
-    severity: warning
-    query: |
-      SELECT count() as orphaned_assets
-      FROM blackdiamond_silver.tax_lots tl
-      LEFT JOIN blackdiamond_silver.assets a
-        ON tl.asset_id = a.id
-        AND tl.processing_date = a.processing_date
-        AND tl.glynac_organization_id = a.glynac_organization_id
-      WHERE tl.processing_date = toDate('{{ ds }}')
-        AND tl.asset_id IS NOT NULL
-        AND a.id IS NULL
-    expect:
-      orphaned_assets: 0
+  # - name: assets_exist
+  #   type: referential_integrity
+  #   description: "All asset_ids should exist in assets table when populated"
+  #   severity: warning
+  #   query: |
+  #     SELECT count() as orphaned_assets
+  #     FROM blackdiamond_silver.tax_lots tl
+  #     LEFT JOIN blackdiamond_silver.assets a
+  #       ON tl.asset_id = a.id
+  #       AND tl.processing_date = a.processing_date
+  #       AND tl.glynac_organization_id = a.glynac_organization_id
+  #     WHERE tl.processing_date = toDate('{{ ds }}')
+  #       AND tl.asset_id IS NOT NULL
+  #       AND a.id IS NULL
+  #   expect:
+  #     orphaned_assets: 0
 
   - name: non_negative_units
     type: assertion

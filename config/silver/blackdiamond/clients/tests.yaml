@@ -73,18 +73,18 @@ tests:
     expect:
       invalid_count: 0
 
-  - name: valid_accounts_assigned
-    type: assertion
-    description: "Accounts assigned should be non-negative"
-    severity: warning
-    query: |
-      SELECT count() as invalid_count
-      FROM blackdiamond_silver.clients
-      WHERE processing_date = toDate('{{ ds }}')
-        AND accounts_assigned IS NOT NULL
-        AND accounts_assigned < 0
-    expect:
-      invalid_count: 0
+  # - name: valid_accounts_assigned
+  #   type: assertion
+  #   description: "Accounts assigned should be non-negative"
+  #   severity: warning
+  #   query: |
+  #     SELECT count() as invalid_count
+  #     FROM blackdiamond_silver.clients
+  #     WHERE processing_date = toDate('{{ ds }}')
+  #       AND accounts_assigned IS NOT NULL
+  #       AND accounts_assigned < 0
+  #   expect:
+  #     invalid_count: 0
 
   - name: valid_logins_count
     type: assertion

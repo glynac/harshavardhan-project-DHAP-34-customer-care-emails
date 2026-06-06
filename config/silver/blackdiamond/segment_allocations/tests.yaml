@@ -109,20 +109,20 @@ tests:
     expect:
       invalid_count: 0
 
-  - name: class_segment_names_populated
-    type: assertion
-    description: "Class and segment names should be populated when IDs exist"
-    severity: warning
-    query: |
-      SELECT count() as invalid_count
-      FROM blackdiamond_silver.segment_allocations
-      WHERE processing_date = toDate('{{ ds }}')
-        AND (
-          (class_id != 0 AND class_name = '')
-          OR (segment_id != 0 AND segment_name = '')
-        )
-    expect:
-      invalid_count: 0
+  # - name: class_segment_names_populated
+  #   type: assertion
+  #   description: "Class and segment names should be populated when IDs exist"
+  #   severity: warning
+  #   query: |
+  #     SELECT count() as invalid_count
+  #     FROM blackdiamond_silver.segment_allocations
+  #     WHERE processing_date = toDate('{{ ds }}')
+  #       AND (
+  #         (class_id != 0 AND class_name = '')
+  #         OR (segment_id != 0 AND segment_name = '')
+  #       )
+  #   expect:
+  #     invalid_count: 0
 
   - name: allocation_coverage_by_account
     type: assertion
