@@ -38,7 +38,15 @@ task:
     enabled: true
     strategy: partition_based
     partition_column: report_period
-    lookback_days: 90
+    lookback_days: 90             # Safety floor — covers amendments landing late.
+    # PILOT: watermark-based self-healing incremental processing.
+    # Validates the non-`processing_date` partition column case (EDGAR uses
+    # `report_period`, quarterly). max_catch_up_days uses 400 to span >1 year
+    # since 13F is quarterly — cold start could legitimately need the prior 4-5
+    # quarters of partitions.
+    watermark:
+      enabled: true
+      max_catch_up_days: 400
   execution:
     mode: insert_overwrite
     batch_size: 100000

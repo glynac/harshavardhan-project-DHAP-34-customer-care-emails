@@ -35,7 +35,14 @@ task:
     enabled: true
     strategy: partition_based
     partition_column: processing_date
-    lookback_days: 365
+    lookback_days: 365            # Safety floor — generous because calendar tends to backfill.
+    # PILOT: watermark-based self-healing incremental processing.
+    # Validates the "bronze has a real processing_timestamp column too" case —
+    # the watermark function ignores that column entirely and uses hive folder
+    # dates only, so this case is identical to blackdiamond at runtime.
+    watermark:
+      enabled: true
+      max_catch_up_days: 365
   execution:
     mode: insert_overwrite
     batch_size: 100000
