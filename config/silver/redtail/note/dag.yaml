@@ -37,6 +37,12 @@ task:
     strategy: partition_based
     partition_column: processing_date
     lookback_days: 90  # Reload last 90 days for late data
+    # Watermark-based self-healing incremental processing — opt-in.
+    # See compute_processing_start_date() in dags/utils/watermark.py.
+    #   - Known orgs: start from min(per-org silver max) + 1 day
+    #   - New orgs (in bronze but not silver): start from min(bronze min date) — no cap
+    watermark:
+      enabled: true
   execution:
     mode: insert_overwrite  # Overwrite partition
     batch_size: 100000
