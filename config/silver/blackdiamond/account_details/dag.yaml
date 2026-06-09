@@ -40,7 +40,16 @@ task:
     enabled: true
     strategy: partition_based
     partition_column: processing_date
-    lookback_days: 2
+    lookback_days: 2              # Independent safety floor. Set to 0 if bronze
+                                  # partitions for this table are strictly immutable
+                                  # snapshots (then watermark alone is sufficient).
+    # PILOT: watermark-based self-healing incremental processing.
+    # See compute_processing_start_date() in dags/utils/watermark.py.
+    #   - Known orgs: process from min(per-org silver max) + 1 day
+    #   - New orgs (in bronze but not silver): process from min(bronze min date)
+    #     for those orgs — NO cap; bronze is the source of truth for history depth.
+    watermark:
+      enabled: true
   execution:
     mode: insert_overwrite
     batch_size: 100000
