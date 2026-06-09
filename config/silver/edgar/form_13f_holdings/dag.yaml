@@ -38,15 +38,17 @@ task:
     enabled: true
     strategy: partition_based
     partition_column: report_period
-    lookback_days: 90             # Safety floor — covers amendments landing late.
+    lookback_days: 90             # Required for EDGAR: amendments for prior
+                                  # quarters add NEW rows to existing bronze
+                                  # partitions, which watermark alone cannot detect
+                                  # (watermark looks at folder existence, not row
+                                  # counts). Keep this floor.
     # PILOT: watermark-based self-healing incremental processing.
     # Validates the non-`processing_date` partition column case (EDGAR uses
-    # `report_period`, quarterly). max_catch_up_days uses 400 to span >1 year
-    # since 13F is quarterly — cold start could legitimately need the prior 4-5
-    # quarters of partitions.
+    # `report_period`, quarterly) and the single-tenant code path.
+    # See compute_processing_start_date() in dags/utils/watermark.py.
     watermark:
       enabled: true
-      max_catch_up_days: 400
   execution:
     mode: insert_overwrite
     batch_size: 100000

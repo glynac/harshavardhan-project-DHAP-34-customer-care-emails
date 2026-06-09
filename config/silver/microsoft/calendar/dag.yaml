@@ -35,14 +35,17 @@ task:
     enabled: true
     strategy: partition_based
     partition_column: processing_date
-    lookback_days: 365            # Safety floor — generous because calendar tends to backfill.
+    lookback_days: 365            # Independent safety floor — kept because
+                                  # calendar events can be backdated by users
+                                  # (e.g. retroactively edited meetings) and
+                                  # land in older bronze partitions. Watermark
+                                  # alone cannot detect those re-writes.
     # PILOT: watermark-based self-healing incremental processing.
     # Validates the "bronze has a real processing_timestamp column too" case —
-    # the watermark function ignores that column entirely and uses hive folder
-    # dates only, so this case is identical to blackdiamond at runtime.
+    # the watermark function uses hive folder dates only, so this is identical
+    # to the blackdiamond multi-tenant case at runtime.
     watermark:
       enabled: true
-      max_catch_up_days: 365
   execution:
     mode: insert_overwrite
     batch_size: 100000

@@ -34,17 +34,16 @@ task:
     enabled: true
     strategy: partition_based
     partition_column: processing_date
-    lookback_days: 2              # Safety floor — covers late-arriving same-window data.
+    lookback_days: 2              # Independent safety floor. Set to 0 if bronze
+                                  # partitions for this table are strictly immutable
+                                  # snapshots (then watermark alone is sufficient).
     # PILOT: watermark-based self-healing incremental processing.
-    # If this DAG fails for any duration, the next successful run will catch up
-    # all missed partitions automatically (instead of permanently losing them).
-    # The watermark is derived by listing existing silver MinIO partition folders;
-    # see compute_processing_start_date() in dags/utils/watermark.py.
+    # See compute_processing_start_date() in dags/utils/watermark.py.
+    #   - Known orgs: process from min(per-org silver max) + 1 day
+    #   - New orgs (in bronze but not silver): process from min(bronze min date)
+    #     for those orgs — NO cap; bronze is the source of truth for history depth.
     watermark:
       enabled: true
-      max_catch_up_days: 365      # Cold-start cap ONLY: max history to scan when
-                                  # silver is empty (no partitions yet). Does NOT
-                                  # cap normal catch-up after the first partition exists.
   execution:
     mode: insert_overwrite
     batch_size: 100000
