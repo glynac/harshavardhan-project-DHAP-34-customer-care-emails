@@ -1,14 +1,17 @@
 SELECT
     -- Identifiers
-    trimBoth(COALESCE(tax_lot_id, '')) as tax_lot_id,
-    trimBoth(COALESCE(holding_id, '')) as holding_id,
-    trimBoth(COALESCE(account_id, '')) as account_id,
+    -- BlackDiamond's tax_lots bronze stores id-typed columns as Int32 (asset_id,
+    -- holding_id, tax_lot_id, account_id, cusip, display_cusip). toString() is a
+    -- no-op on String inputs and safely renders Int as decimal — wrapping every
+    -- id column makes this query resilient to BlackDiamond's varying typing
+    -- without changing semantics for already-String columns.
+    trimBoth(COALESCE(toString(tax_lot_id), '')) as tax_lot_id,
+    trimBoth(COALESCE(toString(holding_id), '')) as holding_id,
+    trimBoth(COALESCE(toString(account_id), '')) as account_id,
     toString(asset_id) as asset_id,
-    
-    -- Asset identification
-    -- cusip + display_cusip arrive as Int32 from this bronze source (some
-    -- BlackDiamond feeds store CUSIPs as numbers). toString() wraps both
-    -- the Int and String cases safely before trim() runs.
+
+    -- Asset identification — ticker/asset_name/alternative_identifier are text
+    -- fields in bronze; cusip + display_cusip are Int32 (see earlier fix).
     trimBoth(COALESCE(ticker, '')) as ticker,
     trimBoth(COALESCE(toString(cusip), '')) as cusip,
     trimBoth(COALESCE(toString(display_cusip), '')) as display_cusip,
