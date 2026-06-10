@@ -1,0 +1,72 @@
+version: "1.0"
+
+# Partition layout consumed by Partitioning.from_dag_config(). Each
+# silver run writes one ORC file per bronze processing_date partition.
+storage:
+  partitions:
+    - name: processing_date
+      type: Date
+
+dag:
+  description: "Transform SEC company master (CIK -> ticker -> SIC) from bronze"
+  schedule_interval: "dataset"
+  start_date: "2025-01-01"
+  catchup: false
+  max_active_runs: 1
+  tags:
+    - silver
+    - edgar
+    - sec
+    - company_master
+    - reference
+    - dataset-aware
+  default_args:
+    owner: data-team
+    retries: 3
+    retry_delay_minutes: 5
+    execution_timeout_minutes: 30
+    email_on_failure: false
+    email_on_retry: false
+
+  sla:
+    enabled: true
+    duration_minutes: 60
+  concurrency: 1
+  max_active_tasks_per_dag: 1
+
+task:
+  task_id: "transform_edgar_company_master"
+  task_type: clickhouse_transformation
+
+  # Partition-based incremental. The generator scans bronze for distinct
+  # processing_date values in [end_date - lookback_days, end_date] and
+  # runs the silver SQL once per date, appending an AND-filter on
+  # processing_date automatically. Lookback is 14 days (2 weekly runs)
+  # to self-heal a single missed run; a longer outage requires a manual
+  # backfill kick.
+  incremental:
+    enabled: true
+    strategy: partition_based
+    partition_column: processing_date
+    lookback_days: 14
+    watermark:
+      enabled: false
+
+  execution:
+    mode: insert_overwrite
+    batch_size: 100000
+    max_insert_threads: 4
+
+dependencies:
+  auto_detect: true
+
+  check_strategy:
+    - type: table_exists
+      description: "Check that bronze edgar.company_master_raw is registered"
+      fail_on_missing: true
+    - type: has_data
+      description: "Check that bronze has data for this partition"
+      fail_on_empty: true
+      partition_column: processing_date
+
+  mode: dataset_aware
