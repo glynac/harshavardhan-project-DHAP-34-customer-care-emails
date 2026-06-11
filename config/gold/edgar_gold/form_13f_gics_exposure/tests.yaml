@@ -1,0 +1,177 @@
+version: "1.0"
+
+# Gold validator interprets query results as truthy booleans:
+#   "SELECT count() > 0 FROM ..."    -- returns 1 (pass) / 0 (fail)
+#   "SELECT count() = 0 FROM ... WHERE <bad>"  -- returns 1 (pass) / 0 (fail)
+# Severity drives failure semantics:
+#   error   -- failed test fails the DAG
+#   warning -- failed test logs but DAG succeeds
+#
+# Acceptance criteria from the Jira ticket are encoded in the asserts
+# below: unclassified_pct_under_15, join_integrity_value,
+# join_integrity_count, and no_duplicate_pk are the load-bearing checks.
+
+tests:
+  # ── Basic shape ──────────────────────────────────────────────────────
+  - name: not_empty
+    description: "Table must have data after each run"
+    query: "SELECT count() > 0 FROM {database}.{table}"
+    severity: error
+
+  - name: no_negative_exposure
+    description: "exposure_value_usd is summed from value_usd > 0 holdings -- never negative"
+    query: "SELECT count() = 0 FROM {database}.{table} WHERE exposure_value_usd < 0"
+    severity: error
+
+  - name: no_zero_position_count
+    description: "Every aggregated row must represent at least one holding"
+    query: "SELECT count() = 0 FROM {database}.{table} WHERE position_count <= 0"
+    severity: error
+
+  # ── Domain integrity ─────────────────────────────────────────────────
+  - name: valid_gics_source
+    description: "gics_source must be one of override/crosswalk/unclassified -- no other tier exists in the resolution chain"
+    query: "SELECT count() = 0 FROM {database}.{table} WHERE gics_source NOT IN ('override', 'crosswalk', 'unclassified')"
+    severity: error
+
+  - name: valid_gics_sector_code
+    description: "Every gics_sector_code must exist in gics_taxonomy OR equal 'UNCLASSIFIED' (the canonical fallback)"
+    query: |
+      SELECT count() = 0 FROM (
+          SELECT DISTINCT gics_sector_code
+          FROM {database}.{table}
+          WHERE gics_sector_code != 'UNCLASSIFIED'
+            AND gics_sector_code NOT IN (SELECT sector_code FROM edgar_silver.gics_taxonomy)
+      )
+    severity: error
+
+  - name: unclassified_consistency
+    description: "If gics_source='unclassified', the code must be 'UNCLASSIFIED'; conversely if the code is 'UNCLASSIFIED' the source must be 'unclassified'"
+    query: |
+      SELECT count() = 0 FROM {database}.{table}
+      WHERE (gics_source = 'unclassified' AND gics_sector_code != 'UNCLASSIFIED')
+         OR (gics_sector_code = 'UNCLASSIFIED' AND gics_source != 'unclassified')
+    severity: error
+
+  # ── Primary-key uniqueness ───────────────────────────────────────────
+  - name: no_duplicate_pk
+    description: "Each (cik, report_period, gics_sector_code) must appear at most once after RMT merge + terminal QUALIFY"
+    query: |
+      SELECT count() = 0 FROM (
+          SELECT cik, report_period, gics_sector_code, count() AS cnt
+          FROM {database}.{table} FINAL
+          GROUP BY cik, report_period, gics_sector_code
+          HAVING cnt > 1
+      )
+    severity: error
+
+  # ── Acceptance criteria from the Jira ticket ─────────────────────────
+  - name: unclassified_pct_under_15
+    description: "Per acceptance criterion: gics_source='unclassified' must be < 15%% of total exposure_value_usd on the LATEST report_period (foreign securities + obscure SICs are accepted but capped)"
+    query: |
+      SELECT
+        100.0 * sumIf(toFloat64(exposure_value_usd), gics_sector_code = 'UNCLASSIFIED')
+          / sum(toFloat64(exposure_value_usd)) < 15.0
+      FROM {database}.{table}
+      WHERE report_period = (SELECT max(report_period) FROM {database}.{table})
+    severity: error
+
+  - name: join_integrity_value
+    description: |
+      Per acceptance criterion: sum of exposure_value_usd in gold per (cik, report_period)
+      must equal sum of value_usd in form_13f_holdings (matched to the SAME amendment-resolved
+      accession_no, filtered to value_usd > 0 AND cusip != '') for the same key, within ±0.01%%.
+      This guards against JOIN duplication AND drops in the override / crosswalk join paths.
+    query: |
+      SELECT max(rel_diff) < 0.0001 FROM (
+          SELECT
+              abs(toFloat64(gold_total) - toFloat64(silver_total))
+                / toFloat64(silver_total) AS rel_diff
+          FROM (
+              SELECT cik, report_period, sum(exposure_value_usd) AS gold_total
+              FROM {database}.{table}
+              GROUP BY cik, report_period
+          ) g
+          INNER JOIN (
+              WITH latest_filings AS (
+                  SELECT cik, report_period, argMax(accession_no, filed_at) AS latest_accession_no
+                  FROM edgar_silver.form_13f_filings
+                  WHERE form_type IN ('13F-HR', '13F-HR/A')
+                  GROUP BY cik, report_period
+              )
+              SELECT h.cik, h.report_period, sum(h.value_usd) AS silver_total
+              FROM edgar_silver.form_13f_holdings h
+              INNER JOIN latest_filings lf
+                ON h.cik = lf.cik AND h.report_period = lf.report_period
+                AND h.accession_no = lf.latest_accession_no
+              WHERE h.value_usd > 0 AND h.cusip IS NOT NULL AND h.cusip != ''
+              GROUP BY h.cik, h.report_period
+          ) s USING (cik, report_period)
+          WHERE silver_total > 0
+      )
+    severity: error
+
+  - name: join_integrity_count
+    description: |
+      Per acceptance criterion: sum of position_count per (cik, report_period) in gold
+      must equal the row count from form_13f_holdings (same amendment + filter conditions).
+      A miss here means the JOIN to overrides or company_master is duplicating rows.
+    query: |
+      SELECT max(diff) = 0 FROM (
+          SELECT abs(toInt64(gold_count) - toInt64(silver_count)) AS diff
+          FROM (
+              SELECT cik, report_period, sum(position_count) AS gold_count
+              FROM {database}.{table}
+              GROUP BY cik, report_period
+          ) g
+          INNER JOIN (
+              WITH latest_filings AS (
+                  SELECT cik, report_period, argMax(accession_no, filed_at) AS latest_accession_no
+                  FROM edgar_silver.form_13f_filings
+                  WHERE form_type IN ('13F-HR', '13F-HR/A')
+                  GROUP BY cik, report_period
+              )
+              SELECT h.cik, h.report_period, count() AS silver_count
+              FROM edgar_silver.form_13f_holdings h
+              INNER JOIN latest_filings lf
+                ON h.cik = lf.cik AND h.report_period = lf.report_period
+                AND h.accession_no = lf.latest_accession_no
+              WHERE h.value_usd > 0 AND h.cusip IS NOT NULL AND h.cusip != ''
+              GROUP BY h.cik, h.report_period
+          ) s USING (cik, report_period)
+      )
+    severity: error
+
+  # ── exposure_pct sanity ──────────────────────────────────────────────
+  - name: exposure_pct_in_range
+    description: "exposure_pct is a percentage in [0, 100] (allow 100.000001 for FP rounding)"
+    query: "SELECT count() = 0 FROM {database}.{table} WHERE exposure_pct < 0 OR exposure_pct > 100.001"
+    severity: error
+
+  - name: exposure_pct_sums_to_100
+    description: |
+      Per (cik, report_period), sum of exposure_pct across all sectors should round to 100.0.
+      Allow ±0.01 tolerance because exposure_pct is rounded to 6 dp per row -- summing many
+      rows accumulates rounding noise.
+    query: |
+      SELECT max(abs(total_pct - 100.0)) < 0.01 FROM (
+          SELECT cik, report_period, sum(exposure_pct) AS total_pct
+          FROM {database}.{table}
+          GROUP BY cik, report_period
+          -- A manager with only UNCLASSIFIED holdings still sums to 100.0
+      )
+    severity: error
+
+  # ── Provenance distribution (warning only -- monitors crosswalk health) ─
+  - name: override_pct_not_dominant
+    description: |
+      Warns if more than 80%% of exposure_value_usd is being routed via the override table
+      -- that suggests the SIC->GICS crosswalk has stopped working, not that the override
+      list is growing healthily. Crosswalk should always be the dominant path.
+    query: |
+      SELECT
+        100.0 * sumIf(toFloat64(exposure_value_usd), gics_source = 'override')
+          / nullIf(sum(toFloat64(exposure_value_usd)), 0) <= 80.0
+      FROM {database}.{table}
+      WHERE report_period = (SELECT max(report_period) FROM {database}.{table})
+    severity: warning

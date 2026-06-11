@@ -1,0 +1,105 @@
+version: "1.0"
+
+tests:
+  # ── Coverage ──────────────────────────────────────────────────────────
+  - name: row_count_at_least_40
+    type: assertion
+    description: "Crosswalk should cover the major SIC groups; warn if data.csv is short."
+    severity: error
+    query: |
+      SELECT if(count() < 40, 1, 0) AS too_few_rows
+      FROM edgar_silver.sic_gics_crosswalk
+    expect:
+      too_few_rows: 0
+
+  # ── Required columns ──────────────────────────────────────────────────
+  - name: required_columns_not_null
+    type: schema
+    description: "sic_major_group, gics_sector_code, gics_sector_name, confidence are mandatory"
+    severity: error
+    query: |
+      SELECT
+        countIf(sic_major_group IS NULL OR sic_major_group = '')   AS missing_sic,
+        countIf(gics_sector_code IS NULL OR gics_sector_code = '') AS missing_gics_code,
+        countIf(gics_sector_name IS NULL OR gics_sector_name = '') AS missing_gics_name,
+        countIf(confidence IS NULL OR confidence = '')             AS missing_conf
+      FROM edgar_silver.sic_gics_crosswalk
+    expect:
+      missing_sic: 0
+      missing_gics_code: 0
+      missing_gics_name: 0
+      missing_conf: 0
+
+  # ── Uniqueness ────────────────────────────────────────────────────────
+  - name: sic_unique
+    type: uniqueness
+    description: "sic_major_group is the primary key -- one GICS assignment per SIC"
+    severity: error
+    query: |
+      SELECT sic_major_group, count() AS cnt
+      FROM edgar_silver.sic_gics_crosswalk
+      GROUP BY sic_major_group
+      HAVING cnt > 1
+    expect_empty: true
+
+  # ── Domain checks ─────────────────────────────────────────────────────
+  - name: confidence_in_allowed_set
+    type: assertion
+    description: "confidence must be one of high/medium/low"
+    severity: error
+    query: |
+      SELECT count() AS invalid_count
+      FROM edgar_silver.sic_gics_crosswalk
+      WHERE confidence NOT IN ('high', 'medium', 'low')
+    expect:
+      invalid_count: 0
+
+  - name: low_confidence_has_notes
+    type: assertion
+    description: "Every low-confidence row MUST have a notes rationale (per README curation rules)"
+    severity: error
+    query: |
+      SELECT count() AS missing_notes_count
+      FROM edgar_silver.sic_gics_crosswalk
+      WHERE confidence = 'low'
+        AND (notes IS NULL OR notes = '')
+    expect:
+      missing_notes_count: 0
+
+  # ── Referential integrity (joins against other reference tables) ─────
+  - name: every_gics_sector_exists_in_taxonomy
+    type: referential_integrity
+    description: "Every gics_sector_code in the crosswalk must exist in edgar_silver.gics_taxonomy"
+    severity: error
+    query: |
+      SELECT count() AS orphaned_count
+      FROM edgar_silver.sic_gics_crosswalk x
+      LEFT JOIN edgar_silver.gics_taxonomy g
+        ON g.sector_code = x.gics_sector_code
+      WHERE g.sector_code IS NULL
+    expect:
+      orphaned_count: 0
+
+  # NOTE: A previous version of this test joined the crosswalk against
+  # edgar_silver.sic_major_groups for referential integrity. Removed
+  # because the 4 reference DAGs run independently on @weekly schedules
+  # with no cross-DAG ordering -- so the join's table could be missing
+  # on the FIRST run of the crosswalk DAG. The validator treats a
+  # missing-table SQL error as a hard "failed" outcome regardless of
+  # severity, which would block the crosswalk DAG until sic_major_groups
+  # happens to run first. The FK is documented in schema.yaml's
+  # upstream_dependencies for analyst auditing; downstream gold doesn't
+  # depend on this referential property.
+
+  - name: name_matches_taxonomy
+    type: assertion
+    description: "gics_sector_name must match the canonical name in gics_taxonomy for the same code"
+    severity: error
+    query: |
+      SELECT count() AS mismatch_count
+      FROM edgar_silver.sic_gics_crosswalk x
+      INNER JOIN edgar_silver.gics_taxonomy g
+        ON g.sector_code = x.gics_sector_code
+      WHERE x.gics_sector_name != g.sector_name
+    expect:
+      mismatch_count: 0

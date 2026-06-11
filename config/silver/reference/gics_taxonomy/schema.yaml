@@ -1,0 +1,103 @@
+version: "1.0"
+layer: silver
+database: edgar_silver
+table: gics_taxonomy
+
+metadata:
+  display_name: "GICS Sector Taxonomy"
+  description: |
+    11 official GICS (Global Industry Classification Standard) sectors
+    as defined by S&P / MSCI post the 2018-09-28 reorganization that
+    introduced "Communication Services" by carving out from
+    Telecommunication Services + parts of Information Technology +
+    parts of Consumer Discretionary.
+
+    v1 is sector-only -- industry groups (~25), industries (~74), and
+    sub-industries (~163) are NOT loaded. The columns reserve space
+    for those if Phase 2+ ever needs deeper granularity, but the data
+    file only populates the sector level.
+
+    Source: S&P GICS official documentation (sector definitions, codes,
+    and effective dates). NOT licensed real-time MSCI data -- this is
+    public sector-level metadata only.
+
+    Used by edgar_gold.form_13f_gics_exposure as the referential
+    integrity backstop: every gics_sector_code in the gold layer must
+    exist in this table.
+
+  owner: data-team
+  domain: edgar
+  tags:
+    - reference
+    - gics
+    - taxonomy
+    - silver
+  data_classification: public
+  contains_pii: false
+  update_frequency: yearly  # S&P updates GICS annually; usually no-op
+  retention_days: 0   # 0 = no TTL -- reference data never ages out
+  upstream_dependencies:
+    - "airflow-configs/silver/reference/gics_taxonomy/data.csv"
+  downstream_dependencies:
+    - edgar_silver.sic_gics_crosswalk
+    - edgar_silver.ticker_gics_overrides
+    - edgar_gold.form_13f_gics_exposure
+
+clickhouse:
+  engine: ReplacingMergeTree
+  engine_params:
+    version_column: _loaded_at
+  # No PARTITION BY -- tiny lookup table, partitioning is pure overhead.
+  order_by:
+    - sector_code
+  primary_key:
+    - sector_code
+  settings:
+    index_granularity: 8192
+
+columns:
+  - name: sector_code
+    type: String
+    nullable: false
+    description: "2-digit GICS sector code (e.g. '10' for Energy, '50' for Communication Services)"
+    primary_key: true
+    example: "45"
+
+  - name: sector_name
+    type: String
+    nullable: false
+    description: "Canonical sector name per S&P GICS"
+    example: "Information Technology"
+
+  - name: effective_date
+    type: Date
+    nullable: false
+    description: |
+      Date this sector code became effective. For the post-2018 schema
+      the 11 sectors share effective_date 2018-09-28 (the date
+      Communication Services was created).
+    example: "2018-09-28"
+
+  - name: notes
+    type: Nullable(String)
+    nullable: true
+    description: "Free-form clarification, esp. for sectors with composition changes from prior GICS versions"
+
+  - name: _loaded_at
+    type: DateTime64(6, 'UTC')
+    nullable: false
+    description: "Timestamp of this row's load into silver. ReplacingMergeTree version column."
+    system_column: true
+
+  - name: _source_table
+    type: String
+    nullable: false
+    description: "Always 'static_csv' for reference tables"
+    system_column: true
+    example: "static_csv"
+
+  - name: _source_timestamp
+    type: DateTime64(6, 'UTC')
+    nullable: false
+    description: "Wall-clock at INSERT time (proxy for CSV's last-modified)"
+    system_column: true

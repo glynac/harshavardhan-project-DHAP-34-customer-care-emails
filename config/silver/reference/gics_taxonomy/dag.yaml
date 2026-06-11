@@ -1,0 +1,57 @@
+version: "1.0"
+
+# Static_csv tables are NOT partitioned -- they are full-refresh tables
+# backed by a single CSV in the airflow-configs bucket. No storage.partitions
+# block is needed because run_static_csv_transformation bypasses the
+# partition-loop entirely.
+
+dag:
+  description: "Refresh GICS sector taxonomy from data.csv (committed reference data)"
+  # @weekly: GICS taxonomy updates annually at most; weekly is a generous
+  # cadence that picks up any committed CSV change within ~7 days without
+  # spamming ClickHouse. Use the manual trigger button after merging an
+  # edit if you need it sooner.
+  schedule_interval: "@weekly"
+  start_date: "2026-01-01"
+  catchup: false
+  max_active_runs: 1
+  tags:
+    - silver
+    - reference
+    - gics
+    - static_csv
+  default_args:
+    owner: data-team
+    retries: 3
+    retry_delay_minutes: 5
+    execution_timeout_minutes: 5   # 11 rows -- INSERT takes <1s
+    email_on_failure: false
+    email_on_retry: false
+
+  sla:
+    enabled: true
+    duration_minutes: 15
+  concurrency: 1
+  max_active_tasks_per_dag: 1
+
+# `transformation_type` MUST live at top level (not under `task:`).
+# silver_layer_unified_dag_generator reads it via
+# `table_config.get("transformation_type", "sql")` -- top-level only.
+transformation_type: static_csv
+
+task:
+  task_id: "load_gics_taxonomy"
+  task_type: clickhouse_transformation
+
+  static_csv:
+    # All defaults are fine -- bucket=airflow-configs, key auto-resolves
+    # to <table_path>/data.csv, format=CSVWithNames, truncate=true.
+    # Explicit form for documentation:
+    bucket: airflow-configs
+    key: "silver/reference/gics_taxonomy/data.csv"
+    format: CSVWithNames
+    truncate_before_insert: true
+
+# No `dependencies.check_strategy` -- there's no upstream ClickHouse
+# table to gate on. The only upstream is the CSV in MinIO, which the
+# transformation function itself verifies via file_exists_in_minio.

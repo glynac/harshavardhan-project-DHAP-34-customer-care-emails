@@ -1,0 +1,84 @@
+sic_major_group,description,division,division_name
+01,Agricultural Production - Crops,A,"Agriculture, Forestry, and Fishing"
+02,Agricultural Production - Livestock and Animal Specialties,A,"Agriculture, Forestry, and Fishing"
+07,Agricultural Services,A,"Agriculture, Forestry, and Fishing"
+08,Forestry,A,"Agriculture, Forestry, and Fishing"
+09,"Fishing, Hunting, and Trapping",A,"Agriculture, Forestry, and Fishing"
+10,Metal Mining,B,Mining
+12,Coal Mining,B,Mining
+13,Oil and Gas Extraction,B,Mining
+14,Mining and Quarrying of Nonmetallic Minerals (Except Fuels),B,Mining
+15,Building Construction - General Contractors and Operative Builders,C,Construction
+16,Heavy Construction (Other Than Building) - Contractors,C,Construction
+17,Construction - Special Trade Contractors,C,Construction
+20,Food and Kindred Products,D,Manufacturing
+21,Tobacco Products,D,Manufacturing
+22,Textile Mill Products,D,Manufacturing
+23,Apparel and Other Finished Products Made From Fabrics and Similar Materials,D,Manufacturing
+24,Lumber and Wood Products (Except Furniture),D,Manufacturing
+25,Furniture and Fixtures,D,Manufacturing
+26,Paper and Allied Products,D,Manufacturing
+27,"Printing, Publishing, and Allied Industries",D,Manufacturing
+28,Chemicals and Allied Products,D,Manufacturing
+29,Petroleum Refining and Related Industries,D,Manufacturing
+30,Rubber and Miscellaneous Plastics Products,D,Manufacturing
+31,Leather and Leather Products,D,Manufacturing
+32,"Stone, Clay, Glass, and Concrete Products",D,Manufacturing
+33,Primary Metal Industries,D,Manufacturing
+34,"Fabricated Metal Products (Except Machinery and Transportation Equipment)",D,Manufacturing
+35,Industrial and Commercial Machinery and Computer Equipment,D,Manufacturing
+36,"Electronic and Other Electrical Equipment and Components (Except Computer Equipment)",D,Manufacturing
+37,Transportation Equipment,D,Manufacturing
+38,"Measuring, Analyzing, and Controlling Instruments; Photographic, Medical and Optical Goods; Watches and Clocks",D,Manufacturing
+39,Miscellaneous Manufacturing Industries,D,Manufacturing
+40,Railroad Transportation,E,"Transportation, Communications, Electric, Gas, and Sanitary Services"
+41,Local and Suburban Transit and Interurban Highway Passenger Transportation,E,"Transportation, Communications, Electric, Gas, and Sanitary Services"
+42,Motor Freight Transportation and Warehousing,E,"Transportation, Communications, Electric, Gas, and Sanitary Services"
+43,United States Postal Service,E,"Transportation, Communications, Electric, Gas, and Sanitary Services"
+44,Water Transportation,E,"Transportation, Communications, Electric, Gas, and Sanitary Services"
+45,Transportation By Air,E,"Transportation, Communications, Electric, Gas, and Sanitary Services"
+46,"Pipelines, Except Natural Gas",E,"Transportation, Communications, Electric, Gas, and Sanitary Services"
+47,Transportation Services,E,"Transportation, Communications, Electric, Gas, and Sanitary Services"
+48,Communications,E,"Transportation, Communications, Electric, Gas, and Sanitary Services"
+49,"Electric, Gas, and Sanitary Services",E,"Transportation, Communications, Electric, Gas, and Sanitary Services"
+50,Wholesale Trade - Durable Goods,F,Wholesale Trade
+51,Wholesale Trade - Nondurable Goods,F,Wholesale Trade
+52,"Building Materials, Hardware, Garden Supply, and Mobile Home Dealers",G,Retail Trade
+53,General Merchandise Stores,G,Retail Trade
+54,Food Stores,G,Retail Trade
+55,Automotive Dealers and Gasoline Service Stations,G,Retail Trade
+56,Apparel and Accessory Stores,G,Retail Trade
+57,"Home Furniture, Furnishings, and Equipment Stores",G,Retail Trade
+58,Eating and Drinking Places,G,Retail Trade
+59,Miscellaneous Retail,G,Retail Trade
+60,Depository Institutions,H,"Finance, Insurance, and Real Estate"
+61,Non-Depository Credit Institutions,H,"Finance, Insurance, and Real Estate"
+62,"Security and Commodity Brokers, Dealers, Exchanges, and Services",H,"Finance, Insurance, and Real Estate"
+63,Insurance Carriers,H,"Finance, Insurance, and Real Estate"
+64,"Insurance Agents, Brokers, and Service",H,"Finance, Insurance, and Real Estate"
+65,Real Estate,H,"Finance, Insurance, and Real Estate"
+67,Holding and Other Investment Offices,H,"Finance, Insurance, and Real Estate"
+70,"Hotels, Rooming Houses, Camps, and Other Lodging Places",I,Services
+72,Personal Services,I,Services
+73,Business Services,I,Services
+75,"Automotive Repair, Services, and Parking",I,Services
+76,Miscellaneous Repair Services,I,Services
+78,Motion Pictures,I,Services
+79,Amusement and Recreation Services,I,Services
+80,Health Services,I,Services
+81,Legal Services,I,Services
+82,Educational Services,I,Services
+83,Social Services,I,Services
+84,"Museums, Art Galleries, and Botanical and Zoological Gardens",I,Services
+86,Membership Organizations,I,Services
+87,"Engineering, Accounting, Research, Management, and Related Services",I,Services
+88,Private Households,I,Services
+89,Services - Miscellaneous,I,Services
+91,"Executive, Legislative, and General Government (Except Finance)",J,Public Administration
+92,"Justice, Public Order, and Safety",J,Public Administration
+93,"Public Finance, Taxation, and Monetary Policy",J,Public Administration
+94,Administration of Human Resource Programs,J,Public Administration
+95,Administration of Environmental Quality and Housing Programs,J,Public Administration
+96,Administration of Economic Programs,J,Public Administration
+97,National Security and International Affairs,J,Public Administration
+99,Nonclassifiable Establishments,,

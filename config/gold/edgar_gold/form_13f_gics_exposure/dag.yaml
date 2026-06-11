@@ -1,0 +1,52 @@
+version: "1.0"
+# Gold: 13F GICS Sector Exposure
+# Execution level: 1 (leaf — no Gold table depends on this yet)
+# Depends on: edgar_silver.form_13f_holdings,
+#             edgar_silver.form_13f_filings,
+#             edgar_silver.company_master
+# Reference deps (small, refreshed weekly):
+#             edgar_silver.sic_gics_crosswalk,
+#             edgar_silver.ticker_gics_overrides,
+#             edgar_silver.gics_taxonomy
+
+dag_id: gold_form_13f_gics_exposure
+description: "Per-manager GICS sector exposure breakdown — amendment-resolved, override-aware"
+
+dependencies:
+  mode: dataset_aware
+  # Fire when any of the THREE primary upstreams refresh. The four small
+  # reference tables (crosswalk / overrides / taxonomy / sic_major_groups)
+  # refresh on @weekly cadence; this gold table will pick up any change to
+  # them on the next holdings or company_master refresh (full recompute).
+  # NOT subscribing to them explicitly avoids spurious gold reruns on
+  # reference-table refresh ticks that didn't actually change content.
+  datasets:
+    - uri: clickhouse://edgar_silver/form_13f_holdings
+    - uri: clickhouse://edgar_silver/form_13f_filings
+    - uri: clickhouse://edgar_silver/company_master
+
+schedule_interval: dataset
+
+catchup: false
+max_active_runs: 1
+
+tags:
+  - gold
+  - edgar
+  - 13f
+  - gics
+  - sector
+  - exposure
+  - quarterly
+
+task:
+  task_type: scheduled_insert
+  refresh_mode: full          # Full recompute — amendments AND override curation can correct any prior quarter
+  truncate_before_insert: true
+
+default_args:
+  owner: data-engineering
+  retries: 2
+  retry_delay_minutes: 10
+
+execution_timeout: 3600       # 1 hour ceiling — joins are small but full recompute across all quarters takes time

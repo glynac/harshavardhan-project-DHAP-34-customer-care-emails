@@ -1,0 +1,62 @@
+version: "1.0"
+
+tests:
+  - name: row_count_at_least_70
+    type: assertion
+    description: "SEC SIC has 83 major groups; warn if data.csv drops below 70 (CSV truncation)."
+    severity: error
+    query: |
+      SELECT if(count() < 70, 1, 0) AS too_few_rows
+      FROM edgar_silver.sic_major_groups
+    expect:
+      too_few_rows: 0
+
+  - name: required_columns_not_null
+    type: schema
+    description: "sic_major_group and description are mandatory"
+    severity: error
+    query: |
+      SELECT
+        countIf(sic_major_group IS NULL OR sic_major_group = '')   AS missing_code,
+        countIf(description IS NULL OR description = '')           AS missing_desc
+      FROM edgar_silver.sic_major_groups
+    expect:
+      missing_code: 0
+      missing_desc: 0
+
+  - name: code_unique
+    type: uniqueness
+    description: "sic_major_group is the primary key -- must be unique"
+    severity: error
+    query: |
+      SELECT sic_major_group, count() AS cnt
+      FROM edgar_silver.sic_major_groups
+      GROUP BY sic_major_group
+      HAVING cnt > 1
+    expect_empty: true
+
+  - name: code_format
+    type: assertion
+    description: "Each sic_major_group is a 2-digit zero-padded string"
+    severity: error
+    query: |
+      SELECT count() AS invalid_count
+      FROM edgar_silver.sic_major_groups
+      WHERE match(sic_major_group, '^[0-9]{2}$') = 0
+    expect:
+      invalid_count: 0
+
+  - name: known_groups_present
+    type: assertion
+    description: "Spot-check three SIC major groups that must always be present"
+    severity: error
+    query: |
+      SELECT
+        countIf(sic_major_group = '13')   AS oil_gas,           -- Oil & Gas Extraction
+        countIf(sic_major_group = '60')   AS depository_inst,   -- Depository Institutions (Banks)
+        countIf(sic_major_group = '73')   AS business_services  -- Business Services
+      FROM edgar_silver.sic_major_groups
+    expect:
+      oil_gas: 1
+      depository_inst: 1
+      business_services: 1

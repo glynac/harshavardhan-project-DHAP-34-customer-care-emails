@@ -1,0 +1,121 @@
+version: "1.0"
+layer: silver
+database: edgar_silver
+table: sic_gics_crosswalk
+
+metadata:
+  display_name: "SIC -> GICS Sector Crosswalk (curated)"
+  description: |
+    Curated mapping from SEC SIC major group (2-digit) to GICS sector
+    (2-digit code).
+
+    This is the DEFAULT classification path for issuers in the gold
+    layer's form_13f_gics_exposure table. Per-ticker overrides in
+    edgar_silver.ticker_gics_overrides take precedence; if neither this
+    table nor the override table has a hit, the issuer is bucketed as
+    'unclassified' (gics_sector_code = 'UNCLASSIFIED').
+
+    Provenance:
+      * v1: LLM-drafted at build time (Claude, build of 2026-06-11),
+        analyst-reviewed before merge.
+      * v1 known-low-confidence rows: business services (73), holding
+        offices (67), and miscellaneous categories (39, 89, 99) where
+        the SIC granularity is too coarse to make a single GICS
+        assignment. These are marked `confidence='low'` with a `notes`
+        rationale.
+
+    Update process: any change is PR-gated. Bump confidence when an
+    analyst re-verifies; add notes when downgrading.
+
+    CRITICAL: this table OWNS the sector assignment for a 2-digit SIC.
+    A bug here cascades to every 13F holding without an override.
+
+  owner: data-team
+  domain: edgar
+  tags:
+    - reference
+    - sic
+    - gics
+    - crosswalk
+    - curated
+    - silver
+  data_classification: public
+  contains_pii: false
+  update_frequency: quarterly  # analyst-driven review cadence
+  retention_days: 0
+  upstream_dependencies:
+    - "airflow-configs/silver/reference/sic_gics_crosswalk/data.csv"
+    - edgar_silver.sic_major_groups       # referential integrity
+    - edgar_silver.gics_taxonomy          # referential integrity
+  downstream_dependencies:
+    - edgar_gold.form_13f_gics_exposure
+
+clickhouse:
+  engine: ReplacingMergeTree
+  engine_params:
+    version_column: _loaded_at
+  order_by:
+    - sic_major_group
+  primary_key:
+    - sic_major_group
+  settings:
+    index_granularity: 8192
+  indexes:
+    - name: gics_sector_idx
+      expression: gics_sector_code
+      type: bloom_filter
+      granularity: 1
+
+columns:
+  - name: sic_major_group
+    type: String
+    nullable: false
+    description: "2-digit SIC major group. FK to edgar_silver.sic_major_groups.sic_major_group."
+    primary_key: true
+    example: "73"
+
+  - name: gics_sector_code
+    type: String
+    nullable: false
+    description: "2-digit GICS sector code. FK to edgar_silver.gics_taxonomy.sector_code."
+    example: "45"
+
+  - name: gics_sector_name
+    type: String
+    nullable: false
+    description: "GICS sector name. Duplicated from gics_taxonomy for query convenience."
+    example: "Information Technology"
+
+  - name: confidence
+    type: String
+    nullable: false
+    description: |
+      Analyst confidence in this mapping. One of 'high' / 'medium' /
+      'low'. 'low' means the SIC granularity is too coarse for a clean
+      GICS assignment and the row exists as a best-effort default --
+      consult ticker_gics_overrides for any high-value issuer.
+    example: "high"
+
+  - name: notes
+    type: Nullable(String)
+    nullable: true
+    description: "Analyst rationale; required when confidence='low'"
+
+  - name: _loaded_at
+    type: DateTime64(6, 'UTC')
+    nullable: false
+    description: "Timestamp of this row's load into silver"
+    system_column: true
+
+  - name: _source_table
+    type: String
+    nullable: false
+    description: "Always 'static_csv' for reference tables"
+    system_column: true
+    example: "static_csv"
+
+  - name: _source_timestamp
+    type: DateTime64(6, 'UTC')
+    nullable: false
+    description: "Wall-clock at INSERT time"
+    system_column: true

@@ -1,0 +1,99 @@
+version: "1.0"
+layer: silver
+database: edgar_silver
+table: sic_major_groups
+
+metadata:
+  display_name: "SEC SIC Major Groups (2-digit)"
+  description: |
+    All 83 SIC (Standard Industrial Classification) major groups -- the
+    2-digit prefix of the 4-digit SIC code that the SEC assigns each
+    registrant.
+
+    The full SIC scheme has ~1000 4-digit codes, but our crosswalk
+    operates on the 2-digit MAJOR GROUP granularity (per planning
+    decision). This table just lists those major groups + their
+    canonical descriptions, used for joining and for human-readable
+    output in BI tools.
+
+    SIC has been FROZEN since 1987 by the OMB -- NAICS replaced it for
+    most federal purposes -- but SEC still uses SIC. So this table
+    effectively never changes; it's a static reference.
+
+    Source: SEC's published SIC code lookup
+    (https://www.sec.gov/info/edgar/siccodes.htm) condensed to
+    2-digit major groups.
+
+  owner: data-team
+  domain: edgar
+  tags:
+    - reference
+    - sic
+    - sec
+    - silver
+  data_classification: public
+  contains_pii: false
+  update_frequency: never  # SIC has been frozen since 1987
+  retention_days: 0
+  upstream_dependencies:
+    - "airflow-configs/silver/reference/sic_major_groups/data.csv"
+  downstream_dependencies:
+    - edgar_silver.sic_gics_crosswalk
+
+clickhouse:
+  engine: ReplacingMergeTree
+  engine_params:
+    version_column: _loaded_at
+  order_by:
+    - sic_major_group
+  primary_key:
+    - sic_major_group
+  settings:
+    index_granularity: 8192
+
+columns:
+  - name: sic_major_group
+    type: String
+    nullable: false
+    description: "2-digit SIC major group code, zero-padded (e.g. '01' for Agricultural Production - Crops)"
+    primary_key: true
+    example: "73"
+
+  - name: description
+    type: String
+    nullable: false
+    description: "Canonical SEC description for the SIC major group"
+    example: "Business Services"
+
+  - name: division
+    type: Nullable(String)
+    nullable: true
+    description: |
+      Single-letter SIC division code (A-J) that the major group belongs
+      to. Coarser than major-group; useful for sanity-grouping in BI.
+    example: "I"
+
+  - name: division_name
+    type: Nullable(String)
+    nullable: true
+    description: "Human-readable division name (e.g. 'Services')"
+    example: "Services"
+
+  - name: _loaded_at
+    type: DateTime64(6, 'UTC')
+    nullable: false
+    description: "Timestamp of this row's load into silver"
+    system_column: true
+
+  - name: _source_table
+    type: String
+    nullable: false
+    description: "Always 'static_csv' for reference tables"
+    system_column: true
+    example: "static_csv"
+
+  - name: _source_timestamp
+    type: DateTime64(6, 'UTC')
+    nullable: false
+    description: "Wall-clock at INSERT time"
+    system_column: true

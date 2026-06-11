@@ -1,0 +1,128 @@
+version: "1.0"
+layer: silver
+database: edgar_silver
+table: ticker_gics_overrides
+
+metadata:
+  display_name: "Per-Ticker GICS Sector Overrides"
+  description: |
+    Per-ticker GICS sector assignments that take precedence over the
+    SIC->GICS crosswalk in edgar_silver.sic_gics_crosswalk. Used when
+    an issuer's SIC code points to the wrong GICS sector and the only
+    correct fix is at the ticker granularity.
+
+    Most common driver: SIC 7372 (Prepackaged Software). Per the
+    crosswalk this maps to Information Technology (45), but the 2018
+    GICS reorg moved several mega-cap names to Communication Services
+    (50). The reorg cannot be reflected in SIC (which has been frozen
+    since 1987), so every such issuer needs an explicit override.
+
+    Resolution order in the gold layer:
+        ticker_gics_overrides -> sic_gics_crosswalk -> 'UNCLASSIFIED'
+
+    SEED (v1, 2026-06): ~20 high-AUM Communication Services issuers
+    stuck in IT/Discretionary via SIC. The PR-driven curation process
+    in README.md governs ongoing additions.
+
+  owner: data-team
+  domain: edgar
+  tags:
+    - reference
+    - gics
+    - override
+    - curated
+    - silver
+  data_classification: public
+  contains_pii: false
+  update_frequency: ad-hoc
+  retention_days: 0
+  upstream_dependencies:
+    - "airflow-configs/silver/reference/ticker_gics_overrides/data.csv"
+    - edgar_silver.gics_taxonomy   # referential integrity
+  downstream_dependencies:
+    - edgar_gold.form_13f_gics_exposure
+
+clickhouse:
+  engine: ReplacingMergeTree
+  engine_params:
+    version_column: _loaded_at
+  order_by:
+    - ticker
+  primary_key:
+    - ticker
+  settings:
+    index_granularity: 8192
+  indexes:
+    - name: gics_sector_idx
+      expression: gics_sector_code
+      type: bloom_filter
+      granularity: 1
+
+columns:
+  - name: ticker
+    type: String
+    nullable: false
+    description: "Stock ticker (uppercase). FK to edgar_silver.company_master.ticker."
+    primary_key: true
+    example: "META"
+
+  - name: gics_sector_code
+    type: String
+    nullable: false
+    description: "Override GICS sector code. FK to edgar_silver.gics_taxonomy.sector_code."
+    example: "50"
+
+  - name: gics_sector_name
+    type: String
+    nullable: false
+    description: "GICS sector name. Duplicated from taxonomy for query convenience."
+    example: "Communication Services"
+
+  - name: source
+    type: String
+    nullable: false
+    description: |
+      Where the override authority came from. Common values:
+        * 'gics-2018-reorg' -- the 2018 sector reorganization moved this
+          ticker to Comm Services
+        * 'bloomberg-classification' -- Bloomberg's official sector tag
+        * 'sp-direct-classification' -- S&P's classification of the issuer
+        * 'issuer-self-reported' -- the company's own annual report
+      NEVER 'yahoo' or 'yfinance' -- per CTO decision.
+    example: "gics-2018-reorg"
+
+  - name: curated_by
+    type: String
+    nullable: false
+    description: "Name of the analyst who added or last validated the row"
+    example: "data-team-2026Q2"
+
+  - name: curated_at
+    type: Date
+    nullable: false
+    description: "Date the curation/validation last happened (UTC)"
+    example: "2026-06-11"
+
+  - name: notes
+    type: Nullable(String)
+    nullable: true
+    description: "One-line rationale; particularly important for edge cases"
+
+  - name: _loaded_at
+    type: DateTime64(6, 'UTC')
+    nullable: false
+    description: "Timestamp of this row's load into silver"
+    system_column: true
+
+  - name: _source_table
+    type: String
+    nullable: false
+    description: "Always 'static_csv' for reference tables"
+    system_column: true
+    example: "static_csv"
+
+  - name: _source_timestamp
+    type: DateTime64(6, 'UTC')
+    nullable: false
+    description: "Wall-clock at INSERT time"
+    system_column: true

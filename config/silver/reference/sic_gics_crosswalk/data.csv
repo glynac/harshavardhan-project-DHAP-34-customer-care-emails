@@ -1,0 +1,75 @@
+sic_major_group,gics_sector_code,gics_sector_name,confidence,notes
+01,30,Consumer Staples,high,
+02,30,Consumer Staples,high,
+07,20,Industrials,medium,Agricultural services span both production support (Staples) and equipment/professional services (Industrials)
+08,15,Materials,high,Forestry products feed paper & wood -- consistent with GICS Materials
+09,30,Consumer Staples,high,Fishing/seafood is downstream food production
+10,15,Materials,high,Metal mining maps directly to Materials > Metals & Mining
+12,10,Energy,high,Coal is classified as Energy in GICS
+13,10,Energy,high,Upstream oil & gas
+14,15,Materials,high,Quarrying / nonmetallic minerals
+15,20,Industrials,high,Construction & Engineering
+16,20,Industrials,high,Construction & Engineering
+17,20,Industrials,high,Construction & Engineering
+20,30,Consumer Staples,high,Food & beverage manufacturing
+21,30,Consumer Staples,high,"Tobacco (MO, PM, BTI)"
+22,25,Consumer Discretionary,medium,Textile mills upstream of apparel; could split between Materials and Discretionary
+23,25,Consumer Discretionary,high,Apparel
+24,15,Materials,high,Lumber & wood products
+25,25,Consumer Discretionary,high,Furniture
+26,15,Materials,high,Paper / containers
+27,50,Communication Services,medium,Publishing moved to Comm Svcs in 2018 GICS reorg; printing alone leans Industrials
+28,15,Materials,medium,"Industrial chemicals are Materials, BUT this major group also covers pharma (2834) which is Health Care -- PFE/MRK/JNJ/LLY/ABBV listed in ticker_gics_overrides"
+29,10,Energy,high,Petroleum refining
+30,15,Materials,high,Rubber & plastics products
+31,25,Consumer Discretionary,medium,Leather; closely adjacent to apparel
+32,15,Materials,high,"Stone, clay, glass, concrete"
+33,15,Materials,high,"Primary metals (steel, aluminum)"
+34,20,Industrials,medium,Fabricated metals can lean Materials but GICS classifies most under Industrials > Machinery
+35,20,Industrials,medium,"Industrial & commercial machinery dominant, BUT 3571 (Electronic Computers) belongs to IT -- AAPL/DELL/HPE listed in ticker_gics_overrides"
+36,45,Information Technology,high,Electronic & electrical equipment; semiconductors land here
+37,20,Industrials,medium,"Aerospace (Boeing, LMT) and railroad/rail equipment fit Industrials, BUT autos (3711: F/GM/TSLA) are Consumer Discretionary -- overrides apply"
+38,35,Health Care,medium,"Medical instruments dominate (MDT, ISRG, BSX, EW), but 38xx also covers photographic/optical equipment which is not Health Care"
+39,25,Consumer Discretionary,low,Miscellaneous manufacturing -- catch-all with no clean GICS mapping; defaults to Discretionary
+40,20,Industrials,high,"Railroads (UNP, CSX, NSC)"
+41,20,Industrials,high,Transit operators
+42,20,Industrials,high,"Trucking (ODFL, JBHT, KNX)"
+43,20,Industrials,medium,US Postal Service (federal entity -- almost never appears in 13F holdings)
+44,20,Industrials,high,Water transportation / shipping
+45,20,Industrials,high,"Airlines (DAL, UAL, AAL, LUV)"
+46,10,Energy,high,"Pipelines, except natural gas (KMI, EPD, ET, WMB)"
+47,20,Industrials,high,"Transportation services (XPO, GXO, FDX)"
+48,50,Communication Services,high,"Telecom carriers (T, VZ, TMUS, LBRDA/LBRDK)"
+49,55,Utilities,high,"Electric, gas, water, multi-utilities (NEE, DUK, SO, AEP, EXC)"
+50,25,Consumer Discretionary,medium,Wholesale durables -- varies widely by 4-digit sub-code
+51,30,Consumer Staples,medium,Wholesale nondurables -- food/grocery wholesalers dominate by AUM
+52,25,Consumer Discretionary,high,"Building materials retail (HD, LOW)"
+53,30,Consumer Staples,medium,General merch -- WMT is Staples but TGT/DG are Discretionary; defaults to Staples by AUM dominance
+54,30,Consumer Staples,high,Food stores (KR)
+55,25,Consumer Discretionary,high,"Auto dealers, gas stations, auto parts (AZO, ORLY, AAP)"
+56,25,Consumer Discretionary,high,Apparel stores
+57,25,Consumer Discretionary,high,"Furniture, electronics, appliance stores (BBY)"
+58,25,Consumer Discretionary,high,"Restaurants (MCD, SBUX, CMG, YUM, QSR)"
+59,25,Consumer Discretionary,medium,"Misc retail -- includes drug stores (CVS, WBA = Staples) and e-commerce (AMZN); overrides for major tickers"
+60,40,Financials,high,"Banks (JPM, BAC, WFC, C, USB, TFC)"
+61,40,Financials,high,"Non-depository credit (AXP card business, SLM, NAVI)"
+62,40,Financials,high,"Brokers / exchanges (GS, MS, SCHW, ICE, CME, NDAQ)"
+63,40,Financials,high,"Insurance carriers (BRK.B partly, AIG, MET, PRU, TRV, ALL)"
+64,40,Financials,high,"Insurance agents (AON, MMC, AJG, WTW)"
+65,60,Real Estate,high,"Real Estate -- REITs and operating cos (PLD, AMT, EQIX, CCI, SPG)"
+67,40,Financials,medium,"Holding & investment offices (BRK.A, BRK.B, BAM); some are diversified beyond Financials"
+70,25,Consumer Discretionary,high,"Hotels & lodging (MAR, HLT, H, IHG)"
+72,25,Consumer Discretionary,medium,Personal services -- broad category; mostly Discretionary
+73,45,Information Technology,low,"EXTREMELY broad SIC group -- covers software (7372: most IT giants), advertising (7311: Comm Svc), employment services (7361: Industrials), and many others. Default IT only because 7372 software dominates 13F holdings. ANALYST WARNING: META/GOOGL/SNAP/PINS/MTCH/EA/ATVI/TTWO all fall under 7372 and MUST be overridden to Comm Services (50)"
+75,25,Consumer Discretionary,medium,Auto repair / parking
+76,20,Industrials,medium,Misc repair services
+78,50,Communication Services,high,"Motion pictures / video (DIS, NFLX, ROKU, PARA, WBD)"
+79,25,Consumer Discretionary,high,"Amusement & recreation (LVS, MGM, WYNN, CCL, RCL, SIX)"
+80,35,Health Care,high,"Health services (UNH, HUM, ANTM/ELV, CI, HCA, CVS via Caremark)"
+81,20,Industrials,high,Legal services (rarely 13F-held)
+82,25,Consumer Discretionary,high,"For-profit education (BFAM, LRN, GHC, COCO-era)"
+83,25,Consumer Discretionary,low,Social services -- rarely material in 13F
+84,25,Consumer Discretionary,low,Museums / art galleries / zoological -- rarely 13F
+86,25,Consumer Discretionary,low,Membership organizations -- rarely 13F
+87,20,Industrials,medium,"Engineering / accounting / research / management consulting (ACN, BAH, KBR)"
+89,20,Industrials,low,Miscellaneous services -- catch-all
