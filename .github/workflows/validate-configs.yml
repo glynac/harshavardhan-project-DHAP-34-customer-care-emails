@@ -896,7 +896,16 @@ jobs:
     needs:
       - layer-tests
       - config-integrity
-    if: always() && github.event_name == 'pull_request'
+    # TEMPORARY (GSCRUM-671 GICS PR series): coverage-report disabled.
+    # The job runs `pytest tests/` over the full 6k+ test suite just to
+    # compute utils/ coverage, which on the self-hosted runner has been
+    # hitting the 10-min timeout AND the concurrency cancel-in-progress
+    # whenever a follow-up push lands. Both produce noise on every PR
+    # update without contributing any blocking signal -- it's an INFO
+    # job that posts a coverage comment, nothing more.
+    # REVERT BEFORE MERGE TO MAIN: restore the original `if:` so this
+    # branch's disable doesn't carry into main.
+    if: false  # original: always() && github.event_name == 'pull_request'
     permissions:
       contents: read         # Required for actions/checkout@v4 (job-level perms replace workflow-level)
       pull-requests: write   # Required to post/update coverage PR comment
