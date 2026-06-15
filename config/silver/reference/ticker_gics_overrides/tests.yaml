@@ -1,0 +1,134 @@
+version: "1.0"
+
+tests:
+  # ── Coverage ──────────────────────────────────────────────────────────
+  - name: minimum_seed_size
+    type: assertion
+    description: "Per Phase 3 acceptance criterion: at least 20 high-priority overrides"
+    severity: error
+    query: |
+      SELECT if(count() < 20, 1, 0) AS too_few_rows
+      FROM edgar_silver.ticker_gics_overrides
+    expect:
+      too_few_rows: 0
+
+  # ── Required columns ──────────────────────────────────────────────────
+  - name: required_columns_not_null
+    type: schema
+    description: "All audit columns are mandatory"
+    severity: error
+    query: |
+      SELECT
+        countIf(ticker IS NULL OR ticker = '')                   AS missing_ticker,
+        countIf(gics_sector_code IS NULL OR gics_sector_code = '') AS missing_code,
+        countIf(gics_sector_name IS NULL OR gics_sector_name = '') AS missing_name,
+        countIf(source IS NULL OR source = '')                   AS missing_source,
+        countIf(curated_by IS NULL OR curated_by = '')           AS missing_curator,
+        countIf(curated_at IS NULL)                              AS missing_date
+      FROM edgar_silver.ticker_gics_overrides
+    expect:
+      missing_ticker: 0
+      missing_code: 0
+      missing_name: 0
+      missing_source: 0
+      missing_curator: 0
+      missing_date: 0
+
+  # ── Uniqueness ────────────────────────────────────────────────────────
+  - name: ticker_unique
+    type: uniqueness
+    description: "One override per ticker (last-PR-wins via _loaded_at)"
+    severity: error
+    query: |
+      SELECT ticker, count() AS cnt
+      FROM edgar_silver.ticker_gics_overrides
+      GROUP BY ticker
+      HAVING cnt > 1
+    expect_empty: true
+
+  # ── Domain checks ─────────────────────────────────────────────────────
+  - name: ticker_uppercase
+    type: assertion
+    description: "Tickers must be uppercase post-normalization"
+    severity: error
+    query: |
+      SELECT count() AS lowercased_count
+      FROM edgar_silver.ticker_gics_overrides
+      WHERE ticker != upper(ticker)
+    expect:
+      lowercased_count: 0
+
+  - name: source_not_yahoo
+    type: assertion
+    description: "Per CTO decision: 'yahoo' / 'yfinance' are NEVER acceptable as override sources"
+    severity: error
+    query: |
+      SELECT count() AS forbidden_source_count
+      FROM edgar_silver.ticker_gics_overrides
+      WHERE lowerUTF8(source) LIKE '%yahoo%'
+         OR lowerUTF8(source) LIKE '%yfinance%'
+    expect:
+      forbidden_source_count: 0
+
+  # ── Referential integrity ─────────────────────────────────────────────
+  - name: every_sector_exists_in_taxonomy
+    type: referential_integrity
+    description: "Every gics_sector_code must exist in edgar_silver.gics_taxonomy"
+    severity: error
+    query: |
+      SELECT count() AS orphaned_count
+      FROM edgar_silver.ticker_gics_overrides o
+      LEFT JOIN edgar_silver.gics_taxonomy g
+        ON g.sector_code = o.gics_sector_code
+      WHERE g.sector_code IS NULL
+    expect:
+      orphaned_count: 0
+
+  - name: name_matches_taxonomy
+    type: assertion
+    description: "gics_sector_name must match canonical name in gics_taxonomy"
+    severity: error
+    query: |
+      SELECT count() AS mismatch_count
+      FROM edgar_silver.ticker_gics_overrides o
+      INNER JOIN edgar_silver.gics_taxonomy g
+        ON g.sector_code = o.gics_sector_code
+      WHERE o.gics_sector_name != g.sector_name
+    expect:
+      mismatch_count: 0
+
+  # ── Smoke tests on known overrides ───────────────────────────────────
+  - name: meta_in_comm_services
+    type: assertion
+    description: "META must be Communication Services -- if missing or wrong, the seed is broken"
+    severity: error
+    query: |
+      SELECT
+        countIf(ticker = 'META' AND gics_sector_code = '50')        AS meta_correct,
+        countIf(ticker = 'META' AND gics_sector_code != '50')       AS meta_wrong
+      FROM edgar_silver.ticker_gics_overrides
+    expect:
+      meta_correct: 1
+      meta_wrong: 0
+
+  - name: aapl_in_it
+    type: assertion
+    description: "AAPL must be Information Technology"
+    severity: error
+    query: |
+      SELECT
+        countIf(ticker = 'AAPL' AND gics_sector_code = '45')        AS aapl_correct
+      FROM edgar_silver.ticker_gics_overrides
+    expect:
+      aapl_correct: 1
+
+  - name: pfe_in_health_care
+    type: assertion
+    description: "PFE must be Health Care (defends against pharma->Materials regression)"
+    severity: error
+    query: |
+      SELECT
+        countIf(ticker = 'PFE' AND gics_sector_code = '35')         AS pfe_correct
+      FROM edgar_silver.ticker_gics_overrides
+    expect:
+      pfe_correct: 1

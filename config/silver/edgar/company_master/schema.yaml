@@ -1,0 +1,147 @@
+version: "1.0"
+layer: silver
+database: edgar_silver
+table: company_master
+
+metadata:
+  display_name: "SEC Company Master (CIK -> Ticker -> SIC)"
+  description: |
+    SEC company master table partitioned by processing_date. One row per
+    (processing_date, cik). The bronze view accumulates weekly snapshots
+    and this silver mirrors that layout -- each weekly run writes a fresh
+    partition. Downstream gold MUST filter to max(processing_date) to get
+    the current state of the world.
+
+    Why partition (despite ~8K rows per partition)?
+      * The silver DAG generator is partition-loop driven and cannot
+        materialize a non-partitioned table.
+      * Keeping weekly history is cheap (~8K rows/week, ~3M rows over the
+        7-year TTL) and useful for point-in-time backfills of historical
+        13F enrichment.
+
+    Primary use case: joined into edgar_gold.form_13f_gics_exposure on
+    ticker so 13F holdings can be tagged with their issuer's SIC code,
+    which is then mapped to a GICS sector via the curated SIC->GICS
+    crosswalk.
+
+    Derived column `sic_major_group` is the first 2 digits of `sic` --
+    the SIC "major group" granularity that the GICS crosswalk operates
+    on. Pre-computed here so gold can JOIN on a single column instead
+    of computing the substring per row.
+
+  owner: data-team
+  domain: edgar
+  tags:
+    - edgar
+    - sec
+    - company_master
+    - reference
+    - silver
+  data_classification: public
+  contains_pii: false
+  update_frequency: weekly
+  retention_days: 2555  # ~7 years -- matches form_13f_filings for audit consistency
+  upstream_dependencies:
+    - edgar.company_master_raw
+  downstream_dependencies:
+    - edgar_gold.form_13f_gics_exposure
+
+clickhouse:
+  engine: ReplacingMergeTree
+  engine_params:
+    version_column: _loaded_at
+  partition_by: processing_date
+  # ORDER BY starts with processing_date (matches PARTITION BY prefix for
+  # primary-index alignment), then (ticker, cik) for the gold-join hot path.
+  order_by:
+    - processing_date
+    - ticker
+    - cik
+  primary_key:
+    - processing_date
+    - cik
+  ttl: "processing_date + INTERVAL 2555 DAY"
+  settings:
+    index_granularity: 8192
+  indexes:
+    - name: ticker_idx
+      expression: ticker
+      type: bloom_filter
+      granularity: 1
+    - name: cik_idx
+      expression: cik
+      type: bloom_filter
+      granularity: 1
+    - name: sic_major_group_idx
+      expression: sic_major_group
+      type: bloom_filter
+      granularity: 1
+
+columns:
+  - name: processing_date
+    type: Date
+    nullable: false
+    description: "Date this snapshot was fetched from SEC (matches bronze partition)"
+    example: "2026-06-10"
+
+  - name: cik
+    type: String
+    nullable: false
+    description: "SEC Central Index Key, zero-padded to 10 digits"
+    primary_key: true
+    example: "0000320193"
+
+  - name: ticker
+    type: Nullable(String)
+    nullable: true
+    description: "Primary stock ticker (uppercase). Used as the join key from 13F holdings."
+    example: "AAPL"
+
+  - name: name
+    type: Nullable(String)
+    nullable: true
+    description: "Registered company name from SEC submissions endpoint"
+    example: "Apple Inc."
+
+  - name: sic
+    type: Nullable(String)
+    nullable: true
+    description: |
+      SEC Standard Industrial Classification, 4-digit code.
+      NULL for ~13% of CIKs (fund-only / delisted / no submissions doc).
+    example: "3571"
+
+  - name: sic_description
+    type: Nullable(String)
+    nullable: true
+    description: "Human-readable SIC description (also from SEC submissions endpoint)"
+    example: "Electronic Computers"
+
+  - name: sic_major_group
+    type: Nullable(String)
+    nullable: true
+    description: |
+      First 2 digits of `sic` -- the SIC major-group granularity that
+      the GICS crosswalk operates on. Derived in this silver layer so
+      gold can JOIN on a single string column instead of computing
+      substring per row.
+    example: "35"
+
+  - name: _loaded_at
+    type: DateTime64(6, 'UTC')
+    nullable: false
+    description: "Timestamp when row was loaded into silver. Used as ReplacingMergeTree version column."
+    system_column: true
+
+  - name: _source_table
+    type: String
+    nullable: false
+    description: "Source table name (always 'edgar.company_master_raw' for this silver)"
+    system_column: true
+    example: "edgar.company_master_raw"
+
+  - name: _source_timestamp
+    type: Nullable(DateTime64(6, 'UTC'))
+    nullable: true
+    description: "Bronze ingested_at timestamp (when sec-ingestion fetched the row from SEC)"
+    system_column: true

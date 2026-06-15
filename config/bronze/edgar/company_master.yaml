@@ -1,0 +1,47 @@
+version: "1.0"
+layer: bronze
+database: edgar
+view: company_master_raw
+
+metadata:
+  description: |
+    Raw SEC company master (CIK -> ticker -> SIC code) data from MinIO.
+    Produced weekly by the sec-ingestion pipeline.fetch_company_master
+    Celery task. Sourced from two SEC public endpoints:
+      - https://www.sec.gov/files/company_tickers.json     (CIK + ticker)
+      - https://data.sec.gov/submissions/CIK<padded>.json  (SIC + sic_description)
+
+    Downstream: silver edgar_silver.company_master, used by gold
+    edgar_gold.form_13f_gics_exposure to join holdings -> SIC -> GICS
+    sector.
+  owner: data-engineering
+  tags:
+    - bronze
+    - edgar
+    - sec
+    - company_master
+    - reference
+
+source:
+  type: minio
+  bucket: main-data
+  path: edgar/company_master
+  format: parquet
+
+  partitions:
+    - name: processing_date
+      type: Date
+
+clickhouse:
+  engine: S3
+  settings:
+    input_format_parquet_allow_missing_columns: 1
+
+schema:
+  mode: auto
+
+validation:
+  enabled: true
+  checks:
+    - name: not_empty
+      query: "SELECT count() > 0 FROM {database}.{table}"

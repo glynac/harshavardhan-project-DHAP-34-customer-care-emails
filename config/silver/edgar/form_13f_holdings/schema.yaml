@@ -78,8 +78,12 @@ columns:
   - name: cik
     type: String
     nullable: false
-    description: "SEC Central Index Key for the filing manager"
-    example: "0001234567"
+    description: >
+      SEC Central Index Key for the filing manager. Canonical form:
+      10-digit zero-padded ("0001067983"). Silver enforces this form
+      via leftPad in query.sql regardless of bronze content, so joins
+      against company_master.cik / form_13f_filings.cik always match.
+    example: "0001067983"
 
   - name: manager_name
     type: String

@@ -1,0 +1,181 @@
+version: "1.0"
+
+# The silver validator does EXACT-MATCH comparison on each (key -> value)
+# pair in `expect`, mapped positionally to the SELECT's columns. There is
+# NO `_gte` / `_lt` / `_gt` operator support, and `expect_empty: false`
+# is not honoured. So every threshold test uses the pattern:
+#
+#     SELECT if(<bad condition>, 1, 0) AS <named_flag>
+#     expect: { <named_flag>: 0 }
+#
+# and every multi-column test orders `expect` keys to match the SELECT.
+
+tests:
+  # ── Coverage ──────────────────────────────────────────────────────────
+  - name: not_empty
+    type: assertion
+    description: "Current partition must have rows after refresh"
+    severity: error
+    query: |
+      SELECT if(count() = 0, 1, 0) AS empty_partition
+      FROM edgar_silver.company_master
+      WHERE processing_date = (SELECT max(processing_date) FROM edgar_silver.company_master)
+    expect:
+      empty_partition: 0
+
+  - name: row_count_floor
+    type: assertion
+    description: "Row count should be ≥ 7K (SEC currently lists ~8K + headroom). Warns if SEC bulk endpoint truncated."
+    severity: warning
+    query: |
+      SELECT if(count() < 7000, 1, 0) AS too_few_rows
+      FROM edgar_silver.company_master
+      WHERE processing_date = (SELECT max(processing_date) FROM edgar_silver.company_master)
+    expect:
+      too_few_rows: 0
+
+  # ── Required columns ──────────────────────────────────────────────────
+  - name: cik_not_null
+    type: schema
+    description: "CIK is the primary key -- must never be NULL or empty"
+    severity: error
+    query: |
+      SELECT
+        countIf(cik IS NULL)  AS null_cik,
+        countIf(cik = '')     AS empty_cik
+      FROM edgar_silver.company_master
+      WHERE processing_date = (SELECT max(processing_date) FROM edgar_silver.company_master)
+    expect:
+      null_cik: 0
+      empty_cik: 0
+
+  # ── Uniqueness ────────────────────────────────────────────────────────
+  - name: cik_unique_per_partition
+    type: uniqueness
+    description: "CIK must be unique within each processing_date partition"
+    severity: error
+    query: |
+      SELECT cik, count() AS cnt
+      FROM edgar_silver.company_master
+      WHERE processing_date = (SELECT max(processing_date) FROM edgar_silver.company_master)
+      GROUP BY cik
+      HAVING cnt > 1
+    expect_empty: true
+
+  # ── Format checks ─────────────────────────────────────────────────────
+  - name: sic_format
+    type: assertion
+    description: "When sic IS NOT NULL, it must be a 4-digit numeric string"
+    severity: error
+    query: |
+      SELECT count() AS invalid_count
+      FROM edgar_silver.company_master
+      WHERE processing_date = (SELECT max(processing_date) FROM edgar_silver.company_master)
+        AND sic IS NOT NULL
+        AND (length(sic) != 4 OR match(sic, '^[0-9]{4}$') = 0)
+    expect:
+      invalid_count: 0
+
+  - name: sic_major_group_consistency
+    type: assertion
+    description: "sic_major_group must equal substring(sic, 1, 2) wherever sic is set"
+    severity: error
+    query: |
+      SELECT count() AS mismatch_count
+      FROM edgar_silver.company_master
+      WHERE processing_date = (SELECT max(processing_date) FROM edgar_silver.company_master)
+        AND sic IS NOT NULL
+        AND sic_major_group != substring(sic, 1, 2)
+    expect:
+      mismatch_count: 0
+
+  - name: sic_null_implies_major_group_null
+    type: assertion
+    description: "If sic is NULL, sic_major_group must also be NULL"
+    severity: error
+    query: |
+      SELECT count() AS invalid_count
+      FROM edgar_silver.company_master
+      WHERE processing_date = (SELECT max(processing_date) FROM edgar_silver.company_master)
+        AND sic IS NULL
+        AND sic_major_group IS NOT NULL
+    expect:
+      invalid_count: 0
+
+  # ── Coverage thresholds ───────────────────────────────────────────────
+  - name: sic_coverage_threshold
+    type: assertion
+    description: "≥ 70% of CIKs in this partition should have a SIC code (observed ~86.5% on 2026-06-10)"
+    severity: warning
+    query: |
+      SELECT if(
+        round(100.0 * countIf(sic IS NOT NULL) / count(), 2) < 70.0,
+        1,
+        0
+      ) AS sic_below_threshold
+      FROM edgar_silver.company_master
+      WHERE processing_date = (SELECT max(processing_date) FROM edgar_silver.company_master)
+    expect:
+      sic_below_threshold: 0
+
+  - name: ticker_coverage
+    type: assertion
+    description: "≥ 95% of CIKs must have a ticker (bulk endpoint is ticker-keyed)"
+    severity: error
+    query: |
+      SELECT if(
+        round(100.0 * countIf(ticker IS NOT NULL AND ticker != '') / count(), 2) < 95.0,
+        1,
+        0
+      ) AS ticker_below_threshold
+      FROM edgar_silver.company_master
+      WHERE processing_date = (SELECT max(processing_date) FROM edgar_silver.company_master)
+    expect:
+      ticker_below_threshold: 0
+
+  # ── Referential integrity ─────────────────────────────────────────────
+  - name: all_ciks_exist_in_bronze
+    type: referential_integrity
+    description: "Every silver CIK in this partition must trace back to the same bronze partition"
+    severity: warning
+    query: |
+      SELECT count() AS orphaned_count
+      FROM edgar_silver.company_master s
+      LEFT JOIN edgar.company_master_raw b
+        ON  s.cik = b.cik
+        AND s.processing_date = b.processing_date
+      WHERE s.processing_date = (SELECT max(processing_date) FROM edgar_silver.company_master)
+        AND b.cik IS NULL
+    expect:
+      orphaned_count: 0
+
+  # ── Smoke test (locked sample) ────────────────────────────────────────
+  # NOTE: expect-key order MUST match SELECT-column order (positional zip).
+  - name: aapl_smoke_test
+    type: assertion
+    description: "Apple Inc. should resolve to SIC 3571 (Electronic Computers). Locked golden sample."
+    severity: error
+    query: |
+      SELECT
+        sic,
+        sic_description,
+        sic_major_group
+      FROM edgar_silver.company_master
+      WHERE processing_date = (SELECT max(processing_date) FROM edgar_silver.company_master)
+        AND ticker = 'AAPL'
+    expect:
+      sic: "3571"
+      sic_description: "Electronic Computers"
+      sic_major_group: "35"
+
+  # ── System columns ────────────────────────────────────────────────────
+  - name: source_table_correct
+    type: schema
+    description: "_source_table must always be the bronze view name"
+    severity: error
+    query: |
+      SELECT countIf(_source_table != 'edgar.company_master_raw') AS wrong_source
+      FROM edgar_silver.company_master
+      WHERE processing_date = (SELECT max(processing_date) FROM edgar_silver.company_master)
+    expect:
+      wrong_source: 0

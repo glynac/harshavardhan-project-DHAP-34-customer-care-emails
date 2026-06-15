@@ -1,0 +1,12 @@
+sector_code,sector_name,effective_date,notes
+10,Energy,2023-03-17,Includes upstream oil & gas + integrated majors + oilfield services. Distinct from Utilities.
+15,Materials,2023-03-17,"Metals & mining, chemicals, paper / forest products, construction materials, containers."
+20,Industrials,2023-03-17,"Capital goods, commercial & professional services, transportation. Note: 'services' is BROAD here -- engineering, environmental, etc."
+25,Consumer Discretionary,2023-03-17,"Autos, durables, apparel, hotels/restaurants/leisure, specialty retail, e-commerce. Excludes media -- which moved to 50 in 2018."
+30,Consumer Staples,2023-03-17,"Food/beverage/tobacco, household & personal products, food/staples retail. Defensive."
+35,Health Care,2023-03-17,Equipment & supplies + providers & services + pharma + biotech. Includes managed care.
+40,Financials,2023-03-17,"Banks, diversified financials, insurance. Excludes REITs which moved to 60 in 2016 reorg."
+45,Information Technology,2023-03-17,"Software, IT services, tech hardware/storage/peripherals, semis. Excludes 'internet & direct marketing retail' (moved to 25) and 'interactive media' (moved to 50) in 2018."
+50,Communication Services,2023-03-17,"NEW in 2018 -- carved out of Telecommunication Services + Media (from 25) + Interactive Media & Services (from 45). Contains META, GOOGL, NFLX, DIS, T, VZ etc."
+55,Utilities,2023-03-17,"Electric, gas, multi-utilities, water, IPPs & energy traders. Regulated revenue base."
+60,Real Estate,2023-03-17,Equity REITs + real estate management & development. Carved from Financials in the 2016 GICS reorg.

@@ -22,6 +22,12 @@ DAG_BACKFILL_SUPPORT.md
 # pytest cache
 .pytest_cache/
 
+# coverage.py outputs (per-run, host-specific — never commit)
+.coverage
+.coverage.*
+htmlcov/
+coverage.xml
+
 # Virtual environment
 venv
 

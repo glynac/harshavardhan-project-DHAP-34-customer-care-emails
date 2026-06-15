@@ -258,12 +258,21 @@ jobs:
           TEST_CHANGES=$(echo "$CHANGED" | grep '^tests/' || true)
           UTILS_CHANGES=$(echo "$CHANGED"| grep '^utils/' || true)
 
-          YAML_COUNT=$(echo "$YAML_CHANGES" | grep -c '\.' 2>/dev/null || echo "0")
-          SQL_COUNT=$(echo "$SQL_CHANGES"   | grep -c '\.' 2>/dev/null || echo "0")
-          BF_COUNT=$(echo "$BF_CHANGES"     | grep -c '\.' 2>/dev/null || echo "0")
+          # IMPORTANT: do NOT pipe `grep -c` into `|| echo "0"`.
+          # `grep -c` ALREADY prints "0" when there are no matches and then
+          # exits 1; the fallback `echo "0"` also runs and the $(...) capture
+          # gets BOTH outputs concatenated -> YAML_COUNT becomes "0\n0".
+          # That multi-line value then writes an invalid line to GITHUB_OUTPUT:
+          #     yaml_count=0
+          #     0          <- no '=', GH Actions errors "Invalid format '0'"
+          # `|| true` lets the pipeline succeed with grep's single-line "0".
+          YAML_COUNT=$(echo "$YAML_CHANGES" | grep -cE '\.' 2>/dev/null || true)
+          SQL_COUNT=$(echo "$SQL_CHANGES"   | grep -cE '\.' 2>/dev/null || true)
+          BF_COUNT=$(echo "$BF_CHANGES"     | grep -cE '\.' 2>/dev/null || true)
 
-          # Skip if only workflow files changed (no config content)
-          CONTENT_CHANGED=$(echo "$CHANGED" | grep -vE '^\.github/' | grep -c '\.' 2>/dev/null || echo "0")
+          # Skip if only workflow files changed (no config content). Same
+          # bug pattern as above; same `|| true` fix.
+          CONTENT_CHANGED=$(echo "$CHANGED" | grep -vE '^\.github/' | grep -cE '\.' 2>/dev/null || true)
           echo "content_changed=$CONTENT_CHANGED" >> "$GITHUB_OUTPUT"
 
           { echo "yaml_changes<<EOF"; echo "$YAML_CHANGES"; echo "EOF"; } >> "$GITHUB_OUTPUT"

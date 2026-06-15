@@ -1,0 +1,41 @@
+version: "1.0"
+
+dag:
+  description: "Refresh SIC -> GICS crosswalk from analyst-curated data.csv"
+  schedule_interval: "@weekly"
+  start_date: "2026-01-01"
+  catchup: false
+  max_active_runs: 1
+  tags:
+    - silver
+    - reference
+    - sic
+    - gics
+    - curated
+    - static_csv
+  default_args:
+    owner: data-team
+    retries: 3
+    retry_delay_minutes: 5
+    execution_timeout_minutes: 5
+    email_on_failure: false
+    email_on_retry: false
+
+  sla:
+    enabled: true
+    duration_minutes: 15
+  concurrency: 1
+  max_active_tasks_per_dag: 1
+
+# transformation_type at top level (read by generator's table_config.get)
+transformation_type: static_csv
+
+task:
+  task_id: "load_sic_gics_crosswalk"
+  task_type: clickhouse_transformation
+
+  static_csv:
+    bucket: airflow-configs
+    key: "silver/reference/sic_gics_crosswalk/data.csv"
+    format: CSVWithNames
+    truncate_before_insert: true

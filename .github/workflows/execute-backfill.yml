@@ -173,10 +173,25 @@ jobs:
     name: "Stage 1 — Detect Changed Files"
     runs-on: self-hosted
     timeout-minutes: 5
-    # For STG: must wait for both gates before detecting/executing
-    needs: >-
-      ${{ (github.event_name == 'workflow_dispatch' && github.event.inputs.environment == 'staging')
-          && fromJSON('["approve-stg","validate-key"]') || fromJSON('[]') }}
+    # For STG: must wait for both gates before detecting/executing.
+    #
+    # GitHub Actions does NOT allow ${{ github.* }} expressions in `needs:` --
+    # the workflow graph is resolved before the github context is bound.
+    # An earlier version used a conditional needs expression and the workflow
+    # failed to parse with:
+    #     Unrecognized named-value: 'github'. Located at position 2 within ...
+    #
+    # Fix: static `needs:` list (approve-stg + validate-key) plus an `if:`
+    # gate. For PR / push / dev dispatch events, approve-stg and validate-key
+    # are skipped (their own `if:` evaluates false); `always()` lets this job
+    # proceed past skipped deps. Staging events require both deps to succeed
+    # before this job runs.
+    needs: [approve-stg, validate-key]
+    if: |
+      always() && (
+        (github.event_name != 'workflow_dispatch' || github.event.inputs.environment != 'staging') ||
+        (needs.approve-stg.result == 'success' && needs.validate-key.result == 'success')
+      )
     outputs:
       backfill_files: ${{ steps.detect.outputs.files }}
       has_files:      ${{ steps.detect.outputs.has_files }}

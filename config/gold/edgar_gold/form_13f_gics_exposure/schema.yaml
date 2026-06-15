@@ -1,0 +1,139 @@
+version: "1.0"
+layer: gold
+database: edgar_gold
+table: form_13f_gics_exposure
+
+metadata:
+  display_name: "13F GICS Sector Exposure (per manager, per quarter)"
+  description: |
+    Per-manager GICS sector exposure breakdown. ONE ROW PER
+    (cik, report_period, gics_sector_code).
+
+    NOT the cross-filer aggregation -- that's a separate table
+    `form_13f_sector_exposure` (not in scope for this ticket).
+
+    For "how much total capital is in Communication Services across
+    all 13F filers this quarter?" -- use the cross-filer aggregation.
+    For "what's manager X's tech vs financials split?" -- use THIS table.
+
+    Sector resolution is three-tier (first match wins):
+      1. ticker_gics_overrides  (analyst-curated, per-ticker)
+      2. sic_gics_crosswalk     (SIC major group -> GICS sector default)
+      3. 'UNCLASSIFIED'         (the issuer's SIC has no crosswalk row)
+
+    The `gics_source` column records WHICH tier was used for each row,
+    so downstream BI can filter overrides separately and ops can
+    detect drift in the crosswalk's effectiveness over time.
+
+    PRODUCT LABEL: ship as "GICS Sector (estimated)" -- this is NOT
+    licensed S&P / MSCI real-time GICS data. The classification is
+    derived from SEC public SIC codes via a curated crosswalk +
+    per-ticker overrides. Acceptable enough for v1 sector exposure
+    analytics; upgrade path is a one-line config swap if real GICS
+    is licensed later.
+
+  owner: data-engineering
+  domain: edgar
+  tags: [gold, edgar, 13f, gics, sector, exposure, quarterly]
+  refresh_frequency: quarterly
+  pii: false
+  upstream_dependencies:
+    - edgar_silver.form_13f_holdings
+    - edgar_silver.form_13f_filings
+    - edgar_silver.company_master
+    - edgar_silver.sic_gics_crosswalk
+    - edgar_silver.ticker_gics_overrides
+    - edgar_silver.gics_taxonomy
+  downstream_dependencies: []  # leaf table -- no Gold tables depend on this yet
+
+clickhouse:
+  engine: ReplacingMergeTree
+  engine_params:
+    version_column: _computed_at
+  partition_by: toYYYYMM(report_period)
+  order_by:
+    - report_period
+    - cik
+    - gics_sector_code
+  primary_key:
+    - cik
+    - report_period
+    - gics_sector_code
+  settings:
+    index_granularity: 8192
+
+materialized_view:
+  enabled: false  # Full refresh via Airflow -- amendment-aware JOIN requires scheduled INSERT
+
+schema:
+  columns:
+    - name: cik
+      type: String
+      nullable: false
+      description: "SEC CIK identifier for the filing manager (10-digit zero-padded)"
+
+    - name: report_period
+      type: Date32
+      nullable: false
+      description: "Quarter end date this exposure snapshot represents"
+
+    - name: gics_sector_code
+      type: String
+      nullable: false
+      description: |
+        2-digit GICS sector code (10, 15, 20, 25, 30, 35, 40, 45, 50, 55, 60)
+        OR the string 'UNCLASSIFIED' for holdings whose issuer's SIC
+        has no crosswalk row.
+
+    - name: gics_sector_name
+      type: String
+      nullable: false
+      description: "Canonical GICS sector name; 'Unclassified' when gics_sector_code='UNCLASSIFIED'"
+
+    - name: gics_source
+      type: String
+      nullable: false
+      description: |
+        Which tier of the resolution chain assigned this sector:
+          * 'override'      -- edgar_silver.ticker_gics_overrides
+          * 'crosswalk'     -- edgar_silver.sic_gics_crosswalk via SIC
+          * 'unclassified'  -- neither -- issuer has no usable SIC
+        Used for auditing the crosswalk's coverage over time.
+
+    - name: exposure_value_usd
+      type: Int64
+      nullable: false
+      description: "Sum of value_usd for all holdings in this (cik, report_period, sector)"
+
+    - name: position_count
+      type: Int32
+      nullable: false
+      description: "Count of distinct holdings in this (cik, report_period, sector)"
+
+    - name: exposure_pct
+      type: Decimal(10, 6)
+      nullable: false
+      description: |
+        Percent of (cik, report_period)'s total exposure in this sector.
+        100.0 * sector_value / total_value. Rounded to 6 decimal places.
+        Sum across all sectors per (cik, report_period) ~= 100.0 (modulo
+        rounding to 6dp).
+
+    - name: _computed_at
+      type: DateTime64(6, 'UTC')
+      nullable: false
+      description: "Timestamp when this row was computed"
+
+    - name: _execution_date
+      type: String
+      nullable: false
+      description: "Airflow execution date that triggered this computation"
+
+validation:
+  checks:
+    - name: has_data
+      query: "SELECT count() > 0 FROM {database}.{table}"
+    - name: no_negative_exposure
+      query: "SELECT count() = 0 FROM {database}.{table} WHERE exposure_value_usd < 0"
+    - name: no_zero_position_counts
+      query: "SELECT count() = 0 FROM {database}.{table} WHERE position_count <= 0"

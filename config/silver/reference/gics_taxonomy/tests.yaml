@@ -1,0 +1,67 @@
+version: "1.0"
+
+# Static_csv tables don't need partition-scoped tests -- every run is a
+# full TRUNCATE + INSERT. Tests check the whole table.
+
+tests:
+  - name: exactly_eleven_sectors
+    type: assertion
+    description: "GICS has exactly 11 sectors post-2018 reorg. Drift means data.csv is wrong."
+    severity: error
+    query: |
+      SELECT if(count() != 11, 1, 0) AS wrong_sector_count
+      FROM edgar_silver.gics_taxonomy
+    expect:
+      wrong_sector_count: 0
+
+  - name: required_columns_not_null
+    type: schema
+    description: "sector_code, sector_name, effective_date are mandatory"
+    severity: error
+    query: |
+      SELECT
+        countIf(sector_code IS NULL OR sector_code = '')   AS missing_code,
+        countIf(sector_name IS NULL OR sector_name = '')   AS missing_name,
+        countIf(effective_date IS NULL)                    AS missing_date
+      FROM edgar_silver.gics_taxonomy
+    expect:
+      missing_code: 0
+      missing_name: 0
+      missing_date: 0
+
+  - name: sector_code_unique
+    type: uniqueness
+    description: "sector_code is the primary key -- must be globally unique"
+    severity: error
+    query: |
+      SELECT sector_code, count() AS cnt
+      FROM edgar_silver.gics_taxonomy
+      GROUP BY sector_code
+      HAVING cnt > 1
+    expect_empty: true
+
+  - name: sector_code_format
+    type: assertion
+    description: "Each sector_code is a 2-digit string matching the official GICS scheme"
+    severity: error
+    query: |
+      SELECT count() AS invalid_count
+      FROM edgar_silver.gics_taxonomy
+      WHERE match(sector_code, '^[0-9]{2}$') = 0
+    expect:
+      invalid_count: 0
+
+  - name: known_sectors_present
+    type: assertion
+    description: "Spot-check: Communication Services (50) must exist post-2018 reorg"
+    severity: error
+    query: |
+      SELECT
+        countIf(sector_code = '10' AND sector_name = 'Energy')                   AS energy,
+        countIf(sector_code = '50' AND sector_name = 'Communication Services')   AS comm_svc,
+        countIf(sector_code = '60' AND sector_name = 'Real Estate')              AS real_estate
+      FROM edgar_silver.gics_taxonomy
+    expect:
+      energy: 1
+      comm_svc: 1
+      real_estate: 1

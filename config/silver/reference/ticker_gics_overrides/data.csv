@@ -1,0 +1,56 @@
+ticker,gics_sector_code,gics_sector_name,source,curated_by,curated_at,notes
+META,50,Communication Services,sp-official-2025,data-team-2026Q2,2026-06-11,GICS sub-industry 50203010 Interactive Media & Services; SIC 7372 misroutes to IT
+GOOGL,50,Communication Services,sp-official-2025,data-team-2026Q2,2026-06-11,GICS sub-industry 50203010 Interactive Media & Services; SIC 7375 misroutes to IT
+GOOG,50,Communication Services,sp-official-2025,data-team-2026Q2,2026-06-11,GICS sub-industry 50203010 Interactive Media & Services (Class C); SIC 7375 misroutes to IT
+SNAP,50,Communication Services,sp-official-2025,data-team-2026Q2,2026-06-11,GICS sub-industry 50203010 Interactive Media & Services; SIC 7372 misroutes to IT
+PINS,50,Communication Services,sp-official-2025,data-team-2026Q2,2026-06-11,GICS sub-industry 50203010 Interactive Media & Services; SIC 7372 misroutes to IT
+MTCH,50,Communication Services,sp-official-2025,data-team-2026Q2,2026-06-11,GICS sub-industry 50203010 Interactive Media & Services; SIC 7372 misroutes to IT
+RBLX,50,Communication Services,sp-official-2025,data-team-2026Q2,2026-06-11,GICS sub-industry 50202020 Interactive Home Entertainment; SIC 7372 misroutes to IT
+EA,50,Communication Services,sp-official-2025,data-team-2026Q2,2026-06-11,GICS sub-industry 50202020 Interactive Home Entertainment; SIC 7372 misroutes to IT
+TTWO,50,Communication Services,sp-official-2025,data-team-2026Q2,2026-06-11,GICS sub-industry 50202020 Interactive Home Entertainment; SIC 7372 misroutes to IT
+NFLX,50,Communication Services,sp-official-2025,data-team-2026Q2,2026-06-11,GICS sub-industry 50202010 Movies & Entertainment; SIC 7841 misroutes to Consumer Discretionary
+ROKU,50,Communication Services,sp-official-2025,data-team-2026Q2,2026-06-11,GICS sub-industry 50202010 Movies & Entertainment; SIC ambiguous
+DIS,50,Communication Services,sp-official-2025,data-team-2026Q2,2026-06-11,GICS sub-industry 50202010 Movies & Entertainment; belt-and-suspenders override -- crosswalk also gets this right via 78
+WBD,50,Communication Services,sp-official-2025,data-team-2026Q2,2026-06-11,GICS sub-industry 50202010 Movies & Entertainment (Warner Bros Discovery)
+PARA,50,Communication Services,sp-official-2025,data-team-2026Q2,2026-06-11,GICS sub-industry 50201020 Broadcasting (Paramount Global)
+SPOT,50,Communication Services,sp-official-2025,data-team-2026Q2,2026-06-11,GICS sub-industry 50202010 Movies & Entertainment (Spotify)
+LYV,50,Communication Services,sp-official-2025,data-team-2026Q2,2026-06-11,GICS sub-industry 50202010 Movies & Entertainment (Live Nation)
+T,50,Communication Services,sp-official-2025,data-team-2026Q2,2026-06-11,GICS sub-industry 50101020 Integrated Telecommunication Services; belt-and-suspenders
+VZ,50,Communication Services,sp-official-2025,data-team-2026Q2,2026-06-11,GICS sub-industry 50101020 Integrated Telecommunication Services; belt-and-suspenders
+TMUS,50,Communication Services,sp-official-2025,data-team-2026Q2,2026-06-11,GICS sub-industry 50102010 Wireless Telecommunication Services; belt-and-suspenders
+CMCSA,50,Communication Services,sp-official-2025,data-team-2026Q2,2026-06-11,GICS sub-industry 50201030 Cable & Satellite
+CHTR,50,Communication Services,sp-official-2025,data-team-2026Q2,2026-06-11,GICS sub-industry 50201030 Cable & Satellite
+NYT,50,Communication Services,sp-official-2025,data-team-2026Q2,2026-06-11,GICS sub-industry 50201040 Publishing
+AAPL,45,Information Technology,sp-official-2025,data-team-2026Q2,2026-06-11,GICS sub-industry 45202030 Technology Hardware Storage & Peripherals; SIC 3571 (under crosswalk SIC 35) misroutes to Industrials
+DELL,45,Information Technology,sp-official-2025,data-team-2026Q2,2026-06-11,GICS sub-industry 45202030; same SIC 35 misroute
+HPE,45,Information Technology,sp-official-2025,data-team-2026Q2,2026-06-11,GICS sub-industry 45202030; same SIC 35 misroute
+HPQ,45,Information Technology,sp-official-2025,data-team-2026Q2,2026-06-11,GICS sub-industry 45202030; same SIC 35 misroute
+NTAP,45,Information Technology,sp-official-2025,data-team-2026Q2,2026-06-11,GICS sub-industry 45202030 Technology Hardware Storage & Peripherals
+TSLA,25,Consumer Discretionary,sp-official-2025,data-team-2026Q2,2026-06-11,GICS sub-industry 25102010 Automobile Manufacturers; SIC 3711 (crosswalk SIC 37) misroutes to Industrials
+F,25,Consumer Discretionary,sp-official-2025,data-team-2026Q2,2026-06-11,GICS sub-industry 25102010 Automobile Manufacturers; same SIC 37 misroute
+GM,25,Consumer Discretionary,sp-official-2025,data-team-2026Q2,2026-06-11,GICS sub-industry 25102010 Automobile Manufacturers; same SIC 37 misroute
+PFE,35,Health Care,sp-official-2025,data-team-2026Q2,2026-06-11,GICS sub-industry 35202010 Pharmaceuticals; SIC 2834 (crosswalk SIC 28) misroutes to Materials
+MRK,35,Health Care,sp-official-2025,data-team-2026Q2,2026-06-11,GICS sub-industry 35202010 Pharmaceuticals; same SIC 28 misroute
+JNJ,35,Health Care,sp-official-2025,data-team-2026Q2,2026-06-11,GICS sub-industry 35202010 Pharmaceuticals; same SIC 28 misroute
+LLY,35,Health Care,sp-official-2025,data-team-2026Q2,2026-06-11,GICS sub-industry 35202010 Pharmaceuticals; same SIC 28 misroute
+ABBV,35,Health Care,sp-official-2025,data-team-2026Q2,2026-06-11,GICS sub-industry 35202010 Pharmaceuticals; same SIC 28 misroute
+BMY,35,Health Care,sp-official-2025,data-team-2026Q2,2026-06-11,GICS sub-industry 35202010 Pharmaceuticals; same SIC 28 misroute
+AMGN,35,Health Care,sp-official-2025,data-team-2026Q2,2026-06-11,GICS sub-industry 35201010 Biotechnology; SIC 2836 (crosswalk SIC 28) misroutes to Materials
+GILD,35,Health Care,sp-official-2025,data-team-2026Q2,2026-06-11,GICS sub-industry 35201010 Biotechnology; same SIC 28 misroute
+BIIB,35,Health Care,sp-official-2025,data-team-2026Q2,2026-06-11,GICS sub-industry 35201010 Biotechnology; same SIC 28 misroute
+REGN,35,Health Care,sp-official-2025,data-team-2026Q2,2026-06-11,GICS sub-industry 35201010 Biotechnology; same SIC 28 misroute
+VRTX,35,Health Care,sp-official-2025,data-team-2026Q2,2026-06-11,GICS sub-industry 35201010 Biotechnology
+UNH,35,Health Care,sp-official-2025,data-team-2026Q2,2026-06-11,GICS sub-industry 35102015 Managed Health Care; SIC 6324 (crosswalk SIC 63) misroutes to Financials
+HUM,35,Health Care,sp-official-2025,data-team-2026Q2,2026-06-11,GICS sub-industry 35102015 Managed Health Care; same SIC 63 misroute
+ELV,35,Health Care,sp-official-2025,data-team-2026Q2,2026-06-11,GICS sub-industry 35102015 Managed Health Care (Elevance); same SIC 63 misroute
+CI,35,Health Care,sp-official-2025,data-team-2026Q2,2026-06-11,GICS sub-industry 35102015 Managed Health Care; same SIC 63 misroute
+CNC,35,Health Care,sp-official-2025,data-team-2026Q2,2026-06-11,GICS sub-industry 35102015 Managed Health Care; same SIC 63 misroute
+MOH,35,Health Care,sp-official-2025,data-team-2026Q2,2026-06-11,GICS sub-industry 35102015 Managed Health Care; same SIC 63 misroute
+CVS,30,Consumer Staples,sp-official-2025,data-team-2026Q2,2026-06-11,GICS sub-industry 30101010 Drug Retail; SIC 5912 (crosswalk SIC 59) misroutes to Consumer Discretionary
+WBA,30,Consumer Staples,sp-official-2025,data-team-2026Q2,2026-06-11,GICS sub-industry 30101010 Drug Retail; same SIC 59 misroute
+V,40,Financials,sp-official-2025,data-team-2026Q2,2026-06-11,GICS sub-industry 40201060 Transaction & Payment Processing Services; SIC 7389 (crosswalk SIC 73) misroutes to IT
+MA,40,Financials,sp-official-2025,data-team-2026Q2,2026-06-11,GICS sub-industry 40201060 Transaction & Payment Processing Services; same SIC 73 misroute
+PYPL,40,Financials,sp-official-2025,data-team-2026Q2,2026-06-11,GICS sub-industry 40201060 Transaction & Payment Processing Services; same SIC 73 misroute
+FIS,40,Financials,sp-official-2025,data-team-2026Q2,2026-06-11,GICS sub-industry 40201060 Transaction & Payment Processing Services; same SIC 73 misroute
+FI,40,Financials,sp-official-2025,data-team-2026Q2,2026-06-11,GICS sub-industry 40201060 Transaction & Payment Processing Services (Fiserv ticker FI post-merger)
+GPN,40,Financials,sp-official-2025,data-team-2026Q2,2026-06-11,GICS sub-industry 40201060 Transaction & Payment Processing Services (Global Payments); same SIC 73 misroute
