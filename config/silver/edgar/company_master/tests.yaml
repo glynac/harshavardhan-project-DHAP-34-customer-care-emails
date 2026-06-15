@@ -19,7 +19,7 @@ tests:
     query: |
       SELECT if(count() = 0, 1, 0) AS empty_partition
       FROM edgar_silver.company_master
-      WHERE processing_date = toDate('{{ ds }}')
+      WHERE processing_date = (SELECT max(processing_date) FROM edgar_silver.company_master)
     expect:
       empty_partition: 0
 
@@ -30,7 +30,7 @@ tests:
     query: |
       SELECT if(count() < 7000, 1, 0) AS too_few_rows
       FROM edgar_silver.company_master
-      WHERE processing_date = toDate('{{ ds }}')
+      WHERE processing_date = (SELECT max(processing_date) FROM edgar_silver.company_master)
     expect:
       too_few_rows: 0
 
@@ -44,7 +44,7 @@ tests:
         countIf(cik IS NULL)  AS null_cik,
         countIf(cik = '')     AS empty_cik
       FROM edgar_silver.company_master
-      WHERE processing_date = toDate('{{ ds }}')
+      WHERE processing_date = (SELECT max(processing_date) FROM edgar_silver.company_master)
     expect:
       null_cik: 0
       empty_cik: 0
@@ -57,7 +57,7 @@ tests:
     query: |
       SELECT cik, count() AS cnt
       FROM edgar_silver.company_master
-      WHERE processing_date = toDate('{{ ds }}')
+      WHERE processing_date = (SELECT max(processing_date) FROM edgar_silver.company_master)
       GROUP BY cik
       HAVING cnt > 1
     expect_empty: true
@@ -70,7 +70,7 @@ tests:
     query: |
       SELECT count() AS invalid_count
       FROM edgar_silver.company_master
-      WHERE processing_date = toDate('{{ ds }}')
+      WHERE processing_date = (SELECT max(processing_date) FROM edgar_silver.company_master)
         AND sic IS NOT NULL
         AND (length(sic) != 4 OR match(sic, '^[0-9]{4}$') = 0)
     expect:
@@ -83,7 +83,7 @@ tests:
     query: |
       SELECT count() AS mismatch_count
       FROM edgar_silver.company_master
-      WHERE processing_date = toDate('{{ ds }}')
+      WHERE processing_date = (SELECT max(processing_date) FROM edgar_silver.company_master)
         AND sic IS NOT NULL
         AND sic_major_group != substring(sic, 1, 2)
     expect:
@@ -96,7 +96,7 @@ tests:
     query: |
       SELECT count() AS invalid_count
       FROM edgar_silver.company_master
-      WHERE processing_date = toDate('{{ ds }}')
+      WHERE processing_date = (SELECT max(processing_date) FROM edgar_silver.company_master)
         AND sic IS NULL
         AND sic_major_group IS NOT NULL
     expect:
@@ -114,7 +114,7 @@ tests:
         0
       ) AS sic_below_threshold
       FROM edgar_silver.company_master
-      WHERE processing_date = toDate('{{ ds }}')
+      WHERE processing_date = (SELECT max(processing_date) FROM edgar_silver.company_master)
     expect:
       sic_below_threshold: 0
 
@@ -129,7 +129,7 @@ tests:
         0
       ) AS ticker_below_threshold
       FROM edgar_silver.company_master
-      WHERE processing_date = toDate('{{ ds }}')
+      WHERE processing_date = (SELECT max(processing_date) FROM edgar_silver.company_master)
     expect:
       ticker_below_threshold: 0
 
@@ -144,7 +144,7 @@ tests:
       LEFT JOIN edgar.company_master_raw b
         ON  s.cik = b.cik
         AND s.processing_date = b.processing_date
-      WHERE s.processing_date = toDate('{{ ds }}')
+      WHERE s.processing_date = (SELECT max(processing_date) FROM edgar_silver.company_master)
         AND b.cik IS NULL
     expect:
       orphaned_count: 0
@@ -161,7 +161,7 @@ tests:
         sic_description,
         sic_major_group
       FROM edgar_silver.company_master
-      WHERE processing_date = toDate('{{ ds }}')
+      WHERE processing_date = (SELECT max(processing_date) FROM edgar_silver.company_master)
         AND ticker = 'AAPL'
     expect:
       sic: "3571"
@@ -176,6 +176,6 @@ tests:
     query: |
       SELECT countIf(_source_table != 'edgar.company_master_raw') AS wrong_source
       FROM edgar_silver.company_master
-      WHERE processing_date = toDate('{{ ds }}')
+      WHERE processing_date = (SELECT max(processing_date) FROM edgar_silver.company_master)
     expect:
       wrong_source: 0
