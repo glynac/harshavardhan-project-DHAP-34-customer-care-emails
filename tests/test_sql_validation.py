@@ -214,7 +214,24 @@ def test_silver_sql_has_from_clause(sql_file: Path):
 @pytest.mark.silver
 @pytest.mark.parametrize("sql_file", _SILVER_SQL, ids=[_file_id(f) for f in _SILVER_SQL])
 def test_silver_sql_has_date_filter(sql_file: Path):
-    """Silver SQL must filter by date for incremental loading."""
+    """Silver SQL must filter by date for incremental loading.
+
+    Exempt: static_csv reference tables. They're full-refresh from a
+    committed CSV (TRUNCATE + INSERT every run) and have no date dimension
+    by design -- adding a fake `toDate()` reference would be dead code.
+    Detected by `transformation_type: static_csv` at top level of dag.yaml.
+    """
+    import yaml as _yaml
+
+    dag_yaml = sql_file.parent / "dag.yaml"
+    if dag_yaml.exists():
+        try:
+            dag_cfg = _yaml.safe_load(dag_yaml.read_text()) or {}
+            if dag_cfg.get("transformation_type") == "static_csv":
+                pytest.skip("static_csv tables are full-refresh; no date filter applies")
+        except _yaml.YAMLError:
+            pass  # malformed dag.yaml -- let other tests flag it
+
     content = sql_file.read_text(encoding="utf-8", errors="replace")
     has_date = (
         "{{ ds }}" in content

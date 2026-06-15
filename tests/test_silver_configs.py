@@ -129,11 +129,25 @@ def test_incremental_logic_present(table_folder):
         (legacy default 'processing_date'; edgar uses 'report_period').
     The generator injects the date filter based on partition_column at runtime,
     so referencing the column anywhere in the SELECT/WHERE/QUALIFY counts.
+
+    Exempt: static_csv reference tables (no partition loop -- full refresh
+    from a committed CSV every run, by design).
     """
     mode = detect_mode(table_folder)
 
     if mode != "manual":
         pytest.skip("Auto mode doesn't have query.sql")
+
+    # static_csv tables are full-refresh -- the partition-loop assertion
+    # doesn't apply. They're identified by `transformation_type: static_csv`
+    # at the top level of dag.yaml (the generator dispatches on this).
+    dag_path = table_folder / "dag.yaml"
+    dag_cfg = {}
+    if dag_path.exists():
+        with open(dag_path) as f:
+            dag_cfg = yaml.safe_load(f) or {}
+    if dag_cfg.get("transformation_type") == "static_csv":
+        pytest.skip("static_csv tables are full-refresh; no partition loop applies")
 
     sql_path = table_folder / "query.sql"
     with open(sql_path) as f:
@@ -142,12 +156,8 @@ def test_incremental_logic_present(table_folder):
 
     # Discover the partition column from dag.yaml (default 'processing_date')
     partition_column = "processing_date"
-    dag_path = table_folder / "dag.yaml"
-    if dag_path.exists():
-        with open(dag_path) as f:
-            dag_cfg = yaml.safe_load(f) or {}
-        incr = dag_cfg.get("task", {}).get("incremental", {}) or {}
-        partition_column = incr.get("partition_column") or partition_column
+    incr = dag_cfg.get("task", {}).get("incremental", {}) or {}
+    partition_column = incr.get("partition_column") or partition_column
 
     assert "{{ ds }}" in sql or partition_column.lower() in sql_lower, (
         f"SQL should reference partition column '{partition_column}' or use {{{{ ds }}}}"

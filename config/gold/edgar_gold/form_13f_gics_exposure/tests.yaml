@@ -67,7 +67,10 @@ tests:
 
   # ── Acceptance criteria from the Jira ticket ─────────────────────────
   - name: unclassified_pct_under_15
-    description: "Per acceptance criterion: gics_source='unclassified' must be < 15%% of total exposure_value_usd on the LATEST report_period (foreign securities + obscure SICs are accepted but capped)"
+    description: >
+      Per acceptance criterion: gics_source='unclassified' must be < 15%%
+      of total exposure_value_usd on the LATEST report_period (foreign
+      securities + obscure SICs are accepted but capped).
     query: |
       SELECT
         100.0 * sumIf(toFloat64(exposure_value_usd), gics_sector_code = 'UNCLASSIFIED')
