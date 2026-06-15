@@ -8,22 +8,23 @@
 --   last clause of this query. With QUALIFY as the last clause, the
 --   append attached to the QUALIFY expression — so the window function
 --   had to globally sort ALL ~6.8M raw rows before the partition filter
---   was applied. MergeSortingTransform blew the 4.5 GiB limit (Code 241).
+--   was applied. MergeSortingTransform blew the 4.5 GiB memory budget.
 --
 --   This rewrite:
 --     1. Replaces QUALIFY ROW_NUMBER() with GROUP BY + argMax(tuple(...))
 --        → streaming aggregation, no global sort, bounded memory
---     2. Ends with HAVING 1=1 so the generator's appended condition
---        becomes a HAVING that ClickHouse pushes down through GROUP BY
---        to a pre-scan WHERE (report_period is a GROUP BY key)
---        → real partition pruning at scan time
+--     2. Ends with WHERE 1=1 (outer filter on the dedup CTE) so the
+--        generator's appended condition becomes a WHERE that ClickHouse
+--        pushes through the CTE to the inner GROUP BY → pre-scan WHERE
+--        on bronze (report_period is a GROUP BY key) → real partition
+--        pruning at scan time.
 --
 -- Semantic equivalence:
 --   argMax(tuple(col_a, col_b, ...), ingested_at) returns the tuple
 --   from ONE row — the row with the max ingested_at. Unpacking the
 --   tuple guarantees all columns come from the same physical row.
---   This is provably identical to "ORDER BY ingested_at DESC LIMIT 1
---   per natural key", which is what QUALIFY did.
+--   This produces the same result as "the latest row per natural key"
+--   which is what QUALIFY ROW_NUMBER did.
 -- ============================================================
 
 WITH dedup AS (
@@ -125,9 +126,9 @@ SELECT
     'edgar.form_13f_holdings_raw'  AS _source_table,
     row_tuple.27                   AS _source_timestamp
 FROM dedup
--- HAVING 1=1 is the anchor for the DAG generator's appended partition filter.
+-- WHERE 1=1 is the anchor for the DAG generator's appended partition filter.
 -- At runtime the generator appends ` AND report_period = toDate('YYYY-MM-DD')`,
--- producing `HAVING 1=1 AND report_period = toDate(...)`. ClickHouse pushes
--- that down through GROUP BY to a pre-scan WHERE (report_period is a GROUP BY
--- key), enabling partition pruning on the raw table.
-HAVING 1=1
+-- producing `WHERE 1=1 AND report_period = toDate(...)`. ClickHouse pushes that
+-- through the CTE to the inner GROUP BY → pre-scan WHERE on bronze (because
+-- report_period is a GROUP BY key) → real partition pruning.
+WHERE 1=1
