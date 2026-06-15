@@ -24,7 +24,10 @@ SELECT
     processing_date,
 
     -- Identity
-    trimBoth(COALESCE(cik, ''))                              AS cik,
+    -- sec-ingestion's fetcher already pads to 10 digits, so this is
+    -- belt-and-suspenders. Keeps silver as the single layer that
+    -- enforces the canonical CIK form regardless of upstream changes.
+    leftPad(trimBoth(COALESCE(cik, '')), 10, '0')            AS cik,
     nullIf(trimBoth(COALESCE(ticker, '')), '')               AS ticker,
     nullIf(trimBoth(COALESCE(name, '')), '')                 AS name,
 

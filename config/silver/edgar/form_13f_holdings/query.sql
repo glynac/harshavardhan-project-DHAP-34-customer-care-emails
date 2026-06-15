@@ -35,7 +35,15 @@ WITH dedup AS (
         -- aliases its result as `accession_no` (circular reference).
         report_period,
         trim(COALESCE(accession_no, '')) AS k_accession_no,
-        trim(COALESCE(cik, ''))          AS k_cik,
+        -- Canonical SEC CIK is 10-digit zero-padded ("0001067983", not
+        -- "1067983"). Historical bronze partitions written by earlier
+        -- parser versions stored the unpadded form; sec-ingestion has
+        -- since been fixed to preserve padding end-to-end, but silver
+        -- enforces the canonical form defensively across both old + new
+        -- bronze data. Same pattern as sic_major_group leftPad on
+        -- company_master. leftPad is a no-op when input is already
+        -- >= 10 chars.
+        leftPad(trim(COALESCE(cik, '')), 10, '0') AS k_cik,
         cusip,
         put_call,
 
@@ -83,7 +91,11 @@ WITH dedup AS (
     GROUP BY
         report_period,
         trim(COALESCE(accession_no, '')),
-        trim(COALESCE(cik, '')),
+        -- Match the SELECT-list leftPad so dedup keys agree on the
+        -- canonical CIK form (otherwise rows with cik='1067983' from
+        -- old bronze and cik='0001067983' from new bronze would group
+        -- separately even though they represent the same manager).
+        leftPad(trim(COALESCE(cik, '')), 10, '0'),
         cusip,
         put_call
 )

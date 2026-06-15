@@ -3,7 +3,9 @@ SELECT
     trimBoth(COALESCE(accession_no, '')) as accession_no,
 
     -- Filer identifiers
-    trimBoth(COALESCE(cik, '')) as cik,
+    -- leftPad cik to canonical 10-digit zero-padded form. See
+    -- form_13f_holdings/query.sql for the full rationale; same pattern.
+    leftPad(trimBoth(COALESCE(cik, '')), 10, '0') as cik,
     trimBoth(COALESCE(manager_name, '')) as manager_name,
 
     -- Form metadata
