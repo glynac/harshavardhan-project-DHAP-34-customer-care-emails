@@ -896,16 +896,7 @@ jobs:
     needs:
       - layer-tests
       - config-integrity
-    # TEMPORARY (GSCRUM-671 GICS PR series): coverage-report disabled.
-    # The job runs `pytest tests/` over the full 6k+ test suite just to
-    # compute utils/ coverage, which on the self-hosted runner has been
-    # hitting the 10-min timeout AND the concurrency cancel-in-progress
-    # whenever a follow-up push lands. Both produce noise on every PR
-    # update without contributing any blocking signal -- it's an INFO
-    # job that posts a coverage comment, nothing more.
-    # REVERT BEFORE MERGE TO MAIN: restore the original `if:` so this
-    # branch's disable doesn't carry into main.
-    if: false  # original: always() && github.event_name == 'pull_request'
+    if: always() && github.event_name == 'pull_request'
     permissions:
       contents: read         # Required for actions/checkout@v4 (job-level perms replace workflow-level)
       pull-requests: write   # Required to post/update coverage PR comment
@@ -923,14 +914,26 @@ jobs:
       - name: Install test dependencies
         run: pip install --quiet --cache-dir ${{ env.PIP_CACHE }} -r tests/requirements.txt
 
-      - name: Run full test suite with coverage
+      - name: Run utils coverage
+        # Scope: ONLY the test files that import from utils/. The whole
+        # utils/ package is a single module (validators.py) with one
+        # class (ConfigValidator); only test_bronze_configs.py and
+        # test_silver_configs.py exercise it. Running the full ~6000-
+        # test suite to measure that was overkill and consistently hit
+        # the 10-min timeout (and got cancelled by concurrency on every
+        # follow-up push). The targeted invocation finishes in seconds.
+        #
+        # To extend: if a new test file imports from utils/, add it to
+        # this list. Sanity-check command:
+        #   grep -rln 'from utils\|import utils' tests/
         run: |
-          pytest tests/ \
-            -v --timeout=120 --tb=short \
+          pytest \
+            tests/test_bronze_configs.py \
+            tests/test_silver_configs.py \
+            --timeout=120 --tb=short \
             --cov=utils \
             --cov-report=json:coverage.json \
             --cov-report=term-missing \
-            --ignore=tests/test_silver_checklist.py \
             -q 2>&1 | tail -30 || true
 
       - name: Post coverage comment
