@@ -21,6 +21,13 @@ schedule_interval: dataset  # Triggered when both gold parents' validate tasks s
 catchup: false
 max_active_runs: 1
 
+
+# Airflow Pool — serializes execution across the 4 level-3 gold DAGs that
+# all subscribe to form_13f_position_weights' dataset trigger. Without this
+# pool they fire concurrently and OOM the 4.5 GiB ClickHouse server while
+# each reading the same silver form_13f_holdings ORC file. The pool must
+# be pre-created in the Airflow UI: name=clickhouse_heavy_gold, slots=1.
+pool: clickhouse_heavy_gold
 tags:
   - gold
   - edgar
