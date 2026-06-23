@@ -80,6 +80,29 @@ enriched_holdings AS (
       AND h.cusip != ''
 ),
 
+-- Slim projection used ONLY on the right side of the continuing_and_new
+-- LEFT JOIN. The prev row contributes value_usd, shares, position_weight_pct
+-- (for the delta math) — issuer/ticker/manager_name come from curr. Stripping
+-- those string columns roughly halves the right-side hash table built during
+-- FillingRightJoinSide, which is where the OOM was happening.
+prev_lookup AS (
+    SELECT
+        cik,
+        cusip,
+        report_period,
+        value_usd,
+        shares,
+        position_weight_pct
+    FROM enriched_holdings
+),
+
+-- Key-only projection for the exited LEFT ANTI JOIN. We only need to test
+-- existence of (cik, cusip, report_period) in the current period; the full
+-- wide row of curr would just bloat the hash table for nothing.
+curr_keys AS (
+    SELECT cik, cusip, report_period FROM enriched_holdings
+),
+
 cik_periods AS (
     -- For each manager, link each quarter to its immediately preceding one.
     -- prev_period = NULL for the first observed quarter per manager.
@@ -130,7 +153,9 @@ continuing_and_new AS (
     INNER JOIN cik_periods cp
         ON  curr.cik           = cp.cik
         AND curr.report_period = cp.report_period
-    LEFT JOIN enriched_holdings prev
+    -- prev_lookup is a column-pruned projection of enriched_holdings —
+    -- string columns dropped so the right-side hash table is ~half the size.
+    LEFT JOIN prev_lookup prev
         ON  prev.cik           = curr.cik
         AND prev.cusip         = curr.cusip
         AND prev.report_period = cp.prev_period
@@ -172,7 +197,10 @@ exited AS (
     INNER JOIN cik_periods cp
         ON  prev.cik           = cp.cik
         AND prev.report_period = cp.prev_period
-    LEFT ANTI JOIN enriched_holdings curr
+    -- curr_keys is a (cik, cusip, report_period)-only projection. The ANTI
+    -- JOIN only tests existence, so dropping the wide payload columns shrinks
+    -- the right-side hash table dramatically.
+    LEFT ANTI JOIN curr_keys curr
         ON  curr.cik           = prev.cik
         AND curr.cusip         = prev.cusip
         AND curr.report_period = cp.report_period
@@ -195,10 +223,17 @@ SETTINGS
     -- grace_hash spills hash tables to disk when memory pressure rises,
     -- preventing OOM at the cost of some I/O. Safer than parallel_hash for
     -- large self-joins on multi-quarter histories.
+    --
+    -- IMPORTANT: max_bytes_in_join MUST be lower than the ClickHouse server's
+    -- total memory cap (4.5 GiB here). Earlier this was set to 16 GiB — far
+    -- above the server cap — so grace_hash never spilled before the server
+    -- OvercommitTracker killed the query at 4.5 GiB during FillingRightJoinSide.
+    -- 1 GiB triggers spill well before pressure.
     join_algorithm = 'grace_hash',
-    max_bytes_in_join = 17179869184,    -- 16 GiB per join
-    max_memory_usage = 34359738368,     -- 32 GiB query budget (effectively capped by the
-                                        -- ClickHouse server's lower total memory limit)
+    max_bytes_in_join = 1073741824,             -- 1 GiB → spill before 4.5 GiB server cap
+    grace_hash_join_initial_buckets = 32,       -- more buckets = smaller per-bucket footprint
+    max_memory_usage = 34359738368,             -- 32 GiB query budget (effectively capped by the
+                                                -- ClickHouse server's lower total memory limit)
 
     -- ── Round 1 stopgap (kept): spill sort + GROUP BY intermediates to disk ─
     -- ``max_bytes_before_external_sort`` controls the SORT phase, paging the

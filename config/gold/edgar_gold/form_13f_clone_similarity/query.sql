@@ -155,3 +155,30 @@ QUALIFY ROW_NUMBER() OVER (
     PARTITION BY cik_a, cik_b, report_period
     ORDER BY _computed_at DESC
 ) = 1
+SETTINGS
+    -- The pairwise self-join on `weights` (a.cusip = b.cusip within tier)
+    -- can build a very large right-side hash table — multi-quarter history
+    -- × thousands of CUSIPs × hundreds of managers per tier. Default in-memory
+    -- hash join blew the 4.5 GiB server memory cap during FillingRightJoinSide.
+    --
+    -- grace_hash spills the right-side hash table to disk in buckets when
+    -- the threshold is hit. max_bytes_in_join MUST be < the server total cap
+    -- (4.5 GiB) — otherwise the server kills the query before grace_hash gets
+    -- a chance to spill. 1 GiB triggers spill well before pressure.
+    join_algorithm = 'grace_hash',
+    max_bytes_in_join = 1073741824,                 -- 1 GiB → spill before 4.5 GiB server cap
+    grace_hash_join_initial_buckets = 32,           -- more buckets = smaller per-bucket footprint
+
+    -- Spill sort + GROUP BY intermediates too (the sum_min_weights aggregation
+    -- and the outer QUALIFY's window sort both benefit).
+    max_bytes_before_external_group_by = 1073741824,    -- 1 GiB
+    max_bytes_before_external_sort = 1073741824,        -- 1 GiB
+
+    -- Reduce parallelism + block sizes so each in-flight piece of the
+    -- pipeline (joins, INSERT merge) holds less data at once. Trade-off:
+    -- slower wall-clock — the dag.yaml execution_timeout has headroom.
+    max_threads = 2,
+    max_block_size = 8192,
+    max_insert_threads = 1,
+    min_insert_block_size_rows = 0,
+    min_insert_block_size_bytes = 0
