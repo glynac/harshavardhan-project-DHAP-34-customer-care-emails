@@ -132,7 +132,7 @@ jobs:
           echo "is_ci_only=$IS_CI_ONLY" >> "$GITHUB_OUTPUT"
 
       - name: Post @claude mention
-        uses: actions/github-script@v7
+        uses: actions/github-script@v9
         env:
           PKG_NAME:   ${{ steps.inventory.outputs.pkg_name }}
           OLD_VER:    ${{ steps.inventory.outputs.old_ver }}
@@ -292,7 +292,7 @@ jobs:
 
       - name: Post @claude mention
         if: steps.inventory.outputs.content_changed != '0'
-        uses: actions/github-script@v7
+        uses: actions/github-script@v9
         env:
           YAML_COUNT:   ${{ steps.inventory.outputs.yaml_count }}
           SQL_COUNT:    ${{ steps.inventory.outputs.sql_count }}
