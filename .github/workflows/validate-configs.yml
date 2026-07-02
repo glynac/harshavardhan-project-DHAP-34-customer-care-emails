@@ -565,7 +565,7 @@ jobs:
 
       - name: Upload test results
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: integrity-results-${{ github.run_id }}
           path: test-results/integrity.xml
@@ -649,7 +649,7 @@ jobs:
 
       - name: Upload test results
         if: always() && steps.gate.outputs.skip != 'true'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: layer-results-${{ github.run_id }}
           path: test-results/
@@ -704,7 +704,7 @@ jobs:
 
       - name: Upload test results
         if: always() && steps.gate.outputs.skip != 'true'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: sql-results-${{ github.run_id }}
           path: test-results/sql.xml
@@ -780,7 +780,7 @@ jobs:
 
       - name: Upload test results
         if: always() && steps.gate.outputs.skip != 'true'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: advisory-results-${{ github.run_id }}
           path: test-results/
@@ -844,7 +844,7 @@ jobs:
 
       - name: Upload bandit artifact
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: bandit-report-${{ github.run_id }}
           path: /tmp/bandit.sarif

@@ -299,7 +299,7 @@ jobs:
 
       - name: Upload unit test results
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: backfill-unit-results-${{ github.run_id }}
           path: test-results/backfill-unit.xml
@@ -354,7 +354,7 @@ jobs:
 
       - name: Upload integrity test results
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: backfill-integrity-results-${{ github.run_id }}
           path: test-results/backfill-integrity.xml
