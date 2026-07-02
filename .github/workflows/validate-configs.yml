@@ -937,7 +937,7 @@ jobs:
             -q 2>&1 | tail -30 || true
 
       - name: Post coverage comment
-        uses: actions/github-script@v7
+        uses: actions/github-script@v9
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
@@ -1054,7 +1054,7 @@ jobs:
 
       - name: Post PR comment (PR only)
         if: github.event_name == 'pull_request'
-        uses: actions/github-script@v7
+        uses: actions/github-script@v9
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
@@ -1084,7 +1084,7 @@ jobs:
 
       - name: Create GitHub issue on main failure
         if: github.event_name == 'push' && steps.report.outputs.blocking_failed == 'true'
-        uses: actions/github-script@v7
+        uses: actions/github-script@v9
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
