@@ -12,7 +12,7 @@ pyyaml>=6.0.1
 
 # ── Linting & formatting ──────────────────────────────────────────────────────
 ruff>=0.8.0                   # Replaces flake8 + isort + black
-yamllint>=1.32.0              # YAML lint
+yamllint>=1.38.0              # YAML lint
 
 # ── Security scanning ─────────────────────────────────────────────────────────
 bandit>=1.7.0                 # SAST Python security scan
