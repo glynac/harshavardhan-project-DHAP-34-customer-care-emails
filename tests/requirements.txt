@@ -3,7 +3,7 @@
 
 # ── Core testing ──────────────────────────────────────────────────────────────
 pytest>=8.1.0,<9.0.0          # ≥8.1: runner's global pytest-asyncio ≥0.24 needs FixtureDef from public pytest API (added 8.1)
-pytest-timeout>=2.2.0         # Per-test timeout
+pytest-timeout>=2.4.0         # Per-test timeout
 pytest-cov>=4.1.0             # Coverage reporting
 pytest-mock>=3.12.0           # Mocking utilities
 
