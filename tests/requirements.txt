@@ -24,4 +24,4 @@ sqlfluff>=3.0.0               # SQL syntax lint (ClickHouse dialect)
 
 # ── Type checking ─────────────────────────────────────────────────────────────
 mypy>=1.8.0                   # Static type analysis of utils/
-types-PyYAML>=6.0.12          # PyYAML type stubs for mypy
+types-PyYAML>=6.0.12.20260518          # PyYAML type stubs for mypy
